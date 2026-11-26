@@ -1,0 +1,231 @@
+<UserControl x:Class="Trazal.Desktop.Modules.FlujoEfectivo.Presentation.FlujoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="32,24,32,40">
+
+      <!-- Header -->
+      <Grid Margin="0,0,0,24">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Left: title -->
+        <StackPanel Grid.Column="0" VerticalAlignment="Center">
+          <TextBlock Text="{Binding SelectedWork.Type, FallbackValue='OBRA'}"
+                     Foreground="{DynamicResource Muted}" FontSize="11"
+                     FontWeight="SemiBold" TextWrapping="NoWrap"
+                     Margin="0,0,0,4"/>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Flujo de efectivo" Style="{StaticResource Heading}" Margin="0"/>
+            <Button Content="&#x2139;" Style="{StaticResource Help}"
+                    Click="Help_Click" ToolTip="Informaci&#243;n sobre este m&#243;dulo"
+                    Margin="8,0,0,0" VerticalAlignment="Center"/>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- Right: controls -->
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+          <Border Background="{DynamicResource AccentSoft}" CornerRadius="4"
+                  Padding="10,5" Margin="0,0,12,0" VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="&#x1F512; " FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Text="Programa fijo" FontSize="12" FontWeight="SemiBold"
+                         VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+            <TextBlock Text="Fecha de corte" FontSize="11"
+                       Foreground="{DynamicResource Muted}" Margin="0,0,0,2"/>
+            <DatePicker SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="130"/>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+
+      <!-- Section: Entradas y pagos -->
+      <Grid Margin="0,0,0,16">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="Entradas y pagos" Style="{StaticResource SectionTitle}" Margin="0"/>
+          <Button Content="&#x2139;" Style="{StaticResource Help}"
+                  Click="Help_Click" ToolTip="Registra las entradas y pagos del proyecto"
+                  Margin="8,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Button Grid.Column="1" Content="+ Registrar movimiento"
+                Style="{StaticResource Primary}"
+                Command="{Binding AddMovementCommand}"/>
+      </Grid>
+
+      <!-- Summary cards -->
+      <Grid Margin="0,0,0,20">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Entradas al corte -->
+        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,8,0" Padding="16,14">
+          <StackPanel>
+            <TextBlock Text="Entradas al corte" FontSize="12"
+                       Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+            <TextBlock Text="{Binding EntradasDisplay}" FontSize="22"
+                       FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Pagos al corte -->
+        <Border Grid.Column="1" Style="{StaticResource Card}" Margin="8,0,8,0" Padding="16,14">
+          <StackPanel>
+            <TextBlock Text="Pagos al corte" FontSize="12"
+                       Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+            <TextBlock Text="{Binding PagosDisplay}" FontSize="22"
+                       FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
+
+        <!-- Disponible -->
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="8,0,0,0"  Padding="16,14">
+          <StackPanel>
+            <TextBlock Text="Disponible seg&#250;n registros" FontSize="12"
+                       Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
+            <TextBlock Text="{Binding DisponibleDisplay}" FontSize="22"
+                       FontWeight="SemiBold"/>
+          </StackPanel>
+        </Border>
+      </Grid>
+
+      <!-- Movements table -->
+      <Border Style="{StaticResource Card}" Padding="0">
+        <StackPanel>
+          <!-- Table header -->
+          <Grid Background="{DynamicResource Tint}" Margin="0,0,0,0">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="130"/>
+              <ColumnDefinition Width="*"/>
+              <ColumnDefinition Width="110"/>
+              <ColumnDefinition Width="130"/>
+              <ColumnDefinition Width="70"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Fecha"      Padding="16,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="1" Text="Movimiento" Padding="8,10"  FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="2" Text="Tipo"       Padding="8,10"  FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+            <TextBlock Grid.Column="3" Text="Importe"    Padding="8,10"  FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" HorizontalAlignment="Right"/>
+            <TextBlock Grid.Column="4" Text=""           Padding="8,10"/>
+          </Grid>
+
+          <!-- Separator -->
+          <Rectangle Height="1" Fill="{DynamicResource Tint}"/>
+
+          <!-- Empty state -->
+          <TextBlock Text="A&#250;n no hay movimientos registrados."
+                     Padding="16,24" Foreground="{DynamicResource Muted}" FontSize="13"
+                     HorizontalAlignment="Center">
+            <TextBlock.Style>
+              <Style TargetType="TextBlock">
+                <Setter Property="Visibility" Value="Collapsed"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding Items.Count}" Value="0">
+                    <Setter Property="Visibility" Value="Visible"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </TextBlock.Style>
+          </TextBlock>
+
+          <!-- Items list -->
+          <ItemsControl ItemsSource="{Binding Items}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <StackPanel>
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="130"/>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="110"/>
+                      <ColumnDefinition Width="130"/>
+                      <ColumnDefinition Width="70"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Fecha -->
+                    <TextBlock Grid.Column="0"
+                               Text="{Binding Date, StringFormat=\{0:dd/MM/yyyy\}}"
+                               Padding="16,12" FontSize="13" VerticalAlignment="Center"/>
+
+                    <!-- Descripcion -->
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Description}"
+                               Padding="8,12" FontSize="13" VerticalAlignment="Center"
+                               TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+
+                    <!-- Tipo badge -->
+                    <Border Grid.Column="2" Padding="8,12" VerticalAlignment="Center"
+                            HorizontalAlignment="Left">
+                      <Border CornerRadius="4" Padding="8,3">
+                        <Border.Style>
+                          <Style TargetType="Border">
+                            <Setter Property="Background" Value="#E8F5E9"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding Type}" Value="Pago">
+                                <Setter Property="Background" Value="#FFF3E0"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </Border.Style>
+                        <TextBlock FontSize="12" FontWeight="SemiBold">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                              <Setter Property="Text" Value="Entrada"/>
+                              <Setter Property="Foreground" Value="#2E7D32"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Type}" Value="Pago">
+                                  <Setter Property="Text" Value="Pago"/>
+                                  <Setter Property="Foreground" Value="#E65100"/>
+                                </DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </Border>
+                    </Border>
+
+                    <!-- Importe -->
+                    <TextBlock Grid.Column="3"
+                               Text="{Binding Amount, StringFormat=\{0:C2\}}"
+                               Padding="8,12" FontSize="13" VerticalAlignment="Center"
+                               HorizontalAlignment="Right" FontWeight="SemiBold"/>
+
+                    <!-- Edit button -->
+                    <Button Grid.Column="4" Content="Editar"
+                            Style="{StaticResource Quiet}"
+                            Padding="6,4" FontSize="12"
+                            VerticalAlignment="Center" HorizontalAlignment="Center"
+                            Tag="{Binding}"
+                            Click="EditMovement_Click"/>
+                  </Grid>
+                  <Rectangle Height="1" Fill="{DynamicResource Tint}"/>
+                </StackPanel>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+        </StackPanel>
+      </Border>
+
+      <!-- Export button -->
+      <Button Content="&#x2B07; Exportar movimientos"
+              Style="{StaticResource Quiet}"
+              HorizontalAlignment="Left"
+              Margin="0,16,0,0"
+              Command="{Binding ExportCommand}"/>
+
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

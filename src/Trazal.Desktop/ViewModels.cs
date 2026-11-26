@@ -183,6 +183,8 @@ namespace Trazal.Desktop
                 Notify(nameof(IsProfileSection));
                 Notify(nameof(IsBudgetSection));
                 Notify(nameof(IsProgramaSection));
+                Notify(nameof(IsAvanceRealSection));
+                Notify(nameof(IsFlujoRealSection));
                 Notify(nameof(IsSyncSection));
                 Notify(nameof(IsAccountSection));
             }
@@ -215,6 +217,8 @@ namespace Trazal.Desktop
             RestoreBackup = new ActionCommand(async _ => await ChooseRestore(), _ => !busy && !DialogOpen);
             ConfigureBudget();
             ConfigurePrograma();
+            ConfigureAvanceReal();
+            ConfigureFlujoEfectivo();
             OpenHome();
         }
         private void Safe(Action action) { try { action(); } catch (Exception ex) { Status = "No se completó la operación: " + ex.Message; } }

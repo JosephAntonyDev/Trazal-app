@@ -57,6 +57,14 @@
     <Compile Include="Modules\Programa\Presentation\ProgramaView.xaml.cs"/>
     <Compile Include="Modules\Programa\Presentation\ProgramaViewModel.cs"/>
     <Compile Include="Modules\Programa\Presentation\ProgramaCommands.cs"/>
+    <Page Include="Modules\AvanceReal\Presentation\AvanceRealView.xaml"/>
+    <Compile Include="Modules\AvanceReal\Presentation\AvanceRealView.xaml.cs"/>
+    <Compile Include="Modules\AvanceReal\Presentation\AvanceRealViewModel.cs"/>
+    <Compile Include="Modules\AvanceReal\Presentation\AvanceRealCommands.cs"/>
+	<Page Include="Modules\FlujoEfectivo\Presentation\FlujoView.xaml"/>
+	<Compile Include="Modules\FlujoEfectivo\Presentation\FlujoView.xaml.cs"/>
+	<Compile Include="Modules\FlujoEfectivo\Presentation\FlujoViewModel.cs"/>
+	<Compile Include="Modules\FlujoEfectivo\Presentation\FlujoCommands.cs"/>
     <Page Include="MainWindow.xaml" />
     <Page Include="Styles.xaml" />
     <Page Include="DateControls.xaml" />

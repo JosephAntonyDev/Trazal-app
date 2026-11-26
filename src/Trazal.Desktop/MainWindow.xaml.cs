@@ -27,11 +27,11 @@ namespace Trazal.Desktop
         }
         private void UpdateAdaptiveLayout(double width)
         {
-            bool compact = width < 1050;
+            bool compact = width < 850;
             NavColumn.Width = new GridLength(compact ? 0 : 218);
             NavigationPane.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             CompactNavigation.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
-            WelcomeText.Visibility = width < 1000 ? Visibility.Collapsed : Visibility.Visible;
+            WelcomeText.Visibility = width < 900 ? Visibility.Collapsed : Visibility.Visible;
         }
         private void Navigation_Click(object sender, RoutedEventArgs e)
         {

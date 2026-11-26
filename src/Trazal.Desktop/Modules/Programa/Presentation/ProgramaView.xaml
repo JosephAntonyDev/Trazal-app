@@ -1,17 +1,13 @@
 <UserControl x:Class="Trazal.Desktop.Modules.Programa.Presentation.ProgramaView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:Trazal.Desktop"
-             xmlns:local="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Grid>
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>  <!-- encabezado -->
-      <RowDefinition Height="Auto"/>  <!-- filtros     -->
-      <RowDefinition Height="*"/>     <!-- tabla       -->
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="Auto"/> 
+      <RowDefinition Height="*"/>   
     </Grid.RowDefinitions>
-
-    <!-- ── Encabezado ──────────────────────────────────────────── -->
     <DockPanel Margin="32,24,32,0">
       <StackPanel DockPanel.Dock="Left">
         <TextBlock Text="Programa de obra" Style="{StaticResource Heading}" Margin="0,0,0,4"/>
@@ -20,23 +16,19 @@
       </StackPanel>
     </DockPanel>
 
-    <!-- ── Filtros ─────────────────────────────────────────────── -->
     <Border Grid.Row="1" Style="{StaticResource Card}" Margin="32,16,32,0" Padding="16">
       <DockPanel>
-        <!-- búsqueda -->
         <StackPanel DockPanel.Dock="Left" Width="280" Margin="0,0,16,0">
           <TextBlock Text="Buscar concepto o clave" FontSize="13" Margin="0,0,0,6"/>
           <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=200}"
                    AutomationProperties.Name="Buscar concepto o clave"/>
         </StackPanel>
-        <!-- obra -->
         <StackPanel DockPanel.Dock="Left" Width="240" Margin="0,0,16,0">
           <TextBlock Text="Filtrar por obra" FontSize="13" Margin="0,0,0,6"/>
           <ComboBox ItemsSource="{Binding WorkTitles}"
                     SelectedItem="{Binding WorkFilter}"
                     AutomationProperties.Name="Filtrar por obra"/>
         </StackPanel>
-        <!-- contador -->
         <TextBlock Text="{Binding Count}"
                    VerticalAlignment="Bottom"
                    Foreground="{DynamicResource Muted}"
@@ -45,11 +37,9 @@
       </DockPanel>
     </Border>
 
-    <!-- ── Tabla del programa ──────────────────────────────────── -->
     <Border Grid.Row="2" Style="{StaticResource Card}" Margin="32,12,32,24" Padding="0" ClipToBounds="True">
       <Grid>
 
-        <!-- tabla con datos — visible cuando hay filas (ocultar via DataTrigger en style) -->
         <DataGrid x:Name="ConceptGrid"
                   ItemsSource="{Binding Items}"
                   AutomationProperties.Name="Programa de obra — conceptos"
@@ -67,7 +57,7 @@
           </DataGrid.Style>
           <DataGrid.Columns>
 
-            <!-- Concepto + unidad -->
+       
             <DataGridTemplateColumn Header="Concepto" Width="260" MinWidth="200" CanUserSort="True" SortMemberPath="Description">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
@@ -79,15 +69,11 @@
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
 
-            <!-- Inicio / Término -->
             <DataGridTextColumn Header="Inicio / término"
                                 Binding="{Binding Period}"
                                 Width="170" MinWidth="150"
                                 CanUserSort="True" SortMemberPath="StartDate"/>
 
-            <!-- Columnas de meses — se inyectan desde ProgramaView.xaml.cs -->
-
-            <!-- Reprogramar -->
             <DataGridTemplateColumn Width="120" MinWidth="100">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
@@ -104,7 +90,6 @@
           </DataGrid.Columns>
         </DataGrid>
 
-        <!-- estado vacío — solo cuando Empty=True -->
         <StackPanel Visibility="{Binding Empty, Converter={StaticResource BoolVisibility}}"
                     VerticalAlignment="Center" HorizontalAlignment="Center"
                     Margin="30,60,30,24" MaxWidth="460">
