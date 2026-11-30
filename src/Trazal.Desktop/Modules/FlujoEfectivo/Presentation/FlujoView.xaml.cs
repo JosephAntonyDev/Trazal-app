@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using Trazal.Desktop.Modules.FlujoEfectivo.Presentation;
 
 namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
 {
@@ -11,18 +10,22 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             InitializeComponent();
         }
 
-        private ShellViewModel Shell
-        {
-            get { return DataContext as ShellViewModel ?? (Application.Current.MainWindow?.DataContext as ShellViewModel); }
-        }
-
-        private FlujoViewModel VM { get { return DataContext as FlujoViewModel; } }
-
         private void Help_Click(object sender, RoutedEventArgs e)
         {
-            var shell = Application.Current.MainWindow?.DataContext as ShellViewModel;
-            if (shell != null)
-                shell.SetStatus("Flujo de efectivo: registra las entradas y pagos del proyecto para visualizar el disponible a la fecha de corte.");
+            var button = sender as Button;
+            if (button == null) return;
+            var tip = button.ToolTip as ToolTip;
+            if (tip == null)
+            {
+                tip = new ToolTip
+                {
+                    Content = button.ToolTip is string text ? new TextBlock { Text = text } : button.ToolTip
+                };
+                button.ToolTip = tip;
+            }
+            tip.PlacementTarget = button;
+            tip.StaysOpen = false;
+            tip.IsOpen = true;
         }
 
         private void EditMovement_Click(object sender, RoutedEventArgs e)

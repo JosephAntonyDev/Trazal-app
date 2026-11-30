@@ -16,32 +16,35 @@
 
         <!-- Left: title -->
         <StackPanel Grid.Column="0" VerticalAlignment="Center">
-          <TextBlock Text="{Binding SelectedWork.Type, FallbackValue='OBRA'}"
+          <TextBlock Text="{Binding SelectedWork.Type, FallbackValue='BANQUETAS Y URBANIZACI&#211;N'}"
                      Foreground="{DynamicResource Muted}" FontSize="11"
                      FontWeight="SemiBold" TextWrapping="NoWrap"
                      Margin="0,0,0,4"/>
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <TextBlock Text="Flujo de efectivo" Style="{StaticResource Heading}" Margin="0"/>
             <Button Content="&#x2139;" Style="{StaticResource Help}"
-                    Click="Help_Click" ToolTip="Informaci&#243;n sobre este m&#243;dulo"
+                    Click="Help_Click" ToolTip="Registra las entradas y pagos del proyecto para visualizar el disponible a la fecha de corte."
                     Margin="8,0,0,0" VerticalAlignment="Center"/>
           </StackPanel>
         </StackPanel>
 
-        <!-- Right: controls -->
+        <!-- Right: controls (Editar obra, Programa fijo badge, Fecha de corte) -->
         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom" HorizontalAlignment="Right">
+          <Button Content="Editar obra" Style="{StaticResource Quiet}"
+                  Command="{Binding EditWorkCommand}"
+                  Margin="0,0,12,0" Padding="12,6" MinHeight="36" VerticalAlignment="Center"/>
           <Border Background="{DynamicResource AccentSoft}" CornerRadius="4"
-                  Padding="10,5" Margin="0,0,12,0" VerticalAlignment="Center">
+                  Padding="10,6" Margin="0,0,14,0" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="&#x1F512; " FontSize="12" VerticalAlignment="Center"/>
               <TextBlock Text="Programa fijo" FontSize="12" FontWeight="SemiBold"
                          VerticalAlignment="Center"/>
             </StackPanel>
           </Border>
-          <StackPanel Margin="0,0,16,0" VerticalAlignment="Center">
+          <StackPanel Margin="0,0,0,0" VerticalAlignment="Center">
             <TextBlock Text="Fecha de corte" FontSize="11"
                        Foreground="{DynamicResource Muted}" Margin="0,0,0,2"/>
-            <DatePicker SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="130"/>
+            <DatePicker SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="130" Height="36"/>
           </StackPanel>
         </StackPanel>
       </Grid>
@@ -55,15 +58,16 @@
         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="Entradas y pagos" Style="{StaticResource SectionTitle}" Margin="0"/>
           <Button Content="&#x2139;" Style="{StaticResource Help}"
-                  Click="Help_Click" ToolTip="Registra las entradas y pagos del proyecto"
+                  Click="Help_Click" ToolTip="Entradas y pagos al corte con cálculo automático del disponible."
                   Margin="8,0,0,0" VerticalAlignment="Center"/>
         </StackPanel>
         <Button Grid.Column="1" Content="+ Registrar movimiento"
                 Style="{StaticResource Primary}"
-                Command="{Binding AddMovementCommand}"/>
+                Command="{Binding AddMovementCommand}"
+                Padding="16,8" MinHeight="36"/>
       </Grid>
 
-      <!-- Summary cards -->
+      <!-- Summary cards (Entradas al corte, Pagos al corte, Disponible según registros) -->
       <Grid Margin="0,0,0,20">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="*"/>
@@ -72,8 +76,8 @@
         </Grid.ColumnDefinitions>
 
         <!-- Entradas al corte -->
-        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,8,0" Padding="16,14">
-          <StackPanel>
+        <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,8,0">
+          <StackPanel Margin="16,14">
             <TextBlock Text="Entradas al corte" FontSize="12"
                        Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
             <TextBlock Text="{Binding EntradasDisplay}" FontSize="22"
@@ -82,8 +86,8 @@
         </Border>
 
         <!-- Pagos al corte -->
-        <Border Grid.Column="1" Style="{StaticResource Card}" Margin="8,0,8,0" Padding="16,14">
-          <StackPanel>
+        <Border Grid.Column="1" Style="{StaticResource Card}" Margin="8,0,8,0">
+          <StackPanel Margin="16,14">
             <TextBlock Text="Pagos al corte" FontSize="12"
                        Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
             <TextBlock Text="{Binding PagosDisplay}" FontSize="22"
@@ -91,9 +95,9 @@
           </StackPanel>
         </Border>
 
-        <!-- Disponible -->
-        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="8,0,0,0"  Padding="16,14">
-          <StackPanel>
+        <!-- Disponible según registros -->
+        <Border Grid.Column="2" Style="{StaticResource Card}" Margin="8,0,0,0">
+          <StackPanel Margin="16,14">
             <TextBlock Text="Disponible seg&#250;n registros" FontSize="12"
                        Foreground="{DynamicResource Muted}" Margin="0,0,0,6"/>
             <TextBlock Text="{Binding DisponibleDisplay}" FontSize="22"
@@ -106,13 +110,13 @@
       <Border Style="{StaticResource Card}" Padding="0">
         <StackPanel>
           <!-- Table header -->
-          <Grid Background="{DynamicResource Tint}" Margin="0,0,0,0">
+          <Grid Background="{DynamicResource Tint}">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="130"/>
               <ColumnDefinition Width="*"/>
               <ColumnDefinition Width="110"/>
-              <ColumnDefinition Width="130"/>
-              <ColumnDefinition Width="70"/>
+              <ColumnDefinition Width="140"/>
+              <ColumnDefinition Width="80"/>
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" Text="Fecha"      Padding="16,10" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
             <TextBlock Grid.Column="1" Text="Movimiento" Padding="8,10"  FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
@@ -122,7 +126,7 @@
           </Grid>
 
           <!-- Separator -->
-          <Rectangle Height="1" Fill="{DynamicResource Tint}"/>
+          <Rectangle Height="1" Fill="{DynamicResource Line}"/>
 
           <!-- Empty state -->
           <TextBlock Text="A&#250;n no hay movimientos registrados."
@@ -150,8 +154,8 @@
                       <ColumnDefinition Width="130"/>
                       <ColumnDefinition Width="*"/>
                       <ColumnDefinition Width="110"/>
-                      <ColumnDefinition Width="130"/>
-                      <ColumnDefinition Width="70"/>
+                      <ColumnDefinition Width="140"/>
+                      <ColumnDefinition Width="80"/>
                     </Grid.ColumnDefinitions>
 
                     <!-- Fecha -->
@@ -205,12 +209,12 @@
                     <!-- Edit button -->
                     <Button Grid.Column="4" Content="Editar"
                             Style="{StaticResource Quiet}"
-                            Padding="6,4" FontSize="12"
+                            Padding="8,4" FontSize="12"
                             VerticalAlignment="Center" HorizontalAlignment="Center"
                             Tag="{Binding}"
                             Click="EditMovement_Click"/>
                   </Grid>
-                  <Rectangle Height="1" Fill="{DynamicResource Tint}"/>
+                  <Rectangle Height="1" Fill="{DynamicResource Line}"/>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

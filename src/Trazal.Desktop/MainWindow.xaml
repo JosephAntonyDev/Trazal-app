@@ -526,7 +526,7 @@
                 <MenuItem Header="Presupuesto" Command="{Binding ShowBudget}" IsChecked="{Binding IsBudgetSection}"/>
 				<MenuItem Header="Programa" Command="{Binding ShowPrograma}" IsChecked="{Binding IsProgramaSection}"/>
 				<MenuItem Header="Avance real" Command="{Binding ShowAvanceReal}" IsChecked="{Binding IsAvanceRealSection}"/>
-				<MenuItem Header="Flujo Efectivo" Command="{Binding ShowFlujoEfectivo}" IsChecked="{Binding IsFlujoRealSection}"/>
+				<MenuItem Header="Flujo de efectivo" Command="{Binding ShowFlujoEfectivo}" IsChecked="{Binding IsFlujoRealSection}"/>
 				<MenuItem Header="Mi perfil" Command="{Binding ShowProfile}" IsChecked="{Binding IsProfileSection}"/>
                 <MenuItem Header="Mi cuenta" Command="{Binding ShowAccount}" IsChecked="{Binding IsAccountSection}"/>
                 <MenuItem Header="Sincronización" Command="{Binding ShowSync}" IsChecked="{Binding IsSyncSection}"/>
@@ -562,7 +562,7 @@
               <Button Content="Presupuesto" Command="{Binding ShowBudget}"   Style="{StaticResource NavigationItem}" Tag="{Binding IsBudgetSection}"  Margin="0,8,0,0" />
               <Button Content="Programa"    Command="{Binding ShowPrograma}"  Style="{StaticResource NavigationItem}" Tag="{Binding IsProgramaSection}" Margin="0,8,0,0" />
               <Button Content="Avance real" Command="{Binding ShowAvanceReal}" Style="{StaticResource NavigationItem}" Tag="{Binding IsAvanceRealSection}" Margin="0,8,0,0" />
-			  <Button Content="Flujo de Efectivo" Command="{Binding ShowFlujoEfectivo}" Style="{StaticResource NavigationItem}" Tag="{Binding IsFlujoRealSection}" Margin="0,8,0,0" />
+			  <Button Content="Flujo de efectivo" Command="{Binding ShowFlujoEfectivo}" Style="{StaticResource NavigationItem}" Tag="{Binding IsFlujoRealSection}" Margin="0,8,0,0" />
               <Button Content="Mi perfil" Command="{Binding ShowProfile}" Style="{StaticResource NavigationItem}" Tag="{Binding IsProfileSection}" Margin="0,8,0,0" />
               <Button Content="Sincronización" Command="{Binding ShowSync}" Style="{StaticResource NavigationItem}" Tag="{Binding IsSyncSection}" Margin="0,8,0,0" />
               <Button Content="Mi cuenta" Command="{Binding ShowAccount}" Style="{StaticResource NavigationItem}" Tag="{Binding IsAccountSection}" Margin="0,8,0,0" />
