@@ -9,12 +9,11 @@ namespace Trazal.Desktop
 {
     /// <summary>
     /// Extensión parcial de ShellViewModel para el módulo Presupuesto y sus modales
-    /// de "Agregar concepto" y "Editar concepto".
-    /// Cumple con el contrato del backend:
-    /// - Datos pedidos al usuario: code (máx 40), description (máx 500), unit (máx 30), quantity (> 0, máx 4 decimales), unitPrice (>= 0, máx 4 decimales).
-    /// - Datos por defecto / generados por el sistema (NO pedidos): id (32 caracteres hexadecimales), workId, presupuesto calculado (quantity * unitPrice).
-    /// - Sin exponentes ni separadores de miles.
-    /// - Máximo 2,000 conceptos por obra.
+    /// de "Agregar concepto" y "Editar concepto" (contrato schemaVersion 2).
+    /// - Datos pedidos al usuario: code (máx 40), description (máx 500), unit (máx 30),
+    ///   quantity (> 0, máx 4 decimales), unitPrice (>= 0, máx 4 decimales),
+    ///   plannedStartDate y plannedEndDate (dentro del rango de la obra).
+    /// - Datos por defecto / generados por el sistema (NO pedidos): id (32 hex), workId, presupuesto calculado.
     /// </summary>
     public sealed partial class ShellViewModel
     {
@@ -32,17 +31,12 @@ namespace Trazal.Desktop
             Location = "Presupuesto";
         }
 
-        /// <summary>
-        /// Valida y analiza un número decimal en texto sin permitir exponentes ni separadores de miles.
-        /// </summary>
         private static decimal ParseDecimalContract(string text, string label, int maxDecimals, bool allowZero)
         {
             if (string.IsNullOrWhiteSpace(text))
                 throw new ArgumentException("El campo " + label + " es obligatorio.");
 
             var trimmed = text.Trim();
-
-            // Regla del contrato: No se aceptan exponentes ni separadores de miles
             if (trimmed.Contains(",") || trimmed.IndexOfAny(new[] { 'e', 'E', ' ', '\t' }) >= 0)
                 throw new ArgumentException("Revisa " + label + ". Usa punto decimal, sin separadores de miles ni exponentes (ej. 25.50).");
 
@@ -68,9 +62,6 @@ namespace Trazal.Desktop
             return result;
         }
 
-        /// <summary>
-        /// Abre la modal "Agregar concepto" solicitando únicamente los campos de captura al usuario.
-        /// </summary>
         public void BudgetAddConcept(BudgetViewModel budget)
         {
             var works = store.GetWorks();
@@ -83,7 +74,6 @@ namespace Trazal.Desktop
             var targetWork = works.FirstOrDefault(w => w.Title == budget.WorkFilter) ?? works[0];
             var existingConcepts = store.GetConcepts(targetWork.Id);
 
-            // Limitación del contrato: Máximo 2,000 conceptos
             if (existingConcepts.Count >= 2000)
             {
                 Status = "Esta obra ya alcanzó el límite máximo de 2,000 conceptos.";
@@ -94,21 +84,21 @@ namespace Trazal.Desktop
             var e = new Editor
             {
                 Title = "Agregar concepto",
-                Help = "Captura los datos del concepto presupuestal. El precio unitario es sin IVA y los importes totales son calculados automáticamente."
+                Help = "Captura el concepto y sus fechas planeadas dentro del rango de la obra. El precio unitario es sin IVA y los importes se calculan automáticamente."
             };
 
-            // Si hay múltiples obras, permite seleccionar la obra
             if (works.Count > 1)
             {
                 e.Add("obra", "Obra *", targetWork.Title, choices: workTitles, placeholder: "Selecciona una obra");
             }
 
-            // Campos pedidos al usuario según contrato
             e.Add("code",        "Clave / partida *",     "", max: 40,  placeholder: "Ej. 0001");
             e.Add("description", "Descripción *",        "", max: 500, placeholder: "Ej. Construcción de banqueta");
             e.Add("unit",        "Unidad de medida *",    "", max: 30,  placeholder: "Ej. m², m³, kg, pieza");
             e.Add("quantity",    "Cantidad contratada *", "", "Máximo cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 100");
             e.Add("price",       "Precio unitario *",     "", "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 25.50");
+            e.Add("start",       "Inicio planeado *",     targetWork.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            e.Add("end",         "Término planeado *",    targetWork.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
             Func<Work> getWork = () =>
             {
@@ -119,6 +109,20 @@ namespace Trazal.Desktop
                 }
                 return targetWork;
             };
+
+            var obraField = e.Fields.FirstOrDefault(f => f.Key == "obra");
+            if (obraField != null)
+            {
+                obraField.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName != "Value") return;
+                    var w = getWork();
+                    var sf = e.Fields.FirstOrDefault(f => f.Key == "start");
+                    var ef = e.Fields.FirstOrDefault(f => f.Key == "end");
+                    if (sf != null) sf.Value = w.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    if (ef != null) ef.Value = w.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                };
+            }
 
             Func<Concept> read = () =>
             {
@@ -141,22 +145,28 @@ namespace Trazal.Desktop
 
                 var qty = ParseDecimalContract(e.Value("quantity"), "la cantidad contratada", 4, false);
                 var price = ParseDecimalContract(e.Value("price"), "el precio unitario", 4, true);
+                var pStart = ReadDate(e, "start");
+                var pEnd = ReadDate(e, "end");
 
-                return new Concept
+                var concept = new Concept
                 {
-                    // id: 32 caracteres hexadecimales generado por el sistema
                     Id = Guid.NewGuid().ToString("N"),
                     WorkId = w.Id,
                     Code = code,
                     Description = desc,
                     Unit = unit,
                     Quantity = qty,
-                    UnitPrice = price
+                    UnitPrice = price,
+                    PlannedStartDate = pStart,
+                    PlannedEndDate = pEnd
                 };
+                concept.Validate();
+                Rules.ValidateConceptRange(w, concept);
+                return concept;
             };
 
             e.Configure(
-                () => read().Validate(),
+                () => read(),
                 () =>
                 {
                     var concept = read();
@@ -171,15 +181,12 @@ namespace Trazal.Desktop
             Dialog = e;
         }
 
-        /// <summary>
-        /// Abre la modal "Editar concepto" precargada con los valores del concepto.
-        /// </summary>
         public void BudgetEditConcept(BudgetViewModel budget, Work work, Concept existing)
         {
             var e = new Editor
             {
                 Title = "Editar concepto",
-                Help = "Modifica los datos contractuales del concepto. Los importes totales se recalculan automáticamente."
+                Help = "Modifica los datos contractuales del concepto. Las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")."
             };
 
             e.Add("code",        "Clave / partida *",     existing.Code,                                                  max: 40,  placeholder: "Ej. 0001");
@@ -187,6 +194,8 @@ namespace Trazal.Desktop
             e.Add("unit",        "Unidad de medida *",    existing.Unit,                                                  max: 30,  placeholder: "Ej. m²");
             e.Add("quantity",    "Cantidad contratada *", existing.Quantity.ToString("0.####", CultureInfo.InvariantCulture),  "Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 100");
             e.Add("price",       "Precio unitario *",     existing.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture), "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 25.50");
+            e.Add("start",       "Inicio planeado *",     existing.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            e.Add("end",         "Término planeado *",    existing.PlannedEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
             Func<Concept> read = () =>
             {
@@ -204,8 +213,10 @@ namespace Trazal.Desktop
 
                 var qty = ParseDecimalContract(e.Value("quantity"), "la cantidad contratada", 4, false);
                 var price = ParseDecimalContract(e.Value("price"), "el precio unitario", 4, true);
+                var pStart = ReadDate(e, "start");
+                var pEnd = ReadDate(e, "end");
 
-                return new Concept
+                var concept = new Concept
                 {
                     Id = existing.Id,
                     WorkId = work.Id,
@@ -213,12 +224,17 @@ namespace Trazal.Desktop
                     Description = desc,
                     Unit = unit,
                     Quantity = qty,
-                    UnitPrice = price
+                    UnitPrice = price,
+                    PlannedStartDate = pStart,
+                    PlannedEndDate = pEnd
                 };
+                concept.Validate();
+                Rules.ValidateConceptRange(work, concept);
+                return concept;
             };
 
             e.Configure(
-                () => read().Validate(),
+                () => read(),
                 () =>
                 {
                     var concept = read();

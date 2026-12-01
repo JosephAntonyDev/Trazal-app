@@ -60,8 +60,8 @@ namespace Trazal.Data
                     {
                         // Stable work IDs make retries safe; an existing work is never replaced, even if edited.
                         if (Scalar(db, "SELECT id FROM works WHERE id=@p0", tx, id) != null) { result.Skipped++; continue; }
-                        Execute(db, "INSERT INTO works(id,title,type,scope,vat,created) SELECT id,title,type,scope,vat,created FROM local_copy.works WHERE id=@p0", tx, id);
-                        Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price) SELECT id,work_id,code,description,unit,quantity,price FROM local_copy.concepts WHERE work_id=@p0", tx, id);
+                        Execute(db, "INSERT INTO works(id,title,type,scope,vat,created,start_date,end_date) SELECT id,title,type,scope,vat,created,start_date,end_date FROM local_copy.works WHERE id=@p0", tx, id);
+                        Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) SELECT id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date FROM local_copy.concepts WHERE work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO planned_days(concept_id,date,quantity) SELECT p.concept_id,p.date,p.quantity FROM local_copy.planned_days p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO baselines(work_id,approved) SELECT work_id,approved FROM local_copy.baselines WHERE work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO progress(id,concept_id,date,quantity,note) SELECT p.id,p.concept_id,p.date,p.quantity,p.note FROM local_copy.progress p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);

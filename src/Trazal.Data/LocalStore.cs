@@ -20,25 +20,111 @@ namespace Trazal.Data
             using (var db = Open())
             {
                 var version = Convert.ToInt32(Scalar(db, "PRAGMA user_version"));
-                if (version > 4) throw new InvalidOperationException("Estos datos requieren una versión más reciente de Trazal.");
-                if (migrationBackup && version > 0 && version < 4) Backup(FilePath + ".v" + version + "-" + Guid.NewGuid().ToString("N") + ".trazal");
+                if (version > 5) throw new InvalidOperationException("Estos datos requieren una versión más reciente de Trazal.");
+                if (migrationBackup && version > 0 && version < 5) Backup(FilePath + ".v" + version + "-" + Guid.NewGuid().ToString("N") + ".trazal");
                 using (var tx = db.BeginTransaction())
                 {
-                    Execute(db, @"CREATE TABLE IF NOT EXISTS works(id TEXT PRIMARY KEY,title TEXT NOT NULL,type TEXT NOT NULL,scope TEXT NOT NULL,vat TEXT,created TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS concepts(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),code TEXT NOT NULL COLLATE NOCASE,description TEXT NOT NULL,unit TEXT NOT NULL,quantity TEXT NOT NULL,price TEXT NOT NULL,UNIQUE(work_id,code));
+                    Execute(db, @"CREATE TABLE IF NOT EXISTS works(id TEXT PRIMARY KEY,title TEXT NOT NULL,type TEXT NOT NULL,scope TEXT NOT NULL,vat TEXT,created TEXT NOT NULL,start_date TEXT NOT NULL DEFAULT '',end_date TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS concepts(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),code TEXT NOT NULL COLLATE NOCASE,description TEXT NOT NULL,unit TEXT NOT NULL,quantity TEXT NOT NULL,price TEXT NOT NULL,planned_start_date TEXT NOT NULL DEFAULT '',planned_end_date TEXT NOT NULL DEFAULT '',UNIQUE(work_id,code));
 CREATE INDEX IF NOT EXISTS ix_concepts_work ON concepts(work_id);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS expenses(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),date TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,amount TEXT NOT NULL,vat TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_expenses_work_date ON expenses(work_id,date);
 CREATE TABLE IF NOT EXISTS planned_days(concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,PRIMARY KEY(concept_id,date));
 CREATE TABLE IF NOT EXISTS baselines(work_id TEXT PRIMARY KEY REFERENCES works(id),approved TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,note TEXT NOT NULL,UNIQUE(concept_id,date));
-PRAGMA user_version=4;", tx);
+CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,note TEXT NOT NULL,UNIQUE(concept_id,date));", tx);
                     Execute(db, SyncSchema, tx);
+                    MigrateV5(db, tx, version);
+                    Execute(db, "PRAGMA user_version=5;", tx);
                     tx.Commit();
                 }
             }
         }
+        private static void MigrateV5(SQLiteConnection db, SQLiteTransaction tx, int version)
+        {
+            EnsureColumn(db, tx, "works", "start_date", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(db, tx, "works", "end_date", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(db, tx, "concepts", "planned_start_date", "TEXT NOT NULL DEFAULT ''");
+            EnsureColumn(db, tx, "concepts", "planned_end_date", "TEXT NOT NULL DEFAULT ''");
+            if (version <= 0 || version >= 5) return;
+
+            var planDates = new Dictionary<string, List<DateTime>>();
+            using (var cmd = Command(db, "SELECT concept_id,date FROM planned_days", tx))
+            using (var r = cmd.ExecuteReader())
+                while (r.Read())
+                {
+                    var cid = r.GetString(0);
+                    List<DateTime> list;
+                    if (!planDates.TryGetValue(cid, out list)) { list = new List<DateTime>(); planDates[cid] = list; }
+                    list.Add(ParseDay(r.GetString(1)));
+                }
+
+            var workRows = new List<Tuple<string, DateTime, string, string>>();
+            using (var cmd = Command(db, "SELECT id,created,start_date,end_date FROM works", tx))
+            using (var r = cmd.ExecuteReader())
+                while (r.Read())
+                {
+                    DateTime created;
+                    if (!DateTime.TryParse(r.GetString(1), Inv, DateTimeStyles.RoundtripKind, out created)) created = DateTime.Today;
+                    var fallback = created.Date;
+                    if (fallback.Year < 1900 || fallback.Year > 2100) fallback = DateTime.Today;
+                    workRows.Add(Tuple.Create(r.GetString(0), fallback, r.GetString(2), r.GetString(3)));
+                }
+
+            foreach (var w in workRows)
+            {
+                var concepts = new List<Tuple<string, string, string>>();
+                using (var cmd = Command(db, "SELECT id,planned_start_date,planned_end_date FROM concepts WHERE work_id=@p0", tx, w.Item1))
+                using (var r = cmd.ExecuteReader())
+                    while (r.Read()) concepts.Add(Tuple.Create(r.GetString(0), r.GetString(1), r.GetString(2)));
+
+                var cStarts = new List<DateTime>();
+                var cEnds = new List<DateTime>();
+                foreach (var c in concepts)
+                {
+                    DateTime ps, pe;
+                    if (!string.IsNullOrEmpty(c.Item2) && !string.IsNullOrEmpty(c.Item3))
+                    {
+                        ps = ParseDay(c.Item2); pe = ParseDay(c.Item3);
+                    }
+                    else
+                    {
+                        List<DateTime> days;
+                        if (planDates.TryGetValue(c.Item1, out days) && days.Count > 0)
+                        {
+                            ps = days.Min(); pe = days.Max();
+                        }
+                        else
+                        {
+                            ps = w.Item2; pe = w.Item2;
+                        }
+                        Execute(db, "UPDATE concepts SET planned_start_date=@p1,planned_end_date=@p2 WHERE id=@p0", tx, c.Item1, DayText(ps), DayText(pe));
+                    }
+                    cStarts.Add(ps); cEnds.Add(pe);
+                }
+
+                if (string.IsNullOrEmpty(w.Item3) || string.IsNullOrEmpty(w.Item4))
+                {
+                    var ws = cStarts.Count > 0 ? cStarts.Min() : w.Item2;
+                    var we = cEnds.Count > 0 ? cEnds.Max() : w.Item2;
+                    Execute(db, "UPDATE works SET start_date=@p1,end_date=@p2 WHERE id=@p0", tx, w.Item1, DayText(ws), DayText(we));
+                }
+            }
+            // Clear any queued v1 outbox payloads so the next sync generates schemaVersion 2 documents.
+            Execute(db, "DELETE FROM cloud_outbox", tx);
+        }
+        private static void EnsureColumn(SQLiteConnection db, SQLiteTransaction tx, string table, string column, string definition)
+        {
+            var exists = false;
+            using (var cmd = Command(db, "PRAGMA table_info(" + table + ")", tx))
+            using (var r = cmd.ExecuteReader())
+                while (r.Read()) if (string.Equals(r.GetString(1), column, StringComparison.OrdinalIgnoreCase)) { exists = true; break; }
+            if (!exists) Execute(db, "ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition, tx);
+        }
+        private static DateTime ParseDay(string value) => DateTime.ParseExact(value, "yyyy-MM-dd", Inv);
+        private static string DayText(DateTime value) => value.ToString("yyyy-MM-dd", Inv);
+        private static string UtcText(DateTime value)
+            => (value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToString("o", Inv);
         private SQLiteConnection Open()
         {
             var db = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, Pooling = false, DefaultTimeout = 5 }.ToString());
@@ -56,14 +142,30 @@ PRAGMA user_version=4;", tx);
         { using (var cmd = Command(db, sql, tx, values)) return cmd.ExecuteScalar(); }
         private static int Execute(SQLiteConnection db, string sql, SQLiteTransaction tx = null, params object[] values)
         { using (var cmd = Command(db, sql, tx, values)) return cmd.ExecuteNonQuery(); }
+        private static Work ReadWork(SQLiteConnection db, SQLiteTransaction tx, string workId)
+        {
+            using (var cmd = Command(db, "SELECT id,title,type,scope,vat,created,start_date,end_date FROM works WHERE id=@p0", tx, workId))
+            using (var r = cmd.ExecuteReader())
+                return r.Read() ? MapWork(r) : null;
+        }
+        private static Work MapWork(SQLiteDataReader r) => new Work
+        {
+            Id = r.GetString(0),
+            Title = r.GetString(1),
+            Type = r.GetString(2),
+            Scope = r.GetString(3),
+            Vat = r.IsDBNull(4) ? (decimal?)null : decimal.Parse(r.GetString(4), Inv),
+            CreatedAt = DateTime.Parse(r.GetString(5), Inv, DateTimeStyles.RoundtripKind),
+            StartDate = ParseDay(r.GetString(6)),
+            EndDate = ParseDay(r.GetString(7))
+        };
         public List<Work> GetWorks()
         {
             var items = new List<Work>();
             using (var db = Open())
             {
-                using (var cmd = Command(db, "SELECT id,title,type,scope,vat,created FROM works ORDER BY created DESC"))
-                using (var r = cmd.ExecuteReader()) while (r.Read())
-                    items.Add(new Work { Id = r.GetString(0), Title = r.GetString(1), Type = r.GetString(2), Scope = r.GetString(3), Vat = r.IsDBNull(4) ? (decimal?)null : decimal.Parse(r.GetString(4), Inv), CreatedAt = DateTime.Parse(r.GetString(5), Inv, DateTimeStyles.RoundtripKind) });
+                using (var cmd = Command(db, "SELECT id,title,type,scope,vat,created,start_date,end_date FROM works ORDER BY created DESC"))
+                using (var r = cmd.ExecuteReader()) while (r.Read()) items.Add(MapWork(r));
                 // Aggregate from decimal text in C#, never SQLite floating point SUM for money.
                 var map = items.ToDictionary(w => w.Id);
                 using (var cmd = Command(db, "SELECT work_id,quantity,price FROM concepts"))
@@ -81,17 +183,19 @@ PRAGMA user_version=4;", tx);
             w.Validate();
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
-                Execute(db, "INSERT OR IGNORE INTO works(id,title,type,scope,vat,created) VALUES(@p0,@p1,@p2,@p3,@p4,@p5)", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), w.CreatedAt.ToString("o", Inv));
-                Execute(db, "UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4 WHERE id=@p0", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat));
+                foreach (var c in ReadCatalog(db, tx, w.Id))
+                    Rules.ValidateConceptRange(w, c);
+                Execute(db, "INSERT OR IGNORE INTO works(id,title,type,scope,vat,created,start_date,end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), UtcText(w.CreatedAt), DayText(w.StartDate), DayText(w.EndDate));
+                Execute(db, "UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4,start_date=@p5,end_date=@p6 WHERE id=@p0", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), DayText(w.StartDate), DayText(w.EndDate));
                 tx.Commit();
             }
         }
         public List<Concept> GetConcepts(string workId)
         {
             var list = new List<Concept>();
-            using (var db = Open()) using (var cmd = Command(db, "SELECT id,code,description,unit,quantity,price FROM concepts WHERE work_id=@p0 ORDER BY rowid", null, workId))
+            using (var db = Open()) using (var cmd = Command(db, "SELECT id,code,description,unit,quantity,price,planned_start_date,planned_end_date FROM concepts WHERE work_id=@p0 ORDER BY rowid", null, workId))
             using (var r = cmd.ExecuteReader()) while (r.Read())
-                list.Add(new Concept { Id = r.GetString(0), WorkId = workId, Code = r.GetString(1), Description = r.GetString(2), Unit = r.GetString(3), Quantity = decimal.Parse(r.GetString(4), Inv), UnitPrice = decimal.Parse(r.GetString(5), Inv) });
+                list.Add(new Concept { Id = r.GetString(0), WorkId = workId, Code = r.GetString(1), Description = r.GetString(2), Unit = r.GetString(3), Quantity = decimal.Parse(r.GetString(4), Inv), UnitPrice = decimal.Parse(r.GetString(5), Inv), PlannedStartDate = ParseDay(r.GetString(6)), PlannedEndDate = ParseDay(r.GetString(7)) });
             return list;
         }
         public void SaveConcept(Concept c)
@@ -100,12 +204,17 @@ PRAGMA user_version=4;", tx);
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
                 EnsureDraft(db, tx, c.WorkId);
+                var work = ReadWork(db, tx, c.WorkId);
+                if (work == null) throw new ArgumentException("La obra no está disponible.");
+                Rules.ValidateConceptRange(work, c);
                 var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, c.Id);
                 if (owner != null && Convert.ToString(owner) != c.WorkId) throw new InvalidOperationException("No se puede mover un concepto a otra obra.");
+                var existingDays = ReadPlan(db, tx, c.WorkId).Where(d => d.ConceptId == c.Id).ToList();
+                if (existingDays.Count > 0) Scheduling.ValidateDays(c, existingDays, false);
                 try
                 {
-                    var rows = Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6 WHERE id=@p0 AND work_id=@p1", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice));
-                    if (rows == 0) Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice));
+                    var rows = Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6,planned_start_date=@p7,planned_end_date=@p8 WHERE id=@p0 AND work_id=@p1", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
+                    if (rows == 0) Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
                     tx.Commit();
                 }
                 catch (SQLiteException e) when (e.ResultCode == SQLiteErrorCode.Constraint)

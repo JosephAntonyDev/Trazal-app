@@ -69,10 +69,9 @@
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
 
-            <DataGridTextColumn Header="Inicio / término"
-                                Binding="{Binding Period}"
-                                Width="170" MinWidth="150"
-                                CanUserSort="True" SortMemberPath="StartDate"/>
+            <DataGridTextColumn Header="Período planeado"
+                                Binding="{Binding PlannedPeriod, Mode=OneWay}"
+                                Width="190" MinWidth="175" />
 
             <DataGridTemplateColumn Width="120" MinWidth="100">
               <DataGridTemplateColumn.CellTemplate>

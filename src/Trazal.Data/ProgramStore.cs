@@ -25,11 +25,14 @@ namespace Trazal.Data
             using(var db=Open()) using(var tx=db.BeginTransaction())
             {
                 EnsureDraft(db,tx,workId);
+                var work=ReadWork(db,tx,workId);
+                if(work==null) throw new ArgumentException("La obra no está disponible.");
+                foreach(var c in concepts) Rules.ValidateConceptRange(work,c);
                 foreach(var c in concepts)
                 {
                     if(Scalar(db,"SELECT id FROM concepts WHERE work_id=@p0 AND code=@p1",tx,workId,c.Code.Trim())!=null)
                         throw new ArgumentException("La clave " + c.Code + " ya existe. No se importó ninguna fila.");
-                    Execute(db,"INSERT INTO concepts(id,work_id,code,description,unit,quantity,price) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)",tx,c.Id,workId,c.Code.Trim(),c.Description.Trim(),c.Unit.Trim(),Number(c.Quantity),Number(c.UnitPrice));
+                    Execute(db,"INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)",tx,c.Id,workId,c.Code.Trim(),c.Description.Trim(),c.Unit.Trim(),Number(c.Quantity),Number(c.UnitPrice),DayText(c.PlannedStartDate),DayText(c.PlannedEndDate));
                 }
                 tx.Commit();
             }
@@ -48,8 +51,8 @@ namespace Trazal.Data
         private static List<Concept> ReadCatalog(SQLiteConnection db, SQLiteTransaction tx, string workId)
         {
             var items=new List<Concept>();
-            using(var cmd=Command(db,"SELECT id,code,description,unit,quantity,price FROM concepts WHERE work_id=@p0",tx,workId))
-            using(var r=cmd.ExecuteReader()) while(r.Read()) items.Add(new Concept{Id=r.GetString(0),WorkId=workId,Code=r.GetString(1),Description=r.GetString(2),Unit=r.GetString(3),Quantity=decimal.Parse(r.GetString(4),Inv),UnitPrice=decimal.Parse(r.GetString(5),Inv)});
+            using(var cmd=Command(db,"SELECT id,code,description,unit,quantity,price,planned_start_date,planned_end_date FROM concepts WHERE work_id=@p0",tx,workId))
+            using(var r=cmd.ExecuteReader()) while(r.Read()) items.Add(new Concept{Id=r.GetString(0),WorkId=workId,Code=r.GetString(1),Description=r.GetString(2),Unit=r.GetString(3),Quantity=decimal.Parse(r.GetString(4),Inv),UnitPrice=decimal.Parse(r.GetString(5),Inv),PlannedStartDate=ParseDay(r.GetString(6)),PlannedEndDate=ParseDay(r.GetString(7))});
             return items;
         }
         public void SavePlan(string workId,string conceptId,IList<PlannedDay> days)
@@ -70,9 +73,15 @@ namespace Trazal.Data
             using(var db=Open()) using(var tx=db.BeginTransaction())
             {
                 EnsureDraft(db,tx,workId);
+                var work=ReadWork(db,tx,workId);
+                if(work==null) throw new ArgumentException("La obra no está disponible.");
                 var concepts=ReadCatalog(db,tx,workId); var days=ReadPlan(db,tx,workId);
                 if(concepts.Count==0) throw new ArgumentException("Agrega conceptos al presupuesto antes de fijar el programa.");
-                foreach(var c in concepts) Scheduling.ValidateDays(c,days.Where(d=>d.ConceptId==c.Id).ToList(),true);
+                foreach(var c in concepts)
+                {
+                    Rules.ValidateConceptRange(work,c);
+                    Scheduling.ValidateDays(c,days.Where(d=>d.ConceptId==c.Id).ToList(),true);
+                }
                 Execute(db,"INSERT INTO baselines(work_id,approved) VALUES(@p0,@p1)",tx,workId,DateTime.UtcNow.ToString("o",Inv));
                 tx.Commit();
             }

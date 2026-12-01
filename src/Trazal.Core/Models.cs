@@ -14,6 +14,8 @@ namespace Trazal.Core
         public string Scope { get; set; } = "";
         public decimal? Vat { get; set; }
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+        public DateTime StartDate { get; set; } = DateTime.Today;
+        public DateTime EndDate { get; set; } = DateTime.Today;
         public int ConceptCount { get; set; }
         public decimal Subtotal { get; set; }
         public void Validate()
@@ -22,6 +24,7 @@ namespace Trazal.Core
             if (!Types.Contains(Type)) throw new ArgumentException("Selecciona un tipo de obra.");
             if ((Scope ?? "").Length > 240) throw new ArgumentException("El alcance admite hasta 240 caracteres.");
             if (Vat.HasValue && (Vat < 0 || Vat > 100)) throw new ArgumentException("El IVA debe estar entre 0 y 100.");
+            Rules.ValidateRange(StartDate, EndDate, "la obra");
         }
     }
     public sealed class Concept
@@ -33,6 +36,8 @@ namespace Trazal.Core
         public string Unit { get; set; } = "";
         public decimal Quantity { get; set; }
         public decimal UnitPrice { get; set; }
+        public DateTime PlannedStartDate { get; set; } = DateTime.Today;
+        public DateTime PlannedEndDate { get; set; } = DateTime.Today;
         public decimal Amount => Budget.Round(Quantity * UnitPrice);
         public void Validate()
         {
@@ -44,6 +49,7 @@ namespace Trazal.Core
             if (UnitPrice < 0 || UnitPrice > 100000000m) throw new ArgumentException("El precio debe estar entre cero y 100 millones.");
             if (decimal.Round(Quantity, 4) != Quantity || decimal.Round(UnitPrice, 4) != UnitPrice)
                 throw new ArgumentException("Usa como máximo cuatro decimales en cantidad y precio.");
+            Rules.ValidateRange(PlannedStartDate, PlannedEndDate, "el concepto " + Code.Trim());
         }
     }
     public sealed class Profile
@@ -73,6 +79,22 @@ namespace Trazal.Core
         {
             if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException(label + " es obligatorio.");
             if (value.Trim().Length > max) throw new ArgumentException(label + " supera el límite de caracteres.");
+        }
+        public static void ValidateRange(DateTime start, DateTime end, string owner)
+        {
+            if (start.Year < 1900 || start.Year > 2100 || end.Year < 1900 || end.Year > 2100)
+                throw new ArgumentException("Las fechas de " + owner + " deben estar entre 1900 y 2100.");
+            if (start.Date > end.Date)
+                throw new ArgumentException("La fecha de inicio de " + owner + " no puede ser posterior a su término.");
+        }
+        public static void ValidateConceptRange(Work work, Concept concept)
+        {
+            if (work == null) throw new ArgumentException("La obra no está disponible.");
+            if (concept.PlannedStartDate.Date < work.StartDate.Date || concept.PlannedEndDate.Date > work.EndDate.Date)
+                throw new ArgumentException("Las fechas planeadas de " + concept.Code.Trim() + " ("
+                    + concept.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + concept.PlannedEndDate.ToString("dd/MM/yyyy")
+                    + ") deben quedar dentro del rango de la obra ("
+                    + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ").");
         }
     }
 }

@@ -22,8 +22,8 @@ namespace Trazal.Desktop
         {
             var c=view.Selected.Concept;
             var e=new Editor{Title="Distribuir concepto",Help="Reparte la cantidad contratada en días naturales, incluidos fines de semana. Reemplaza el borrador de este concepto. Después puedes ajustar cantidades por día. No calcula rendimientos ni días hábiles."};
-            e.Add("start","Inicio *",(view.Days.FirstOrDefault()?.Date??DateTime.Today).ToString("yyyy-MM-dd"));
-            e.Add("end","Término *",(view.Days.LastOrDefault()?.Date??DateTime.Today).ToString("yyyy-MM-dd"));
+            e.Add("start","Inicio *",(view.Days.FirstOrDefault()?.Date??c.PlannedStartDate).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
+            e.Add("end","Término *",(view.Days.LastOrDefault()?.Date??c.PlannedEndDate).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture));
             Func<System.Collections.Generic.List<PlannedDay>> read=()=>Scheduling.Distribute(c,ReadDate(e,"start"),ReadDate(e,"end"));
             e.Configure(()=>read(),()=>{store.SavePlan(view.Work.Id,c.Id,read());ReloadProgram(view,"Distribución guardada como borrador.");},()=>Dialog=null,view.Days.Count>0);
             Dialog=e;

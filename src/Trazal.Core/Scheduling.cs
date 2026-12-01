@@ -20,6 +20,12 @@ namespace Trazal.Core
         public string Note { get; set; } = "";
     }
 
+    public sealed class ActualDates
+    {
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+    }
+
     public static class Scheduling
     {
         // Explicit calendar-day distribution, never an inferred contractual schedule.
@@ -29,6 +35,9 @@ namespace Trazal.Core
             var days = (end.Date - start.Date).Days + 1;
             if (start.Year < 1900 || end.Year > 2100 || days < 1 || days > 3660)
                 throw new ArgumentException("Elige un período válido de hasta 10 años (1900–2100).");
+            if (start.Date < concept.PlannedStartDate.Date || end.Date > concept.PlannedEndDate.Date)
+                throw new ArgumentException("Las fechas del programa de " + concept.Code + " deben quedar dentro de su rango planeado ("
+                    + concept.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + concept.PlannedEndDate.ToString("dd/MM/yyyy") + ").");
             var quantity = decimal.Floor(concept.Quantity / days * 10000m) / 10000m;
             return Enumerable.Range(0, days).Select(i => new PlannedDay {
                 ConceptId = concept.Id, Date = start.Date.AddDays(i),
@@ -40,6 +49,9 @@ namespace Trazal.Core
         {
             if (days.Count > 3660 || days.Any(d => d.ConceptId != concept.Id || d.Date.Year < 1900 || d.Date.Year > 2100 || d.Quantity <= 0 || decimal.Round(d.Quantity,4) != d.Quantity))
                 throw new ArgumentException("Revisa fechas y cantidades del programa: usa cantidades positivas con hasta cuatro decimales.");
+            if (days.Any(d => d.Date.Date < concept.PlannedStartDate.Date || d.Date.Date > concept.PlannedEndDate.Date))
+                throw new ArgumentException("Las fechas del programa de " + concept.Code + " deben quedar dentro de su rango planeado ("
+                    + concept.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + concept.PlannedEndDate.ToString("dd/MM/yyyy") + ").");
             if (days.Select(d => d.Date.Date).Distinct().Count() != days.Count)
                 throw new ArgumentException("Hay fechas repetidas en el programa del concepto.");
             var total = days.Sum(d => d.Quantity);
@@ -64,5 +76,30 @@ namespace Trazal.Core
 
         public static decimal ActualAt(IEnumerable<ProgressEntry> entries, DateTime cut)
             => entries.Where(p => p.Date.Date <= cut.Date).OrderByDescending(p => p.Date).FirstOrDefault()?.Quantity ?? 0;
+
+        public static ActualDates ActualDatesFor(Concept concept, IEnumerable<ProgressEntry> entries)
+        {
+            var ordered = entries.Where(p => p.ConceptId == concept.Id).OrderBy(p => p.Date.Date).ToList();
+            var firstPositive = ordered.FirstOrDefault(p => p.Quantity > 0);
+            var firstComplete = ordered.FirstOrDefault(p => p.Quantity >= concept.Quantity);
+            return new ActualDates
+            {
+                StartDate = firstPositive?.Date.Date,
+                EndDate = firstComplete?.Date.Date
+            };
+        }
+
+        public static ActualDates WorkActualDatesFor(IList<Concept> concepts, IList<ProgressEntry> entries)
+        {
+            if (concepts == null || concepts.Count == 0)
+                return new ActualDates();
+            var perConcept = concepts.Select(c => ActualDatesFor(c, entries)).ToList();
+            var starts = perConcept.Where(a => a.StartDate.HasValue).Select(a => a.StartDate.Value).ToList();
+            return new ActualDates
+            {
+                StartDate = starts.Count > 0 ? starts.Min() : (DateTime?)null,
+                EndDate = perConcept.All(a => a.EndDate.HasValue) ? perConcept.Max(a => a.EndDate.Value) : (DateTime?)null
+            };
+        }
     }
 }

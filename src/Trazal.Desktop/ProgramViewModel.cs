@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using Trazal.Core;
@@ -13,6 +14,7 @@ namespace Trazal.Desktop
         public string Code=>Concept.Code;
         public string Description=>Concept.Description;
         public string Unit=>Concept.Unit;
+        public string PlannedPeriod=>Concept.PlannedStartDate.ToString("dd/MM/yyyy",CultureInfo.GetCultureInfo("es-MX"))+" – "+Concept.PlannedEndDate.ToString("dd/MM/yyyy",CultureInfo.GetCultureInfo("es-MX"));
         public decimal Quantity=>Concept.Quantity;
         public decimal Scheduled{get;set;}
         public decimal Planned{get;set;}

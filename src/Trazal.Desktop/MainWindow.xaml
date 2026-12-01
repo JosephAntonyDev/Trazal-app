@@ -236,8 +236,17 @@
         </WrapPanel>
         <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0"><Grid>
           <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Visibility="{Binding IsPlan,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Programa por concepto" ScrollViewer.HorizontalScrollBarVisibility="Auto"><DataGrid.Columns>
-            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="100" MinWidth="100"/>
-            <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="230"/>
+            <DataGridTemplateColumn Header="Concepto" Width="*" MinWidth="230">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel Margin="4,2">
+                    <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Período planeado" Binding="{Binding PlannedPeriod,Mode=OneWay}" Width="190" MinWidth="175"/>
             <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="80" MinWidth="80"/>
             <DataGridTextColumn Header="Contratado" Binding="{Binding Quantity,StringFormat={}{0:0.####}}" Width="125" MinWidth="125"/>
             <DataGridTextColumn Header="Distribuido" Binding="{Binding Scheduled,StringFormat={}{0:0.####}}" Width="125" MinWidth="125"/>

@@ -85,6 +85,9 @@
             <DataGridTextColumn Header="Importe original"
                                 Binding="{Binding Amount}"
                                 Width="145" MinWidth="145" />
+            <DataGridTextColumn Header="Período planeado"
+                                Binding="{Binding PlannedPeriod, Mode=OneWay}"
+                                Width="190" MinWidth="175" />
             <DataGridTemplateColumn Width="90" MinWidth="90">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>

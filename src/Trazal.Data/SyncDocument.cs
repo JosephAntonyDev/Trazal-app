@@ -7,6 +7,7 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using Trazal.Core;
 
 namespace Trazal.Data
@@ -19,6 +20,8 @@ namespace Trazal.Data
         [DataMember(Name="scope",Order=3)] public string Scope {get;set;}
         [DataMember(Name="vat",Order=4)] public string Vat {get;set;}
         [DataMember(Name="createdAt",Order=5)] public string CreatedAt {get;set;}
+        [DataMember(Name="startDate",Order=6,EmitDefaultValue=false)] public string StartDate {get;set;}
+        [DataMember(Name="endDate",Order=7,EmitDefaultValue=false)] public string EndDate {get;set;}
     }
     [DataContract] public sealed class SyncConcept
     {
@@ -28,6 +31,8 @@ namespace Trazal.Data
         [DataMember(Name="unit",Order=3)] public string Unit {get;set;}
         [DataMember(Name="quantity",Order=4)] public string Quantity {get;set;}
         [DataMember(Name="unitPrice",Order=5)] public string UnitPrice {get;set;}
+        [DataMember(Name="plannedStartDate",Order=6,EmitDefaultValue=false)] public string PlannedStartDate {get;set;}
+        [DataMember(Name="plannedEndDate",Order=7,EmitDefaultValue=false)] public string PlannedEndDate {get;set;}
     }
     [DataContract] public sealed class SyncDay
     {
@@ -55,38 +60,181 @@ namespace Trazal.Data
     [DataContract] public sealed class SyncDocument
     {
         public const int MaxBytes=512*1024;
-        [DataMember(Name="schemaVersion",Order=0)] public int SchemaVersion {get;set;}=1;
+        [DataMember(Name="schemaVersion",Order=0)] public int SchemaVersion {get;set;}=2;
         [DataMember(Name="work",Order=1)] public SyncWork Work {get;set;}
         [DataMember(Name="frozen",Order=2)] public bool Frozen {get;set;}
         [DataMember(Name="concepts",Order=3)] public List<SyncConcept> Concepts {get;set;}=new List<SyncConcept>();
         [DataMember(Name="plan",Order=4)] public List<SyncDay> Plan {get;set;}=new List<SyncDay>();
         [DataMember(Name="progress",Order=5)] public List<SyncProgress> Progress {get;set;}=new List<SyncProgress>();
         [DataMember(Name="expenses",Order=6)] public List<SyncExpense> Expenses {get;set;}=new List<SyncExpense>();
-        internal static decimal Number(string value) { decimal n;if(value==null||!decimal.TryParse(value,NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out n))throw new ArgumentException("Decimal inválido en la obra remota.");return n; }
-        internal static DateTime Day(string value)=>DateTime.ParseExact(value,"yyyy-MM-dd",CultureInfo.InvariantCulture);
+
+        internal static decimal Number(string value)
+        {
+            decimal n;
+            if (value == null || !Regex.IsMatch(value, @"^(0|[1-9][0-9]*)(\.[0-9]+)?$") || !decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out n))
+                throw new ArgumentException("Decimal inválido en la obra remota.");
+            return n;
+        }
+        internal static DateTime Day(string value)
+        {
+            DateTime d;
+            if (string.IsNullOrEmpty(value) || value.Length != 10 || !DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out d) || d.Year < 1900 || d.Year > 2100)
+                throw new ArgumentException("Fecha inválida en la obra remota.");
+            return d;
+        }
+        internal static DateTime UtcTimestamp(string value)
+        {
+            DateTime d;
+            if (string.IsNullOrEmpty(value) || !Regex.IsMatch(value, @"^\d{4}-\d\d-\d\dT.*(?:Z|\+00:00)$") || !DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d))
+                throw new ArgumentException("Fecha de creación inválida en la obra remota.");
+            return d;
+        }
         internal static string Numeric(decimal value)=>value.ToString("G29",CultureInfo.InvariantCulture);
-        internal Work ToWork()=>new Work{Id=Work.Id,Title=Work.Title,Type=Work.Type,Scope=Work.Scope,Vat=Work.Vat==null?(decimal?)null:Number(Work.Vat),CreatedAt=DateTime.Parse(Work.CreatedAt,CultureInfo.InvariantCulture,DateTimeStyles.RoundtripKind)};
-        internal List<Concept> ToConcepts()=>Concepts.Select(c=>new Concept{Id=c.Id,WorkId=Work.Id,Code=c.Code,Description=c.Description,Unit=c.Unit,Quantity=Number(c.Quantity),UnitPrice=Number(c.UnitPrice)}).ToList();
+
+        private DateTime FallbackWorkDate()
+        {
+            var d = UtcTimestamp(Work.CreatedAt).Date;
+            return d.Year < 1900 || d.Year > 2100 ? DateTime.Today : d;
+        }
+
+        internal Work ToWork()
+        {
+            var created = UtcTimestamp(Work.CreatedAt);
+            DateTime start, end;
+            if (SchemaVersion == 1)
+            {
+                var ds = ToPlan();
+                var cs = ToConcepts();
+                if (cs.Count > 0)
+                {
+                    start = cs.Min(c => c.PlannedStartDate);
+                    end = cs.Max(c => c.PlannedEndDate);
+                }
+                else if (ds.Count > 0)
+                {
+                    start = ds.Min(p => p.Date);
+                    end = ds.Max(p => p.Date);
+                }
+                else
+                {
+                    start = FallbackWorkDate();
+                    end = start;
+                }
+            }
+            else
+            {
+                start = Day(Work.StartDate);
+                end = Day(Work.EndDate);
+            }
+            return new Work
+            {
+                Id = Work.Id,
+                Title = Work.Title,
+                Type = Work.Type,
+                Scope = Work.Scope,
+                Vat = Work.Vat == null ? (decimal?)null : Number(Work.Vat),
+                CreatedAt = created,
+                StartDate = start,
+                EndDate = end
+            };
+        }
+
+        internal List<Concept> ToConcepts()
+        {
+            var fallback = FallbackWorkDate();
+            var planByConcept = SchemaVersion == 1 ? ToPlan().ToLookup(p => p.ConceptId) : null;
+            return Concepts.Select(c =>
+            {
+                DateTime start, end;
+                if (SchemaVersion == 1)
+                {
+                    var days = planByConcept[c.Id].ToList();
+                    start = days.Count > 0 ? days.Min(d => d.Date) : fallback;
+                    end = days.Count > 0 ? days.Max(d => d.Date) : fallback;
+                }
+                else
+                {
+                    start = Day(c.PlannedStartDate);
+                    end = Day(c.PlannedEndDate);
+                }
+                return new Concept
+                {
+                    Id = c.Id,
+                    WorkId = Work.Id,
+                    Code = c.Code,
+                    Description = c.Description,
+                    Unit = c.Unit,
+                    Quantity = Number(c.Quantity),
+                    UnitPrice = Number(c.UnitPrice),
+                    PlannedStartDate = start,
+                    PlannedEndDate = end
+                };
+            }).ToList();
+        }
+
         internal List<PlannedDay> ToPlan()=>Plan.Select(p=>new PlannedDay{ConceptId=p.ConceptId,Date=Day(p.Date),Quantity=Number(p.Quantity)}).ToList();
         internal List<ProgressEntry> ToProgress()=>Progress.Select(p=>new ProgressEntry{Id=p.Id,ConceptId=p.ConceptId,Date=Day(p.Date),Quantity=Number(p.Quantity),Note=p.Note}).ToList();
         internal List<Expense> ToExpenses()=>Expenses.Select(e=>new Expense{Id=e.Id,WorkId=Work.Id,Date=Day(e.Date),Category=e.Category,Description=e.Description,Amount=Number(e.Amount),Vat=Number(e.Vat)}).ToList();
-        public void Validate()
+
+        public void Validate() => Validate(false);
+
+        public void Validate(bool allowLegacyV1)
         {
-            if(SchemaVersion!=1||Work==null||Concepts==null||Plan==null||Progress==null||Expenses==null)throw new ArgumentException("Documento remoto incompleto.");
-            if(Concepts.Count>2000||Plan.Count>10000||Progress.Count>5000||Expenses.Count>5000)throw new ArgumentException("La obra excede los límites del piloto de sincronización.");
-            var w=ToWork();w.Validate();ValidateId(w.Id);
-            var cs=ToConcepts();var ds=ToPlan();var ps=ToProgress();var es=ToExpenses();
-            var ids=new HashSet<string>();var codes=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach(var c in cs){ValidateId(c.Id);c.Validate();if(!ids.Add(c.Id)||!codes.Add(c.Code.Trim()))throw new ArgumentException("Concepto duplicado.");}
-            if(ds.Any(d=>!ids.Contains(d.ConceptId))||ps.Any(p=>!ids.Contains(p.ConceptId)))throw new ArgumentException("Registro sin concepto.");
-            if(Frozen&&cs.Count==0)throw new ArgumentException("Línea base vacía.");
-            if(!Frozen&&ps.Count>0)throw new ArgumentException("Avances sin línea base.");
-            var planGroups=ds.ToLookup(d=>d.ConceptId);var progressGroups=ps.ToLookup(p=>p.ConceptId);
-            foreach(var c in cs){Scheduling.ValidateDays(c,planGroups[c.Id].ToList(),Frozen);ProgressEntry previous=null;foreach(var p in progressGroups[c.Id].OrderBy(p=>p.Date)){ValidateId(p.Id);Scheduling.ValidateProgress(c,p,new ProgressEntry[0]);if(previous!=null&&(p.Date==previous.Date||p.Quantity<previous.Quantity))throw new ArgumentException("Avance remoto inválido.");previous=p;}}
-            if(ps.Select(p=>p.Id).Distinct().Count()!=ps.Count||es.Select(e=>e.Id).Distinct().Count()!=es.Count)throw new ArgumentException("Registros remotos duplicados.");
-            foreach(var e in es){ValidateId(e.Id);e.Validate();}
+            if ((SchemaVersion != 2 && !(allowLegacyV1 && SchemaVersion == 1)) || Work == null || Concepts == null || Plan == null || Progress == null || Expenses == null)
+                throw new ArgumentException("Documento remoto incompleto o versión incompatible.");
+            if (Concepts.Count > 2000 || Plan.Count > 10000 || Progress.Count > 5000 || Expenses.Count > 5000)
+                throw new ArgumentException("La obra excede los límites del piloto de sincronización.");
+
+            var w = ToWork();
+            w.Validate();
+            ValidateId(w.Id);
+
+            var cs = ToConcepts();
+            var ds = ToPlan();
+            var ps = ToProgress();
+            var es = ToExpenses();
+
+            var ids = new HashSet<string>();
+            var codes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var c in cs)
+            {
+                ValidateId(c.Id);
+                c.Validate();
+                Rules.ValidateConceptRange(w, c);
+                if (!ids.Add(c.Id) || !codes.Add(c.Code.Trim()))
+                    throw new ArgumentException("Concepto duplicado.");
+            }
+            if (ds.Any(d => !ids.Contains(d.ConceptId)) || ps.Any(p => !ids.Contains(p.ConceptId)))
+                throw new ArgumentException("Registro sin concepto.");
+            if (Frozen && cs.Count == 0)
+                throw new ArgumentException("Línea base vacía.");
+            if (!Frozen && ps.Count > 0)
+                throw new ArgumentException("Avances sin línea base.");
+
+            var planGroups = ds.ToLookup(d => d.ConceptId);
+            var progressGroups = ps.ToLookup(p => p.ConceptId);
+            foreach (var c in cs)
+            {
+                Scheduling.ValidateDays(c, planGroups[c.Id].ToList(), Frozen);
+                ProgressEntry previous = null;
+                foreach (var p in progressGroups[c.Id].OrderBy(p => p.Date))
+                {
+                    ValidateId(p.Id);
+                    Scheduling.ValidateProgress(c, p, new ProgressEntry[0]);
+                    if (previous != null && (p.Date == previous.Date || p.Quantity < previous.Quantity))
+                        throw new ArgumentException("Avance remoto inválido.");
+                    previous = p;
+                }
+            }
+            if (ps.Select(p => p.Id).Distinct().Count() != ps.Count || es.Select(e => e.Id).Distinct().Count() != es.Count)
+                throw new ArgumentException("Registros remotos duplicados.");
+            foreach (var e in es)
+            {
+                ValidateId(e.Id);
+                e.Validate();
+            }
         }
-        private static void ValidateId(string value) { if(value==null||value.Length!=32||!System.Text.RegularExpressions.Regex.IsMatch(value,"^[0-9a-f]{32}$"))throw new ArgumentException("Identificador remoto inválido."); }
+        private static void ValidateId(string value) { if(value==null||value.Length!=32||!Regex.IsMatch(value,"^[0-9a-f]{32}$"))throw new ArgumentException("Identificador remoto inválido."); }
         public string ToJson()
         {
             Concepts=Concepts.OrderBy(c=>c.Id,StringComparer.Ordinal).ToList();Plan=Plan.OrderBy(p=>p.ConceptId,StringComparer.Ordinal).ThenBy(p=>p.Date,StringComparer.Ordinal).ToList();Progress=Progress.OrderBy(p=>p.Id,StringComparer.Ordinal).ToList();Expenses=Expenses.OrderBy(e=>e.Id,StringComparer.Ordinal).ToList();

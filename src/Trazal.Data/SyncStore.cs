@@ -35,10 +35,11 @@ CREATE TABLE IF NOT EXISTS cloud_outbox(work_id TEXT PRIMARY KEY REFERENCES work
         {using(var db=Open())using(var tx=db.BeginTransaction()){var d=Capture(db,tx,workId);tx.Commit();return d;}}
         private static SyncDocument Capture(SQLiteConnection db,SQLiteTransaction tx,string workId)
         {
-            var d=new SyncDocument();using(var cmd=Command(db,"SELECT id,title,type,scope,vat,created FROM works WHERE id=@p0",tx,workId))using(var r=cmd.ExecuteReader())
-            {if(!r.Read())return null;d.Work=new SyncWork{Id=r.GetString(0),Title=r.GetString(1),Type=r.GetString(2),Scope=r.GetString(3),Vat=r.IsDBNull(4)?null:r.GetString(4),CreatedAt=r.GetString(5)};}
+            var d=new SyncDocument{SchemaVersion=2};
+            using(var cmd=Command(db,"SELECT id,title,type,scope,vat,created,start_date,end_date FROM works WHERE id=@p0",tx,workId))using(var r=cmd.ExecuteReader())
+            {if(!r.Read())return null;d.Work=new SyncWork{Id=r.GetString(0),Title=r.GetString(1),Type=r.GetString(2),Scope=r.GetString(3),Vat=r.IsDBNull(4)?null:r.GetString(4),CreatedAt=r.GetString(5),StartDate=r.GetString(6),EndDate=r.GetString(7)};}
             d.Frozen=Scalar(db,"SELECT work_id FROM baselines WHERE work_id=@p0",tx,workId)!=null;
-            d.Concepts=ReadCatalog(db,tx,workId).Select(c=>new SyncConcept{Id=c.Id,Code=c.Code,Description=c.Description,Unit=c.Unit,Quantity=SyncDocument.Numeric(c.Quantity),UnitPrice=SyncDocument.Numeric(c.UnitPrice)}).ToList();
+            d.Concepts=ReadCatalog(db,tx,workId).Select(c=>new SyncConcept{Id=c.Id,Code=c.Code,Description=c.Description,Unit=c.Unit,Quantity=SyncDocument.Numeric(c.Quantity),UnitPrice=SyncDocument.Numeric(c.UnitPrice),PlannedStartDate=DayText(c.PlannedStartDate),PlannedEndDate=DayText(c.PlannedEndDate)}).ToList();
             d.Plan=ReadPlan(db,tx,workId).Select(p=>new SyncDay{ConceptId=p.ConceptId,Date=p.Date.ToString("yyyy-MM-dd"),Quantity=SyncDocument.Numeric(p.Quantity)}).ToList();
             d.Progress=ReadProgress(db,tx,workId).Select(p=>new SyncProgress{Id=p.Id,ConceptId=p.ConceptId,Date=p.Date.ToString("yyyy-MM-dd"),Quantity=SyncDocument.Numeric(p.Quantity),Note=p.Note}).ToList();
             using(var cmd=Command(db,"SELECT id,date,category,description,amount,vat FROM expenses WHERE work_id=@p0 ORDER BY id",tx,workId))using(var r=cmd.ExecuteReader())while(r.Read())d.Expenses.Add(new SyncExpense{Id=r.GetString(0),Date=r.GetString(1),Category=r.GetString(2),Description=r.GetString(3),Amount=r.GetString(4),Vat=r.GetString(5)});
@@ -75,20 +76,23 @@ CREATE TABLE IF NOT EXISTS cloud_outbox(work_id TEXT PRIMARY KEY REFERENCES work
         {using(var db=Open())Execute(db,"DELETE FROM cloud_outbox WHERE work_id=@p0 AND request_id=@p1",null,job.WorkId,job.RequestId);}
         public bool ApplySyncDocument(SyncDocument document,string revision,string expectedLocalHash)
         {
-            document.Validate();var w=document.ToWork();
+            // Stored v1 documents from GET /v1/works/{id} can be read and upgraded locally to v2 preserving baseline and progress.
+            document.Validate(true);var w=document.ToWork();
             using(var db=Open())using(var tx=db.BeginTransaction())
             {
                 var local=Capture(db,tx,w.Id);var currentHash=local==null?null:SyncJson.Hash(local.ToJson());
                 if(currentHash!=expectedLocalHash||Scalar(db,"SELECT work_id FROM cloud_outbox WHERE work_id=@p0",tx,w.Id)!=null)return false;
-                Execute(db,"INSERT OR IGNORE INTO works(id,title,type,scope,vat,created) VALUES(@p0,@p1,@p2,@p3,@p4,@p5)",tx,w.Id,w.Title,w.Type,w.Scope,Number(w.Vat),document.Work.CreatedAt);
-                Execute(db,"UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4,created=@p5 WHERE id=@p0",tx,w.Id,w.Title,w.Type,w.Scope,Number(w.Vat),document.Work.CreatedAt);
+                Execute(db,"INSERT OR IGNORE INTO works(id,title,type,scope,vat,created,start_date,end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)",tx,w.Id,w.Title,w.Type,w.Scope,Number(w.Vat),document.Work.CreatedAt,DayText(w.StartDate),DayText(w.EndDate));
+                Execute(db,"UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4,created=@p5,start_date=@p6,end_date=@p7 WHERE id=@p0",tx,w.Id,w.Title,w.Type,w.Scope,Number(w.Vat),document.Work.CreatedAt,DayText(w.StartDate),DayText(w.EndDate));
                 Execute(db,"DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;",tx,w.Id);
-                foreach(var c in document.ToConcepts())Execute(db,"INSERT INTO concepts(id,work_id,code,description,unit,quantity,price) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)",tx,c.Id,w.Id,c.Code,c.Description,c.Unit,Number(c.Quantity),Number(c.UnitPrice));
+                foreach(var c in document.ToConcepts())Execute(db,"INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)",tx,c.Id,w.Id,c.Code,c.Description,c.Unit,Number(c.Quantity),Number(c.UnitPrice),DayText(c.PlannedStartDate),DayText(c.PlannedEndDate));
                 foreach(var p in document.ToPlan())Execute(db,"INSERT INTO planned_days(concept_id,date,quantity) VALUES(@p0,@p1,@p2)",tx,p.ConceptId,p.Date.ToString("yyyy-MM-dd"),Number(p.Quantity));
                 if(document.Frozen)Execute(db,"INSERT INTO baselines(work_id,approved) VALUES(@p0,@p1)",tx,w.Id,DateTime.UtcNow.ToString("o",Inv));
                 foreach(var p in document.ToProgress())Execute(db,"INSERT INTO progress(id,concept_id,date,quantity,note) VALUES(@p0,@p1,@p2,@p3,@p4)",tx,p.Id,p.ConceptId,p.Date.ToString("yyyy-MM-dd"),Number(p.Quantity),p.Note);
                 foreach(var e in document.ToExpenses())Execute(db,"INSERT INTO expenses(id,work_id,date,category,description,amount,vat) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)",tx,e.Id,w.Id,e.Date.ToString("yyyy-MM-dd"),e.Category,e.Description,Number(e.Amount),Number(e.Vat));
-                var saved=Capture(db,tx,w.Id);Execute(db,"INSERT OR REPLACE INTO cloud_state(work_id,revision,synced_hash,conflict) VALUES(@p0,@p1,@p2,'')",tx,w.Id,revision,SyncJson.Hash(saved.ToJson()));tx.Commit();return true;
+                var saved=Capture(db,tx,w.Id);
+                var syncedHash=document.SchemaVersion==1?"":SyncJson.Hash(saved.ToJson());
+                Execute(db,"INSERT OR REPLACE INTO cloud_state(work_id,revision,synced_hash,conflict) VALUES(@p0,@p1,@p2,'')",tx,w.Id,revision,syncedHash);tx.Commit();return true;
             }
         }
         internal void ResetSyncAfterRestore()

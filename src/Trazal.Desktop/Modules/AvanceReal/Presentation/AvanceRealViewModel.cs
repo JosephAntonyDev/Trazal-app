@@ -14,11 +14,25 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public Concept Concept { get; set; }
         public Work Work { get; set; }
         public decimal ExecutedQuantity { get; set; }
+        public ActualDates ActualDates { get; set; } = new ActualDates();
 
         public string Code => Concept.Code;
         public string Description => Concept.Description;
         public string Unit => Concept.Unit;
         public decimal TotalQuantity => Concept.Quantity;
+
+        public string ActualDatesDisplay
+        {
+            get
+            {
+                var mx = CultureInfo.GetCultureInfo("es-MX");
+                if (!ActualDates.StartDate.HasValue) return "Sin inicio real";
+                var start = ActualDates.StartDate.Value.ToString("dd/MM/yyyy", mx);
+                return ActualDates.EndDate.HasValue
+                    ? start + " – " + ActualDates.EndDate.Value.ToString("dd/MM/yyyy", mx)
+                    : start + " · En proceso";
+            }
+        }
 
         public decimal Percent => TotalQuantity > 0 
             ? Math.Min(100m, Math.Round(ExecutedQuantity / TotalQuantity * 100m, 1)) 
@@ -172,12 +186,15 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
             foreach (var c in concepts)
             {
-                var actualQty = Scheduling.ActualAt(progress.Where(p => p.ConceptId == c.Id), effectiveCut);
+                var conceptProgress = progress.Where(p => p.ConceptId == c.Id).ToList();
+                var actualQty = Scheduling.ActualAt(conceptProgress, effectiveCut);
+                var actualDates = Scheduling.ActualDatesFor(c, conceptProgress);
                 ConceptRows.Add(new AvanceConceptRow
                 {
                     Concept = c,
                     Work = selectedWork,
                     ExecutedQuantity = actualQty,
+                    ActualDates = actualDates,
                     Capture = new ActionCommand(_ => shell.CaptureAvance(this, c))
                 });
             }

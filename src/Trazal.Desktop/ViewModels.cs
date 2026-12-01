@@ -233,25 +233,56 @@ namespace Trazal.Desktop
         }
         public void EditWork(Work existing)
         {
-            var e = new Editor { Title = existing == null ? "Crear una obra" : "Editar obra", Help = "Solo el título y el tipo son obligatorios. El IVA puede definirse después. Las fechas se establecerán en el programa de obra." };
+            var e = new Editor { Title = existing == null ? "Crear una obra" : "Editar obra", Help = "Título, tipo y rango de fechas son obligatorios. Las fechas de la obra deben cubrir las fechas planeadas de todos sus conceptos." };
             e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180, placeholder: "Ej. Banqueta en calle Reforma");
             e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
+            e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 3 km o 250 m²");
             e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####") ?? "", "Vacío: por definir. 0: sin IVA. Puedes editarlo después.", 8, placeholder: "Ej. 16");
-            Func<Work> read = () => new Work { Id = existing?.Id ?? Guid.NewGuid().ToString("N"), Title = e.Value("title"), Type = e.Value("type"), Scope = e.Value("scope"), Vat = e.Value("vat") == "" ? (decimal?)null : Parse(e.Value("vat"), "el IVA"), CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow };
+            Func<Work> read = () => new Work
+            {
+                Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+                Title = e.Value("title"),
+                Type = e.Value("type"),
+                StartDate = ReadDate(e, "start"),
+                EndDate = ReadDate(e, "end"),
+                Scope = e.Value("scope"),
+                Vat = e.Value("vat") == "" ? (decimal?)null : Parse(e.Value("vat"), "el IVA"),
+                CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
+            };
             e.Configure(() => read().Validate(), () => { var w = read(); store.SaveWork(w); Dialog = null; OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados."; }, () => Dialog = null, existing != null);
             Dialog = e;
         }
         public void EditConcept(Work work, Concept existing)
         {
-            var e = new Editor { Title = existing == null ? "Agregar concepto" : "Editar concepto", Help = "El precio unitario pertenece a esta obra y se captura sin IVA. En esta primera versión se ingresa el precio final del concepto; el desglose de indirectos y utilidad se incorporará después." };
+            var e = new Editor { Title = existing == null ? "Agregar concepto" : "Editar concepto", Help = "El precio unitario se captura sin IVA y las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")." };
             e.Add("code", "Clave *", existing?.Code ?? "", max: 40, placeholder: "Ej. CON-001");
             e.Add("description", "Trabajo a realizar / descripción *", existing?.Description ?? "", max: 500, placeholder: "Ej. Construcción de banqueta de concreto");
             e.Add("unit", "Unidad *", existing?.Unit ?? "", max: 30, placeholder: "Ej. m², m³, kg, pieza o lote");
-            e.Add("quantity", "Cantidad *", existing?.Quantity.ToString("0.####") ?? "", "Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 100.50");
-            e.Add("price", "Precio unitario sin IVA (MXN) *", existing?.UnitPrice.ToString("0.####") ?? "", "El precio puede ser 0; debe indicarse explícitamente.", 20, placeholder: "Ej. 1250.00");
-            Func<Concept> read = () => new Concept { Id = existing?.Id ?? Guid.NewGuid().ToString("N"), WorkId = work.Id, Code = e.Value("code"), Description = e.Value("description"), Unit = e.Value("unit"), Quantity = Parse(e.Value("quantity"), "la cantidad"), UnitPrice = Parse(e.Value("price"), "el precio") };
-            e.Configure(() => read().Validate(), () => { store.SaveConcept(read()); Dialog = null; OpenWork(work); Status = "Concepto guardado. Presupuesto actualizado."; }, () => Dialog = null, existing != null);
+            e.Add("quantity", "Cantidad *", existing?.Quantity.ToString("0.####", CultureInfo.InvariantCulture) ?? "", "Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 100.50");
+            e.Add("price", "Precio unitario sin IVA (MXN) *", existing?.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) ?? "", "El precio puede ser 0; debe indicarse explícitamente.", 20, placeholder: "Ej. 1250.00");
+            e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? work.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? work.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            Func<Concept> read = () =>
+            {
+                var c = new Concept
+                {
+                    Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+                    WorkId = work.Id,
+                    Code = e.Value("code"),
+                    Description = e.Value("description"),
+                    Unit = e.Value("unit"),
+                    Quantity = Parse(e.Value("quantity"), "la cantidad"),
+                    UnitPrice = Parse(e.Value("price"), "el precio"),
+                    PlannedStartDate = ReadDate(e, "start"),
+                    PlannedEndDate = ReadDate(e, "end")
+                };
+                c.Validate();
+                Rules.ValidateConceptRange(work, c);
+                return c;
+            };
+            e.Configure(() => read(), () => { store.SaveConcept(read()); Dialog = null; OpenWork(work); Status = "Concepto guardado. Presupuesto actualizado."; }, () => Dialog = null, existing != null);
             Dialog = e;
         }
         public void OpenExpenses(Work work) => Safe(() => { Page = new ExpensesViewModel(this,work,store.GetExpenses(work.Id)); Location="Mi obra / Gastos"; });

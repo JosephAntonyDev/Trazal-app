@@ -19,6 +19,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public string Unit => Concept.Unit;
         public string UnitPrice => Concept.UnitPrice.ToString("C4", CultureInfo.GetCultureInfo("es-MX"));
         public string Amount => ShellViewModel.Money(Concept.Amount);
+        public string PlannedPeriod => Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
         public string WorkTitle => Work.Title;
         public ICommand Edit { get; set; }
     }

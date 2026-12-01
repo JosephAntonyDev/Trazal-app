@@ -78,7 +78,45 @@ namespace Trazal.Tests
                 Equal(0,remote.Writes);Equal(false,shell.IsBusy);Equal(true,view.CheckConnection.CanExecute(null));
             });
             var db=ReportFixture(Path.Combine(folder,"cloud-source"));var w=db.GetWorks().Single();
-            Check("Contrato de sincronización conserva decimales, fechas y el programa",()=>{var snapshot=db.CaptureSyncDocument(w.Id);snapshot.Validate();var restored=SyncJson.Read<SyncDocument>(snapshot.ToJson());Equal(snapshot.ToJson(),restored.ToJson());Equal("100",restored.Concepts.Single().Quantity);Equal(true,restored.Frozen);});
+            Check("Contrato de sincronización v2 conserva decimales, fechas de obra/concepto y programa",()=>{
+                var snapshot=db.CaptureSyncDocument(w.Id);snapshot.Validate();
+                Equal(2,snapshot.SchemaVersion);
+                Equal(w.StartDate.ToString("yyyy-MM-dd"),snapshot.Work.StartDate);
+                Equal(w.EndDate.ToString("yyyy-MM-dd"),snapshot.Work.EndDate);
+                var restored=SyncJson.Read<SyncDocument>(snapshot.ToJson());
+                Equal(snapshot.ToJson(),restored.ToJson());Equal("100",restored.Concepts.Single().Quantity);Equal(true,restored.Frozen);
+                // Rechaza nuevas escrituras con schemaVersion 1
+                restored.SchemaVersion=1;Reject(()=>restored.Validate());
+                // Rechaza concepto fuera del rango de la obra
+                restored.SchemaVersion=2;restored.Concepts[0].PlannedStartDate=w.StartDate.AddDays(-1).ToString("yyyy-MM-dd");Reject(()=>restored.Validate());
+                // Rechaza día del programa fuera del rango del concepto
+                restored.Concepts[0].PlannedStartDate=w.StartDate.AddDays(2).ToString("yyyy-MM-dd");Reject(()=>restored.Validate());
+            });
+            Check("GET remoto con actualDates se deserializa sin reenviar actualDates en PUT",()=>{
+                var snapshot=db.CaptureSyncDocument(w.Id);
+                var payloadJson="{\"revision\":\"7\",\"document\":"+snapshot.ToJson()+",\"actualDates\":{\"work\":{\"startDate\":\"2026-11-22\",\"endDate\":null},\"concepts\":[]}}";
+                var cw=SyncJson.Read<CloudWork>(payloadJson);
+                Equal("7",cw.Revision);Equal(2,cw.Document.SchemaVersion);
+                Equal(false,cw.Document.ToJson().Contains("actualDates"));
+            });
+            Check("Documento v1 almacenado se descarga y actualiza a v2 preservando línea base y avances",()=>{
+                var legacyId=Guid.NewGuid().ToString("N");var cid=Guid.NewGuid().ToString("N");
+                var s0=DateTime.Today.AddDays(-4).ToString("yyyy-MM-dd");var e0=DateTime.Today.ToString("yyyy-MM-dd");
+                var v1Json="{\"schemaVersion\":1,\"work\":{\"id\":\""+legacyId+"\",\"title\":\"Obra v1 remota\",\"type\":\"Caminos y carreteras\",\"scope\":\"\",\"vat\":\"16\",\"createdAt\":\"2026-01-01T00:00:00Z\"},\"frozen\":true,\"concepts\":[{\"id\":\""+cid+"\",\"code\":\"0001\",\"description\":\"Banqueta\",\"unit\":\"m²\",\"quantity\":\"10\",\"unitPrice\":\"50\"}],\"plan\":[{\"conceptId\":\""+cid+"\",\"date\":\""+s0+"\",\"quantity\":\"5\"},{\"conceptId\":\""+cid+"\",\"date\":\""+e0+"\",\"quantity\":\"5\"}],\"progress\":[{\"id\":\""+Guid.NewGuid().ToString("N")+"\",\"conceptId\":\""+cid+"\",\"date\":\""+s0+"\",\"quantity\":\"5\",\"note\":\"Primer corte\"}],\"expenses\":[]}";
+                var v1Doc=SyncJson.Read<SyncDocument>(v1Json);
+                Reject(()=>v1Doc.Validate());
+                var local=new LocalStore(Path.Combine(folder,"upgrade-v1.db"));
+                local.BindSyncAccount("test-user","https://sync.test");
+                Equal(true,local.ApplySyncDocument(v1Doc,"3",null));
+                var upgraded=local.CaptureSyncDocument(legacyId);
+                Equal(2,upgraded.SchemaVersion);Equal(s0,upgraded.Work.StartDate);Equal(e0,upgraded.Work.EndDate);
+                Equal(s0,upgraded.Concepts.Single().PlannedStartDate);Equal(e0,upgraded.Concepts.Single().PlannedEndDate);
+                Equal(true,upgraded.Frozen);Equal(1,upgraded.Progress.Count);
+                // Queda listo en cola para enviar actualización v2 con revision "3"
+                var job=local.QueueSyncWork(legacyId);
+                Equal(true,job!=null);Equal("3",job.Revision);
+                Equal(2,SyncJson.Read<SyncDocument>(job.Json).SchemaVersion);
+            });
             Check("Cuenta vinculada no puede cambiar de usuario ni servidor",()=>{db.BindSyncAccount("test-user","https://sync.test");bool failed=false;try{db.BindSyncAccount("other","https://sync.test");}catch(InvalidOperationException){failed=true;}Equal(true,failed);failed=false;try{db.BindSyncAccount("test-user","https://other.test");}catch(InvalidOperationException){failed=true;}Equal(true,failed);});
             Check("Cola durable conserva solicitud y documento tras reiniciar",()=>{var job=db.QueueSyncWork(w.Id);var again=new LocalStore(db.FilePath).QueueSyncWork(w.Id);Equal(job.RequestId,again.RequestId);Equal(job.Json,again.Json);});
             Check("Edición durante envío queda pendiente después de confirmar",()=>{var job=db.QueueSyncWork(w.Id);w.Title="Editada mientras se enviaba";db.SaveWork(w);db.AcknowledgeSync(job,"1");var next=db.QueueSyncWork(w.Id);Equal(false,job.RequestId==next.RequestId);Equal("1",next.Revision);Equal(w.Title,SyncJson.Read<SyncDocument>(next.Json).Work.Title);db.DiscardRejectedJob(next);});
@@ -104,7 +142,40 @@ namespace Trazal.Tests
             });
             Check("Descarga inválida revierte todo y conserva la obra",()=>{var doc=b.CaptureSyncDocument(aw.Id);var before=doc.ToJson();doc.Progress[0].Quantity="999999";Reject(()=>b.ApplySyncDocument(doc,"99",SyncJson.Hash(before)));Equal(before,b.CaptureSyncDocument(aw.Id).ToJson());});
             Check("Restaurar respaldo elimina cola, cursor y vinculación anteriores",()=>{var path=Path.Combine(folder,"cloud.trazal");db.Backup(path);using(var prepared=db.PrepareRestore(path))db.Restore(prepared);Equal(0,db.GetSyncStates().Count);Equal("0",db.SyncCursor);db.BindSyncAccount("restored-account","https://sync.test");Equal(true,db.QueueSyncWork(w.Id)!=null);});
-            Check("Migración v3 a v4 conserva obras y crea respaldo previo",()=>{var file=Path.Combine(folder,"v3.db");var old=new LocalStore(file);old.SaveWork(new Work{Title="Anterior",Type=Work.Types[0]});Sql(file,"DROP TABLE cloud_outbox;DROP TABLE cloud_state;DROP TABLE cloud_identity;PRAGMA user_version=3;");var migrated=new LocalStore(file);Equal("Anterior",migrated.GetWorks().Single().Title);Equal(1,Directory.GetFiles(folder,"v3.db.v3-*.trazal").Length);Equal(0,migrated.GetSyncStates().Count);});
+            Check("Migración v4 a v5 conserva obras, programa, avances y limpia cola v1",()=>{
+                var file=Path.Combine(folder,"v4.db");
+                var legacyId=Guid.NewGuid().ToString("N");var cid=Guid.NewGuid().ToString("N");
+                var d1=DateTime.Today.AddDays(-3).ToString("yyyy-MM-dd");var d2=DateTime.Today.ToString("yyyy-MM-dd");
+                // Construye manualmente una base SQLite con esquema v4 real (sin columnas start_date/end_date/planned_start_date/planned_end_date)
+                Sql(file,string.Format(@"CREATE TABLE works(id TEXT PRIMARY KEY,title TEXT NOT NULL,type TEXT NOT NULL,scope TEXT NOT NULL,vat TEXT,created TEXT NOT NULL);
+CREATE TABLE concepts(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),code TEXT NOT NULL COLLATE NOCASE,description TEXT NOT NULL,unit TEXT NOT NULL,quantity TEXT NOT NULL,price TEXT NOT NULL,UNIQUE(work_id,code));
+CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE expenses(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),date TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,amount TEXT NOT NULL,vat TEXT NOT NULL);
+CREATE TABLE planned_days(concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,PRIMARY KEY(concept_id,date));
+CREATE TABLE baselines(work_id TEXT PRIMARY KEY REFERENCES works(id),approved TEXT NOT NULL);
+CREATE TABLE progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,note TEXT NOT NULL,UNIQUE(concept_id,date));
+CREATE TABLE cloud_identity(id INTEGER PRIMARY KEY CHECK(id=1),uid TEXT NOT NULL,origin TEXT NOT NULL,cursor TEXT NOT NULL DEFAULT '0');
+CREATE TABLE cloud_state(work_id TEXT PRIMARY KEY REFERENCES works(id),revision TEXT NOT NULL DEFAULT '0',synced_hash TEXT NOT NULL DEFAULT '',conflict TEXT NOT NULL DEFAULT '');
+CREATE TABLE cloud_outbox(work_id TEXT PRIMARY KEY REFERENCES works(id),request_id TEXT NOT NULL,revision TEXT NOT NULL,payload TEXT NOT NULL,hash TEXT NOT NULL);
+INSERT INTO works VALUES('{0}','Obra v4','Caminos y carreteras','','16','2026-01-01T00:00:00Z');
+INSERT INTO concepts VALUES('{1}','{0}','0001','Banqueta','m²','10','25');
+INSERT INTO planned_days VALUES('{1}','{2}','5'),('{1}','{3}','5');
+INSERT INTO baselines VALUES('{0}','2026-01-02T00:00:00Z');
+INSERT INTO cloud_identity VALUES(1,'u1','https://sync.test','1');
+INSERT INTO cloud_state VALUES('{0}','1','oldhash','');
+INSERT INTO cloud_outbox VALUES('{0}','req1','1','{{""schemaVersion"":1}}','oldhash');
+PRAGMA user_version=4;",legacyId,cid,d1,d2));
+                var migrated=new LocalStore(file);
+                var mw=migrated.GetWorks().Single();
+                Equal("Obra v4",mw.Title);Equal(DateTime.Today.AddDays(-3),mw.StartDate);Equal(DateTime.Today,mw.EndDate);
+                var mc=migrated.GetConcepts(legacyId).Single();
+                Equal(DateTime.Today.AddDays(-3),mc.PlannedStartDate);Equal(DateTime.Today,mc.PlannedEndDate);
+                Equal(true,migrated.IsFrozen(legacyId));
+                Equal(1,Directory.GetFiles(folder,"v4.db.v4-*.trazal").Length);
+                var nextJob=migrated.QueueSyncWork(legacyId);
+                Equal(true,nextJob!=null);Equal("1",nextJob.Revision);
+                Equal(2,SyncJson.Read<SyncDocument>(nextJob.Json).SchemaVersion);
+            });
             Check("Vista de sincronización marca navegación y no simula sesión",()=>{var shell=new ShellViewModel(db);shell.ShowSync.Execute(null);Equal(true,shell.IsSyncSection);Equal(false,shell.IsWorksSection);Equal(false,((SyncViewModel)shell.Page).Run.CanExecute(null));});
             Check("Transporte rechaza HTTP público y credenciales en URL",()=>{Reject(()=>new CloudClient("http://server.test",_=>Task.FromResult("token")));Reject(()=>new CloudClient("https://user:password@server.test",_=>Task.FromResult("token")));});
         }

@@ -48,7 +48,7 @@ namespace Trazal.Data
         {
             if (Convert.ToString(Scalar(db, "PRAGMA integrity_check")) != "ok") throw new ArgumentException("El respaldo está dañado.");
             var version = Convert.ToInt32(Scalar(db, "PRAGMA user_version"));
-            if (version < 1 || version > 4) throw new ArgumentException("Versión de respaldo no compatible. Usa una versión de Trazal que lo admita.");
+            if (version < 1 || version > 5) throw new ArgumentException("Versión de respaldo no compatible. Usa una versión de Trazal que lo admita.");
             if (Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger','view')")) != 0) throw new ArgumentException("El archivo contiene una estructura no reconocida.");
             var queries = new[] { "SELECT id,title,type,scope,vat,created FROM works LIMIT 0", "SELECT id,work_id,code,description,unit,quantity,price FROM concepts LIMIT 0", "SELECT key,value FROM settings LIMIT 0" };
             foreach (var query in queries) Execute(db, query);
@@ -58,6 +58,11 @@ namespace Trazal.Data
                 Execute(db, "SELECT concept_id,date,quantity FROM planned_days LIMIT 0");
                 Execute(db, "SELECT id,concept_id,date,quantity,note FROM progress LIMIT 0");
                 Execute(db, "SELECT work_id,approved FROM baselines LIMIT 0");
+            }
+            if (version >= 5)
+            {
+                Execute(db, "SELECT start_date,end_date FROM works LIMIT 0");
+                Execute(db, "SELECT planned_start_date,planned_end_date FROM concepts LIMIT 0");
             }
             using (var cmd = Command(db, "PRAGMA foreign_key_check")) using (var r = cmd.ExecuteReader())
                 if (r.Read()) throw new ArgumentException("El respaldo contiene referencias incompletas.");
@@ -85,7 +90,9 @@ namespace Trazal.Data
                 if (concepts.GroupBy(c => c.Code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new ArgumentException("Claves duplicadas en el respaldo.");
                 foreach (var c in concepts)
                 {
-                    c.Validate(); Scheduling.ValidateDays(c, days.Where(p => p.ConceptId == c.Id).ToList(), IsFrozen(work.Id));
+                    c.Validate();
+                    Rules.ValidateConceptRange(work, c);
+                    Scheduling.ValidateDays(c, days.Where(p => p.ConceptId == c.Id).ToList(), IsFrozen(work.Id));
                     var entries = history.Where(p => p.ConceptId == c.Id).OrderBy(p => p.Date).ToList();
                     if (entries.Count > 0 && !IsFrozen(work.Id)) throw new ArgumentException("Hay avances sin programa fijado.");
                     ProgressEntry previous=null;

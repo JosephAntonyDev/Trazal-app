@@ -27,16 +27,17 @@ namespace Trazal.Tests
         {
             Directory.CreateDirectory(folder);
             var db=new LocalStore(Path.Combine(folder,"trazal.db"));
-            var w=new Work{Title="Prueba · Banqueta",Type=Work.Types[0],Vat=16};db.SaveWork(w);
-            var c=Item(w.Id,100,250);c.Description="Construcción de banqueta de concreto";db.SaveConcept(c);
+            var w=new Work{Title="Prueba · Banqueta",Type=Work.Types[0],Vat=16,StartDate=DateTime.Today.AddDays(-9),EndDate=DateTime.Today};db.SaveWork(w);
+            var c=Item(w.Id,100,250);c.Description="Construcción de banqueta de concreto";c.PlannedStartDate=w.StartDate;c.PlannedEndDate=w.EndDate;db.SaveConcept(c);
             db.SavePlan(w.Id,c.Id,Scheduling.Distribute(c,DateTime.Today.AddDays(-9),DateTime.Today));
             var file=Path.Combine(folder,"catalogo-prueba.xlsx");if(!File.Exists(file))CreateXlsx(file);
         }
         private static void Workflows(string folder)
         {
             var db=new LocalStore(Path.Combine(folder,"workflow.db"));
-            var w=new Work{Title="Prueba de programa",Type=Work.Types[0]};db.SaveWork(w);
-            var a=Item(w.Id,100,100);var b=Item(w.Id,3,10);b.Code="B";
+            var start=DateTime.Today.AddDays(-9);var end=DateTime.Today;
+            var w=new Work{Title="Prueba de programa",Type=Work.Types[0],StartDate=start,EndDate=end};db.SaveWork(w);
+            var a=Item(w.Id,100,100);a.PlannedStartDate=start;a.PlannedEndDate=end;var b=Item(w.Id,3,10);b.Code="B";b.PlannedStartDate=start;b.PlannedEndDate=end;
             Check("Importación atómica rechaza duplicados sin guardar filas",()=>{Reject(()=>db.ImportConcepts(w.Id,new[]{a,Item(w.Id)}));Equal(0,db.GetConcepts(w.Id).Count);db.ImportConcepts(w.Id,new[]{a,b});var fresh=Item(w.Id);fresh.Code="NUEVO";Reject(()=>db.ImportConcepts(w.Id,new[]{fresh,Item(w.Id)}));Equal(2,db.GetConcepts(w.Id).Count);});
             Check("Números de Excel y separadores ambiguos",()=>{Equal(1234.50m,ExcelCatalog.Number("$1,234.50"));Equal(0m,ExcelCatalog.Number("0"));Reject(()=>ExcelCatalog.Number("12,50"));Reject(()=>ExcelCatalog.Number(""));});
             var sheet=new CatalogSheet{Name="Catálogo",Width=5};
@@ -50,7 +51,6 @@ namespace Trazal.Tests
             Check("Lee archivo XLSX real, texto, números y valor guardado de fórmula",()=>{
                 var path=Path.Combine(folder,"catalog.xlsx");CreateXlsx(path);var s=ExcelCatalog.Read(path);Equal(1,s.Count);Equal("Catálogo",s[0].Name);var c=ExcelCatalog.Parse(s[0],1,new[]{0,1,2,3,4},false,w.Id);Equal("0007",c.Code);Equal(10.5m,c.Quantity);Equal(25m,c.UnitPrice);Equal(262.50m,c.Amount);
             });
-            var start=DateTime.Today.AddDays(-9);var end=DateTime.Today;
             Check("Reparto diario conserva total y residuo exactos",()=>{var days=Scheduling.Distribute(b,start,start.AddDays(6));Equal(7,days.Count);Equal(3m,days.Sum(d=>d.Quantity));Equal(0.4290m,days.Last().Quantity);Reject(()=>Scheduling.Distribute(a,end,start));});
             Check("No permite fijar programa incompleto",()=>{Reject(()=>db.FreezeProgram(w.Id));db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=40}});Reject(()=>db.FreezeProgram(w.Id));Equal(false,db.IsFrozen(w.Id));});
             Check("Rechaza cantidades excesivas y fechas duplicadas sin perder borrador",()=>{Reject(()=>db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=101}}));Reject(()=>db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=20},new PlannedDay{ConceptId=a.Id,Date=start,Quantity=20}}));Equal(40m,db.GetPlan(w.Id).Sum(d=>d.Quantity));});
@@ -85,6 +85,58 @@ namespace Trazal.Tests
                 var path=Path.Combine(folder,"v2.db");var old=new LocalStore(path);old.SaveWork(w);old.SaveExpense(new Expense{WorkId=w.Id,Category="Servicios",Description="Anterior",Amount=50});
                 using(var connection=new System.Data.SQLite.SQLiteConnection("Data Source="+path+";Pooling=False")){connection.Open();using(var cmd=connection.CreateCommand()){cmd.CommandText="DROP TABLE progress; DROP TABLE planned_days; DROP TABLE baselines; PRAGMA user_version=2;";cmd.ExecuteNonQuery();}}
                 var migrated=new LocalStore(path);Equal(50m,migrated.GetExpenses(w.Id).Single().Total);Equal(false,migrated.IsFrozen(w.Id));Equal(1,Directory.GetFiles(folder,"v2.db.v2-*.trazal").Length);
+            });
+            Check("Rangos de obra, conceptos, programa y fechas reales actualDates",()=>{
+                var v2db=new LocalStore(Path.Combine(folder,"v2-ranges.db"));
+                var s0=DateTime.Today.AddDays(-10);var e0=DateTime.Today;
+                Reject(()=>new Work{Title="Inválida",Type=Work.Types[0],StartDate=e0,EndDate=s0}.Validate());
+                var vw=new Work{Title="Obra v2",Type=Work.Types[0],StartDate=s0,EndDate=e0};v2db.SaveWork(vw);
+                var cOut=Item(vw.Id,10,50);cOut.PlannedStartDate=s0.AddDays(-1);cOut.PlannedEndDate=e0;
+                Reject(()=>v2db.SaveConcept(cOut));
+                var vc=Item(vw.Id,10,50);vc.PlannedStartDate=s0.AddDays(2);vc.PlannedEndDate=e0.AddDays(-1);
+                v2db.SaveConcept(vc);
+                // No permite encoger la obra fuera de sus conceptos
+                vw.StartDate=s0.AddDays(3);Reject(()=>v2db.SaveWork(vw));vw.StartDate=s0;
+                // No permite programar días fuera del rango planeado del concepto
+                Reject(()=>Scheduling.Distribute(vc,s0,e0.AddDays(-1)));
+                Reject(()=>v2db.SavePlan(vw.Id,vc.Id,new[]{new PlannedDay{ConceptId=vc.Id,Date=s0,Quantity=10}}));
+                v2db.SavePlan(vw.Id,vc.Id,Scheduling.Distribute(vc,vc.PlannedStartDate,vc.PlannedEndDate));
+                v2db.FreezeProgram(vw.Id);
+                Equal((DateTime?)null,Scheduling.ActualDatesFor(vc,v2db.GetProgress(vw.Id)).StartDate);
+                v2db.AddProgress(vw.Id,new ProgressEntry{ConceptId=vc.Id,Date=s0.AddDays(3),Quantity=4});
+                var adPartial=Scheduling.ActualDatesFor(vc,v2db.GetProgress(vw.Id));
+                Equal((DateTime?)s0.AddDays(3),adPartial.StartDate);Equal((DateTime?)null,adPartial.EndDate);
+                v2db.AddProgress(vw.Id,new ProgressEntry{ConceptId=vc.Id,Date=s0.AddDays(5),Quantity=10});
+                var adDone=Scheduling.ActualDatesFor(vc,v2db.GetProgress(vw.Id));
+                Equal((DateTime?)s0.AddDays(3),adDone.StartDate);Equal((DateTime?)s0.AddDays(5),adDone.EndDate);
+            });
+            Check("Modales de obra y presupuesto capturan fechas v2 y validan rangos",()=>{
+                var mdb=new LocalStore(Path.Combine(folder,"modals-v2.db"));
+                var ms=new ShellViewModel(mdb);
+                ms.CreateWork.Execute(null);
+                ms.Dialog.Fields.Single(f=>f.Key=="title").Value="Obra modal";
+                ms.Dialog.Fields.Single(f=>f.Key=="type").Value=Work.Types[0];
+                ms.Dialog.Fields.Single(f=>f.Key=="start").Value=DateTime.Today.AddDays(-5).ToString("yyyy-MM-dd");
+                ms.Dialog.Fields.Single(f=>f.Key=="end").Value=DateTime.Today.ToString("yyyy-MM-dd");
+                Equal(true,ms.Dialog.Save.CanExecute(null));
+                ms.Dialog.Save.Execute(null);
+                var mw=mdb.GetWorks().Single();
+                Equal(DateTime.Today.AddDays(-5),mw.StartDate);
+                ms.ShowBudget.Execute(null);
+                var bv=(Trazal.Desktop.Modules.Presupuesto.Presentation.BudgetViewModel)ms.Page;
+                ms.BudgetAddConcept(bv);
+                ms.Dialog.Fields.Single(f=>f.Key=="code").Value="C-01";
+                ms.Dialog.Fields.Single(f=>f.Key=="description").Value="Banqueta";
+                ms.Dialog.Fields.Single(f=>f.Key=="unit").Value="m²";
+                ms.Dialog.Fields.Single(f=>f.Key=="quantity").Value="10";
+                ms.Dialog.Fields.Single(f=>f.Key=="price").Value="100";
+                // Fuera de rango -> Save deshabilitado
+                ms.Dialog.Fields.Single(f=>f.Key=="start").Value=DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd");
+                Equal(false,ms.Dialog.Save.CanExecute(null));
+                ms.Dialog.Fields.Single(f=>f.Key=="start").Value=DateTime.Today.AddDays(-4).ToString("yyyy-MM-dd");
+                Equal(true,ms.Dialog.Save.CanExecute(null));
+                ms.Dialog.Save.Execute(null);
+                Equal(DateTime.Today.AddDays(-4),mdb.GetConcepts(mw.Id).Single().PlannedStartDate);
             });
         }
         private static void CreateXlsx(string path)

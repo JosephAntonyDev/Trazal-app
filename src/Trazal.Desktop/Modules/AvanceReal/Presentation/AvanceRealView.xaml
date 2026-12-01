@@ -97,6 +97,7 @@
                       <StackPanel Margin="14,10">
                         <TextBlock Text="{Binding Code}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,0,0,3"/>
                         <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding ActualDatesDisplay}" FontSize="11" Foreground="{DynamicResource Muted}" Margin="0,3,0,0"/>
                       </StackPanel>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>

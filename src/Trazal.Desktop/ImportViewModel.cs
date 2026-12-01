@@ -117,7 +117,7 @@ namespace Trazal.Desktop
                     if(Sheet.Rows[i].All(string.IsNullOrWhiteSpace))continue;
                     var row=new ImportRow{Row=i+1,Code=Sheet.Cell(i,cols[0]),Description=Sheet.Cell(i,cols[1]),Unit=Sheet.Cell(i,cols[2]),Quantity=Sheet.Cell(i,cols[3]),Price=Sheet.Cell(i+(PriceNextRow?1:0),cols[4]),Error=""};
                     row.Include=!string.IsNullOrWhiteSpace(row.Code);
-                    try{row.Concept=ExcelCatalog.Parse(Sheet,i,cols,PriceNextRow,work.Id);if(existing.Contains(row.Code))row.Error="La clave ya existe en esta obra.";}
+                    try{row.Concept=ExcelCatalog.Parse(Sheet,i,cols,PriceNextRow,work.Id);row.Concept.PlannedStartDate=work.StartDate;row.Concept.PlannedEndDate=work.EndDate;if(existing.Contains(row.Code))row.Error="La clave ya existe en esta obra.";}
                     catch(ArgumentException ex){row.Error=ex.Message;}
                     row.PropertyChanged+=(_,__)=>{Reviewed=false;Notify(nameof(Summary));};Rows.Add(row);
                 }

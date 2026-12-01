@@ -22,17 +22,10 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
         public string Description => Concept.Description;
         public string Unit => Concept.Unit;
         public string WorkTitle => Work.Title;
-
-        // Inicio y término calculados del plan de días
-        public DateTime? StartDate => Days.Count > 0 ? Days.Min(d => d.Date) : (DateTime?)null;
-        public DateTime? EndDate   => Days.Count > 0 ? Days.Max(d => d.Date) : (DateTime?)null;
-
-        public string Period =>
-            StartDate.HasValue && EndDate.HasValue
-                ? StartDate.Value.ToString("d-MMM", CultureInfo.GetCultureInfo("es-MX")) +
-                  " — " +
-                  EndDate.Value.ToString("d-MMM", CultureInfo.GetCultureInfo("es-MX"))
-                : "Sin programar";
+        public string PlannedPeriod =>
+            Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) +
+            " – " +
+            Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
 
         /// <summary>Importe programado en un mes dado (año+mes).</summary>
         public decimal AmountForMonth(int year, int month)

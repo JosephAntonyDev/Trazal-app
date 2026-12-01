@@ -14,9 +14,10 @@ namespace Trazal.Tests
         {
             Directory.CreateDirectory(folder);var db=new LocalStore(Path.Combine(folder,"report.db"));
             if(db.GetWorks().Count>0)return db;
-            var w=new Work{Title="Banqueta de prueba · San José",Type=Work.Types[0],Scope="100 m²",Vat=16};db.SaveWork(w);
-            var c=Item(w.Id,100,10);c.Code="0007";c.Description="Construcción de banqueta de concreto con acabado escobillado, cimbra, colocación, nivelación y curado. Incluye materiales, mano de obra y equipo.";db.SaveConcept(c);
-            var start=DateTime.Today.AddDays(-9);db.SavePlan(w.Id,c.Id,Scheduling.Distribute(c,start,DateTime.Today));db.FreezeProgram(w.Id);
+            var start=DateTime.Today.AddDays(-9);
+            var w=new Work{Title="Banqueta de prueba · San José",Type=Work.Types[0],Scope="100 m²",Vat=16,StartDate=start,EndDate=DateTime.Today};db.SaveWork(w);
+            var c=Item(w.Id,100,10);c.Code="0007";c.Description="Construcción de banqueta de concreto con acabado escobillado, cimbra, colocación, nivelación y curado. Incluye materiales, mano de obra y equipo.";c.PlannedStartDate=start;c.PlannedEndDate=DateTime.Today;db.SaveConcept(c);
+            db.SavePlan(w.Id,c.Id,Scheduling.Distribute(c,start,DateTime.Today));db.FreezeProgram(w.Id);
             db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=start.AddDays(1),Quantity=20,Note="Primer corte"});
             db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=start.AddDays(2),Quantity=40,Note="Medición acumulada, no sumar al corte anterior"});
             db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=DateTime.Today,Quantity=100,Note="Concluido"});
@@ -34,8 +35,8 @@ namespace Trazal.Tests
             Check("Curva conserva programa completo y corta gasto y avance",()=>{Equal(1000m,p.Points.Last().Planned);Equal((decimal?)null,p.Points.Last().Earned);Equal((decimal?)null,p.Points.Last().Spent);Equal(0m,p.Points.First().Planned);Equal(2,report.Tables.Single(t=>t.Name=="Gastos").Rows.Count);});
             Check("Corte final usa último acumulado, no suma mediciones",()=>{var end=WorkReport.Read(db,w.Id,DateTime.Today).Performance;Equal(1000m,end.Earned);Equal(550m,end.Spent);Equal(1m,end.Spi.Value);Equal(100m,end.Percent.Value);});
             Check("Sin denominador los índices no inventan cero ni infinito",()=>{var before=WorkReport.Read(db,w.Id,DateTime.Today.AddYears(-1)).Performance;Equal((decimal?)null,before.Cpi);Equal((decimal?)null,before.Spi);var empty=Performance.Calculate(new Concept[0],new PlannedDay[0],new ProgressEntry[0],new Expense[0],cut);Equal((decimal?)null,empty.Percent);});
-            Check("Redondeo de programa llega exactamente al importe contratado",()=>{var c=Item(w.Id,3,.3333m);var days=Scheduling.Distribute(c,cut.AddDays(-6),cut);var s=Performance.Calculate(new[]{c},days,new ProgressEntry[0],new Expense[0],cut);Equal(1m,s.Planned);});
-            Check("Presupuesto cero mantiene valores finitos",()=>{var c=Item(w.Id,10,0);var s=Performance.Calculate(new[]{c},Scheduling.Distribute(c,cut,cut),new[]{new ProgressEntry{ConceptId=c.Id,Date=cut,Quantity=5}},new Expense[0],cut);Equal(0m,s.Earned);Equal((decimal?)null,s.Percent);});
+            Check("Redondeo de programa llega exactamente al importe contratado",()=>{var c=Item(w.Id,3,.3333m);c.PlannedStartDate=cut.AddDays(-6);c.PlannedEndDate=cut;var days=Scheduling.Distribute(c,cut.AddDays(-6),cut);var s=Performance.Calculate(new[]{c},days,new ProgressEntry[0],new Expense[0],cut);Equal(1m,s.Planned);});
+            Check("Presupuesto cero mantiene valores finitos",()=>{var c=Item(w.Id,10,0);c.PlannedStartDate=cut;c.PlannedEndDate=cut;var s=Performance.Calculate(new[]{c},Scheduling.Distribute(c,cut,cut),new[]{new ProgressEntry{ConceptId=c.Id,Date=cut,Quantity=5}},new Expense[0],cut);Equal(0m,s.Earned);Equal((decimal?)null,s.Percent);});
             Check("Consulta y exportación no alteran línea base ni cantidades",()=>{var quantities=db.GetPlan(w.Id).Sum(d=>d.Quantity);var again=WorkReport.Read(db,w.Id,cut.AddDays(2));Equal(p.Points.Last().Planned,again.Performance.Points.Last().Planned);Equal(quantities,db.GetPlan(w.Id).Sum(d=>d.Quantity));Equal(true,db.IsFrozen(w.Id));});
             Check("Vista bloquea exportación sin corte y resalta sección Obras",()=>{var shell=new ShellViewModel(db);shell.OpenPerformance(w);Equal(true,shell.IsWorksSection);var view=(PerformanceViewModel)shell.Page;view.Cut=null;Equal(false,view.Pdf.CanExecute(null));Equal(false,view.Excel.CanExecute(null));view.Cut=cut;Equal(true,view.Pdf.CanExecute(null));Equal("0.80",view.Cpi);});
             var xlsx=Path.Combine(folder,"report.xlsx");

@@ -61,7 +61,7 @@ namespace Trazal.Data
                 using(var response=await client.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,cancellation).ConfigureAwait(false))
                 using(var stream=await response.Content.ReadAsStreamAsync().ConfigureAwait(false))using(var output=new MemoryStream())
                 {
-                    var buffer=new byte[8192];int count;while((count=await stream.ReadAsync(buffer,0,buffer.Length,cancellation).ConfigureAwait(false))>0){if(output.Length+count>SyncDocument.MaxBytes+16384)throw new IOException("Respuesta remota demasiado grande.");output.Write(buffer,0,count);}
+                    var buffer=new byte[8192];int count;while((count=await stream.ReadAsync(buffer,0,buffer.Length,cancellation).ConfigureAwait(false))>0){if(output.Length+count>SyncDocument.MaxBytes*2)throw new IOException("Respuesta remota demasiado grande.");output.Write(buffer,0,count);}
                     var json=Encoding.UTF8.GetString(output.ToArray());
                     if(!response.IsSuccessStatusCode)
                     {
