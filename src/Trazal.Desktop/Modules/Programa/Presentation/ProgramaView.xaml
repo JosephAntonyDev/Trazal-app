@@ -69,23 +69,6 @@
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
 
-            <DataGridTextColumn Header="Período planeado"
-                                Binding="{Binding PlannedPeriod, Mode=OneWay}"
-                                Width="190" MinWidth="175" />
-
-            <DataGridTemplateColumn Width="120" MinWidth="100">
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <Button Content="Reprogramar"
-                          Style="{StaticResource Quiet}"
-                          Padding="8,4"
-                          MinHeight="34"
-                          Command="{Binding Reschedule}"
-                          ToolTip="Abre la obra para editar el programa"/>
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
-
           </DataGrid.Columns>
         </DataGrid>
 

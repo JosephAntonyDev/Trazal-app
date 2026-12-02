@@ -22,10 +22,6 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
         public string Description => Concept.Description;
         public string Unit => Concept.Unit;
         public string WorkTitle => Work.Title;
-        public string PlannedPeriod =>
-            Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) +
-            " – " +
-            Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
 
         /// <summary>Importe programado en un mes dado (año+mes).</summary>
         public decimal AmountForMonth(int year, int month)
@@ -36,8 +32,6 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
                 .Sum(d => d.Quantity);
             return Budget.Round(Concept.Amount * qty / Concept.Quantity);
         }
-
-        public ICommand Reschedule { get; set; }
     }
 
     /// <summary>
@@ -57,7 +51,6 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
     /// </summary>
     public sealed class ProgramaViewModel : Observable
     {
-        private readonly ShellViewModel shell;
         private readonly LocalStore store;
 
         private string search = "";
@@ -76,9 +69,8 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
 
         public ICommand Refresh { get; }
 
-        public ProgramaViewModel(ShellViewModel shell, LocalStore store)
+        public ProgramaViewModel(LocalStore store)
         {
-            this.shell = shell;
             this.store = store;
             Refresh = new ActionCommand(_ => Reload());
             Reload();
@@ -103,8 +95,7 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
                     {
                         Concept     = c,
                         Work        = w,
-                        Days        = days,
-                        Reschedule  = new ActionCommand(_ => shell.OpenWork(w))
+                        Days        = days
                     });
                 }
             }

@@ -19,7 +19,7 @@ namespace Trazal.Desktop
 
         private void OpenPrograma()
         {
-            Page = new ProgramaViewModel(this, store);
+            Page = new ProgramaViewModel(store);
             Location = "Programa de obra";
         }
     }

@@ -52,14 +52,11 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
             var grid = FindDataGrid();
             if (grid == null || _vm == null) return;
 
-            // Remove old month columns (between index 2 and the last "Reprogramar" column)
-            var colCount = grid.Columns.Count;
-            // Keep first 2 (Concepto, Inicio/término) and last 1 (Reprogramar)
-            while (grid.Columns.Count > 3)
-                grid.Columns.RemoveAt(2);
+            // Keep Concepto and remove the previous dynamic month columns.
+            while (grid.Columns.Count > 1)
+                grid.Columns.RemoveAt(1);
 
-            // Insert month columns before "Reprogramar" (last column)
-            int insertAt = grid.Columns.Count - 1; // before Reprogramar
+            int insertAt = grid.Columns.Count;
             foreach (var mc in _vm.Months)
             {
                 var col = BuildMonthColumn(mc);
