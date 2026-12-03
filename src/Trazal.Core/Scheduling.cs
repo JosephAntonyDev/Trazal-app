@@ -70,8 +70,8 @@ namespace Trazal.Core
             if (items.Any(p => p.Date.Date == entry.Date.Date)) throw new ArgumentException("Ya existe un corte para este concepto en esa fecha.");
             var previous = items.Where(p => p.Date < entry.Date.Date).OrderByDescending(p => p.Date).FirstOrDefault();
             var next = items.Where(p => p.Date > entry.Date.Date).OrderBy(p => p.Date).FirstOrDefault();
-            if ((previous != null && entry.Quantity <= previous.Quantity) || (next != null && entry.Quantity > next.Quantity))
-                throw new ArgumentException("El acumulado debe aumentar respecto al corte anterior y no superar el siguiente.");
+            if ((previous != null && entry.Quantity < previous.Quantity) || (next != null && entry.Quantity > next.Quantity))
+                throw new ArgumentException("El acumulado no puede disminuir respecto al corte anterior ni superar el siguiente.");
         }
 
         public static decimal ActualAt(IEnumerable<ProgressEntry> entries, DateTime cut)

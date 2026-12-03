@@ -18,6 +18,9 @@ namespace Trazal.Core
         public decimal Planned { get; set; }
         public decimal Earned { get; set; }
         public decimal Spent { get; set; }
+        public bool HasProgram { get; set; }
+        public bool HasProgress { get; set; }
+        public bool HasExpenses { get; set; }
         public decimal? Spi => Planned == 0 ? (decimal?)null : Earned / Planned;
         public decimal? Cpi => Spent == 0 ? (decimal?)null : Earned / Spent;
         public decimal? Percent => Budget == 0 ? (decimal?)null : Earned / Budget * 100;
@@ -39,7 +42,15 @@ namespace Trazal.Core
             var dates = new SortedSet<DateTime>(days.Select(g => g.Key).Concat(measurements.Select(g => g.Key)).Concat(costs.Select(g => g.Key))) { cut };
             if (dates.Min > DateTime.MinValue) dates.Add(dates.Min.AddDays(-1));
             decimal pv = 0, ev = 0, ac = 0;
-            var result = new PerformanceSnapshot { Cut = cut, Budget = concepts.Sum(c => c.Amount), Points = new List<CurvePoint>() };
+            var result = new PerformanceSnapshot
+            {
+                Cut = cut,
+                Budget = concepts.Sum(c => c.Amount),
+                HasProgram = plan.Count > 0,
+                HasProgress = measurements.Any(),
+                HasExpenses = costs.Any(),
+                Points = new List<CurvePoint>()
+            };
             foreach (var date in dates)
             {
                 foreach (var day in days[date])
@@ -57,7 +68,13 @@ namespace Trazal.Core
                     ev += Budget.Round(c.Amount * actual[c.Id] / c.Quantity);
                 }
                 ac += costs[date].Sum(e => e.Amount);
-                result.Points.Add(new CurvePoint { Date = date, Planned = pv, Earned = date <= cut ? ev : (decimal?)null, Spent = date <= cut ? ac : (decimal?)null });
+                result.Points.Add(new CurvePoint
+                {
+                    Date = date,
+                    Planned = pv,
+                    Earned = result.HasProgress && date <= cut ? ev : (decimal?)null,
+                    Spent = result.HasExpenses && date <= cut ? ac : (decimal?)null
+                });
                 if (date == cut) { result.Planned = pv; result.Earned = ev; result.Spent = ac; }
             }
             return result;

@@ -61,15 +61,19 @@ namespace Trazal.Tests
             });
             Check("Cortes acumulados no se suman y respetan fecha de consulta",()=>{
                 db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start,Quantity=20});db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(5),Quantity=60});
+                db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(7),Quantity=60});
                 var history=db.GetProgress(w.Id);Equal(0m,Scheduling.ActualAt(history,start.AddDays(-1)));Equal(20m,Scheduling.ActualAt(history,start.AddDays(3)));Equal(60m,Scheduling.ActualAt(history,end));
             });
             Check("Registro retroactivo respeta ambos vecinos y rechaza fecha duplicada",()=>{
                 Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(2),Quantity=70}));Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(2),Quantity=10}));
-                db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(2),Quantity=40});Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(2),Quantity=45}));Equal(3,db.GetProgress(w.Id).Count);
+                db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(2),Quantity=40});Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(2),Quantity=45}));Equal(4,db.GetProgress(w.Id).Count);
             });
-            Check("Completa 100 por ciento y bloquea exceso o disminución",()=>{
+            Check("Completa 100 por ciento y permite mantener el acumulado sin excederlo",()=>{
                 db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end.AddDays(-1),Quantity=100});
-                Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end,Quantity=101}));Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end,Quantity=100}));Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end,Quantity=99}));Equal(100m,Scheduling.ActualAt(db.GetProgress(w.Id),end));
+                Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end,Quantity=101}));
+                db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end,Quantity=100});
+                Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=end,Quantity=99}));
+                Equal(100m,Scheduling.ActualAt(db.GetProgress(w.Id),end));
             });
             Check("Avance futuro o de otra obra rechazado",()=>{
                 Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=b.Id,Date=DateTime.Today.AddDays(1),Quantity=1}));var other=new Work{Title="Otra",Type=Work.Types[0]};db.SaveWork(other);var c=Item(other.Id);db.SaveConcept(c);Reject(()=>db.SavePlan(w.Id,c.Id,new PlannedDay[0]));Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=end,Quantity=1}));
@@ -80,7 +84,7 @@ namespace Trazal.Tests
             Check("Consulta al corte compara programa y real sin alterar gastos",()=>{
                 var shell=new ShellViewModel(db);var view=new ProgramViewModel(shell,db,w,true,a.Id,start.AddDays(2));Equal(30m,view.Selected.Planned);Equal(40m,view.Selected.Actual);Equal("Adelantado",view.Selected.State);db.SaveExpense(new Expense{WorkId=w.Id,Category="Servicios",Description="Servicio",Amount=100});Equal(10030m,db.GetWorks().Single(x=>x.Id==w.Id).Subtotal);Equal(100m,db.GetExpenses(w.Id).Single().Total);
             });
-            Check("Respaldo mantiene línea base y todo el historial",()=>{var path=Path.Combine(folder,"program.trazal");db.Backup(path);var restored=new LocalStore(path);Equal(true,restored.IsFrozen(w.Id));Equal(5,restored.GetProgress(w.Id).Count);Equal(103m,restored.GetPlan(w.Id).Sum(d=>d.Quantity));});
+            Check("Respaldo mantiene línea base y todo el historial",()=>{var path=Path.Combine(folder,"program.trazal");db.Backup(path);var restored=new LocalStore(path);Equal(true,restored.IsFrozen(w.Id));Equal(7,restored.GetProgress(w.Id).Count);Equal(103m,restored.GetPlan(w.Id).Sum(d=>d.Quantity));});
             Check("Migración v2 conserva gastos y crea respaldo previo",()=>{
                 var path=Path.Combine(folder,"v2.db");var old=new LocalStore(path);old.SaveWork(w);old.SaveExpense(new Expense{WorkId=w.Id,Category="Servicios",Description="Anterior",Amount=50});
                 using(var connection=new System.Data.SQLite.SQLiteConnection("Data Source="+path+";Pooling=False")){connection.Open();using(var cmd=connection.CreateCommand()){cmd.CommandText="DROP TABLE progress; DROP TABLE planned_days; DROP TABLE baselines; PRAGMA user_version=2;";cmd.ExecuteNonQuery();}}

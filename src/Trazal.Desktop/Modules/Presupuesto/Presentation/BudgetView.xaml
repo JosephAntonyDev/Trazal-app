@@ -110,7 +110,7 @@
                      FontSize="22"
                      FontWeight="SemiBold"
                      TextAlignment="Center" />
-          <TextBlock Text="Agrega excavación, concreto u otros conceptos con su precio unitario deducido e importe."
+          <TextBlock Text="Agrega conceptos con cantidad, unidad y precio unitario."
                      Foreground="{DynamicResource Muted}"
                      TextAlignment="Center"
                      Margin="0,12,0,24" />

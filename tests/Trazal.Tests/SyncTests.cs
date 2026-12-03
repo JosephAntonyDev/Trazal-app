@@ -92,6 +92,23 @@ namespace Trazal.Tests
                 // Rechaza día del programa fuera del rango del concepto
                 restored.Concepts[0].PlannedStartDate=w.StartDate.AddDays(2).ToString("yyyy-MM-dd");Reject(()=>restored.Validate());
             });
+            Check("PUT serializa exactamente los campos requeridos del contrato v2",()=>{
+                const string workId="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+                const string conceptId="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+                const string expenseId="cccccccccccccccccccccccccccccccc";
+                const string progressId="dddddddddddddddddddddddddddddddd";
+                var document=new SyncDocument
+                {
+                    Work=new SyncWork{Id=workId,Title="Obra",Type=Work.Types[0],Scope="",Vat=null,CreatedAt="2026-01-01T00:00:00Z",StartDate="2026-01-01",EndDate="2026-12-31"},
+                    Frozen=true,
+                    Concepts={new SyncConcept{Id=conceptId,Code="C1",Description="Muro",Unit="m",Quantity="10",UnitPrice="2.5",PlannedStartDate="2026-01-01",PlannedEndDate="2026-12-31"}},
+                    Plan={new SyncDay{ConceptId=conceptId,Date="2026-01-02",Quantity="10"}},
+                    Progress={new SyncProgress{Id=progressId,ConceptId=conceptId,Date="2026-01-04",Quantity="5",Note=""}},
+                    Expenses={new SyncExpense{Id=expenseId,Date="2026-01-03",Category="Materiales",Description="Cemento",Amount="5.25",Vat="16"}}
+                };
+                document.Validate();
+                Equal("{\"schemaVersion\":2,\"work\":{\"id\":\""+workId+"\",\"title\":\"Obra\",\"type\":\"Caminos y carreteras\",\"scope\":\"\",\"vat\":null,\"createdAt\":\"2026-01-01T00:00:00Z\",\"startDate\":\"2026-01-01\",\"endDate\":\"2026-12-31\"},\"frozen\":true,\"concepts\":[{\"id\":\""+conceptId+"\",\"code\":\"C1\",\"description\":\"Muro\",\"unit\":\"m\",\"quantity\":\"10\",\"unitPrice\":\"2.5\",\"plannedStartDate\":\"2026-01-01\",\"plannedEndDate\":\"2026-12-31\"}],\"plan\":[{\"conceptId\":\""+conceptId+"\",\"date\":\"2026-01-02\",\"quantity\":\"10\"}],\"progress\":[{\"id\":\""+progressId+"\",\"conceptId\":\""+conceptId+"\",\"date\":\"2026-01-04\",\"quantity\":\"5\",\"note\":\"\"}],\"expenses\":[{\"id\":\""+expenseId+"\",\"date\":\"2026-01-03\",\"category\":\"Materiales\",\"description\":\"Cemento\",\"amount\":\"5.25\",\"vat\":\"16\"}]}",document.ToJson());
+            });
             Check("GET remoto con actualDates se deserializa sin reenviar actualDates en PUT",()=>{
                 var snapshot=db.CaptureSyncDocument(w.Id);
                 var payloadJson="{\"revision\":\"7\",\"document\":"+snapshot.ToJson()+",\"actualDates\":{\"work\":{\"startDate\":\"2026-11-22\",\"endDate\":null},\"concepts\":[]}}";

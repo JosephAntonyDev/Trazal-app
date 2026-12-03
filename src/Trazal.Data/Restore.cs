@@ -82,7 +82,14 @@ namespace Trazal.Data
         private void ValidateRestoredData(PreparedRestore result)
         {
             using (var db = Open()) CheckBackupSchema(db);
-            var profile = GetProfile(); profile.Validate(); result.Owner = profile.FullName;
+            var profile = GetProfile();
+            if (!string.IsNullOrWhiteSpace(profile.FirstName)
+                || !string.IsNullOrWhiteSpace(profile.LastName)
+                || !string.IsNullOrWhiteSpace(profile.Email)
+                || !string.IsNullOrWhiteSpace(profile.Phone)
+                || !string.IsNullOrWhiteSpace(profile.Company))
+                profile.Validate();
+            result.Owner = profile.FullName;
             var works = GetWorks(); result.WorkCount = works.Count; result.ConceptCount = 0; result.ExpenseCount = 0; result.ProgressCount = 0;
             foreach (var work in works)
             {

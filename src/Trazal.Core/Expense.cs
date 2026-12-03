@@ -20,7 +20,7 @@ namespace Trazal.Core
             Rules.Required(WorkId, "Obra", 32);
             Rules.Required(Description, "Descripción", 500);
             if (!Categories.Contains(Category)) throw new ArgumentException("Selecciona una categoría.");
-            if (Date == DateTime.MinValue) throw new ArgumentException("Indica una fecha válida.");
+            if (Date.Year < 1900 || Date.Year > 2100) throw new ArgumentException("La fecha debe estar entre 1900 y 2100.");
             if (Amount <= 0 || Amount > 1000000000000m || Budget.Round(Amount) != Amount) throw new ArgumentException("Indica un importe positivo con hasta dos decimales.");
             if (Vat < 0 || Vat > 100 || Budget.Round(Vat) != Vat) throw new ArgumentException("El IVA debe estar entre 0 y 100, con hasta dos decimales.");
         }

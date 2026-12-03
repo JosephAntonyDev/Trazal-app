@@ -33,7 +33,7 @@ namespace Trazal.Desktop
             var c=view.Selected.Concept;
             var e=new Editor{Title=existing==null?"Agregar día":"Ajustar día",Help="Cantidad prevista para este día, no acumulada. Usa 0 al editar para quitar ese día. El programa debe completar la cantidad contratada antes de fijarse."};
             e.Add("date","Fecha *",(existing?.Date??DateTime.Today).ToString("yyyy-MM-dd"));
-            e.Add("quantity","Cantidad del día ("+c.Unit+") *",existing?.Quantity.ToString("0.####",CultureInfo.InvariantCulture)??"",max:24,placeholder:"Ej. 12.50");
+            e.Add("quantity","Cantidad del día ("+c.Unit+") *",existing?.Quantity.ToString("0.####",CultureInfo.InvariantCulture)??"",max:24);
             Func<System.Collections.Generic.List<PlannedDay>> read=()=>{
                 var date=ReadDate(e,"date");var quantity=Parse(e.Value("quantity"),"la cantidad");
                 if(quantity<0 || (existing==null&&quantity==0))throw new ArgumentException("Indica una cantidad positiva.");
@@ -55,8 +55,8 @@ namespace Trazal.Desktop
             var e=new Editor{Title="Registrar avance",Help="Captura lo ejecutado acumulado hasta la fecha, no solo lo realizado ese día. Puede ser cantidad o porcentaje. Cada fecha admite un corte por concepto. El programa original no cambia."};
             e.Add("date","Fecha de medición *",(view.Cut??DateTime.Today).ToString("yyyy-MM-dd"));
             e.Add("mode","Capturar como *","Cantidad acumulada",choices:new[]{"Cantidad acumulada","Porcentaje acumulado"});
-            e.Add("quantity","Cantidad acumulada ("+c.Unit+") *","","Contratado: "+c.Quantity.ToString("0.####")+" "+c.Unit+". Máximo: 100 %.",24,placeholder:"Ej. 30");
-            e.Add("note","Observación (opcional)",max:500,placeholder:"Ej. Medición de la banqueta del tramo 1");
+            e.Add("quantity","Cantidad acumulada ("+c.Unit+") *","","Contratado: "+c.Quantity.ToString("0.####")+" "+c.Unit+". Máximo: 100 %.",24);
+            e.Add("note","Observación (opcional)",max:500);
             e.Fields.Single(f=>f.Key=="mode").PropertyChanged+=(_,args)=>{if(args.PropertyName=="Value")e.Fields.Single(f=>f.Key=="quantity").Label=e.Value("mode")=="Porcentaje acumulado"?"Avance acumulado (%) *":"Cantidad acumulada ("+c.Unit+") *";};
             Func<ProgressEntry> read=()=>{
                 var value=Parse(e.Value("quantity"),"el acumulado");

@@ -28,17 +28,5 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             tip.IsOpen = true;
         }
 
-        private void EditMovement_Click(object sender, RoutedEventArgs e)
-        {
-            var btn = sender as Button;
-            if (btn == null) return;
-            var movement = btn.Tag as CashMovement;
-            if (movement == null) return;
-
-            var shell = Application.Current.MainWindow?.DataContext as ShellViewModel;
-            var vm = DataContext as FlujoViewModel;
-            if (shell != null && vm != null)
-                shell.AddCashMovement(vm, movement);
-        }
     }
 }

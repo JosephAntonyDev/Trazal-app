@@ -34,7 +34,6 @@
       <TextBlock Text="Correo electrónico *" Margin="0,0,0,8"/>
       <Grid Margin="0,0,0,20">
        <TextBox Text="{Binding Email,UpdateSourceTrigger=PropertyChanged}" MaxLength="254" AutomationProperties.Name="Correo electrónico obligatorio"/>
-       <TextBlock Text="nombre@empresa.com" Foreground="{DynamicResource Muted}" Margin="13,0" VerticalAlignment="Center" IsHitTestVisible="False"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Email}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
       </Grid>
       <StackPanel Visibility="{Binding HasPassword,Converter={StaticResource BoolVisibility}}">
        <TextBlock Text="Contraseña *" Margin="0,0,0,8"/>

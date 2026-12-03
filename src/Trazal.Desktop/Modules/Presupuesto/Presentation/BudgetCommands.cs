@@ -92,11 +92,11 @@ namespace Trazal.Desktop
                 e.Add("obra", "Obra *", targetWork.Title, choices: workTitles, placeholder: "Selecciona una obra");
             }
 
-            e.Add("code",        "Clave / partida *",     "", max: 40,  placeholder: "Ej. 0001");
-            e.Add("description", "Descripción *",        "", max: 500, placeholder: "Ej. Construcción de banqueta");
-            e.Add("unit",        "Unidad de medida *",    "", max: 30,  placeholder: "Ej. m², m³, kg, pieza");
-            e.Add("quantity",    "Cantidad contratada *", "", "Máximo cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 100");
-            e.Add("price",       "Precio unitario *",     "", "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 25.50");
+            e.Add("code",        "Clave / partida *",     "", max: 40);
+            e.Add("description", "Descripción *",        "", max: 500);
+            e.Add("unit",        "Unidad de medida *",    "", max: 30);
+            e.Add("quantity",    "Cantidad contratada *", "", "Máximo cuatro decimales. Usa punto decimal.", 20);
+            e.Add("price",       "Precio unitario *",     "", "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20);
             e.Add("start",       "Inicio planeado *",     targetWork.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end",         "Término planeado *",    targetWork.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 
@@ -189,11 +189,11 @@ namespace Trazal.Desktop
                 Help = "Modifica los datos contractuales del concepto. Las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")."
             };
 
-            e.Add("code",        "Clave / partida *",     existing.Code,                                                  max: 40,  placeholder: "Ej. 0001");
-            e.Add("description", "Descripción *",        existing.Description,                                           max: 500, placeholder: "Ej. Construcción de banqueta");
-            e.Add("unit",        "Unidad de medida *",    existing.Unit,                                                  max: 30,  placeholder: "Ej. m²");
-            e.Add("quantity",    "Cantidad contratada *", existing.Quantity.ToString("0.####", CultureInfo.InvariantCulture),  "Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 100");
-            e.Add("price",       "Precio unitario *",     existing.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture), "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20, placeholder: "Ej. 25.50");
+            e.Add("code",        "Clave / partida *",     existing.Code,                                                  max: 40);
+            e.Add("description", "Descripción *",        existing.Description,                                           max: 500);
+            e.Add("unit",        "Unidad de medida *",    existing.Unit,                                                  max: 30);
+            e.Add("quantity",    "Cantidad contratada *", existing.Quantity.ToString("0.####", CultureInfo.InvariantCulture),  "Hasta cuatro decimales. Usa punto decimal.", 20);
+            e.Add("price",       "Precio unitario *",     existing.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture), "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20);
             e.Add("start",       "Inicio planeado *",     existing.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end",         "Término planeado *",    existing.PlannedEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
 

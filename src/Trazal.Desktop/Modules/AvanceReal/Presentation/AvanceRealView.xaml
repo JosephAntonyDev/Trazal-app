@@ -43,6 +43,7 @@
         <!-- Izquierda: Categoría / Alcance y Título con botón de ayuda -->
         <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding ScopeHeader}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/>
+          <TextBlock Text="{Binding SelectedWork.Title}" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,4"/>
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="Avance real" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
             <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center" Margin="8,0,0,0"
@@ -159,7 +160,88 @@
         </StackPanel>
       </Border>
 
-      <!-- Sección 2: Historial de avances -->
+      <!-- Calendario diario: amarillo sin corte y rojo cuando existe un avance registrado -->
+      <Border Style="{StaticResource Card}" Padding="0" Margin="0,0,0,24" ClipToBounds="True">
+        <StackPanel>
+          <Border Background="{DynamicResource Tint}" Padding="20,16">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="#FFFFC107" CornerRadius="3" Padding="8,4" Margin="0,0,10,0">
+                  <TextBlock Text="Sin registro" FontSize="12"/>
+                </Border>
+                <Border Background="#FFDC3545" CornerRadius="3" Padding="8,4">
+                  <TextBlock Text="Avance registrado" FontSize="12" Foreground="White"/>
+                </Border>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock Text="Calendario diario de avance" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="Cada columna corresponde a un día del periodo de la obra; las fechas se limitan al periodo planeado de cada concepto."
+                           Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+          <Grid>
+            <DataGrid x:Name="TimelineGrid"
+                      ItemsSource="{Binding ConceptRows}"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      IsReadOnly="True"
+                      EnableColumnVirtualization="True"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="Horizontal"
+                      MaxHeight="420"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.Name="Calendario diario de avances por concepto">
+              <DataGrid.Style>
+                <Style TargetType="DataGrid">
+                  <Setter Property="Visibility" Value="Visible"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding TimelineReady}" Value="False">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGrid.Style>
+              <DataGrid.Columns>
+                <DataGridTemplateColumn Header="Concepto (descripción)" Width="280" MinWidth="220">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel Margin="8,4">
+                        <TextBlock Text="{Binding Code}" FontSize="11" Foreground="{DynamicResource Muted}"/>
+                        <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Cantidad" Binding="{Binding TotalQuantity,StringFormat={}{0:0.####}}" Width="100" MinWidth="90"/>
+                <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="80" MinWidth="70"/>
+                <DataGridTextColumn Header="Inicio" Binding="{Binding Concept.PlannedStartDate,StringFormat={}{0:dd/MM/yyyy}}" Width="110" MinWidth="100"/>
+                <DataGridTextColumn Header="Término" Binding="{Binding Concept.PlannedEndDate,StringFormat={}{0:dd/MM/yyyy}}" Width="110" MinWidth="100"/>
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Text="{Binding TimelineMessage}"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="24"
+                       Foreground="{DynamicResource Muted}"
+                       TextWrapping="Wrap">
+              <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                  <Setter Property="Visibility" Value="Visible"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding TimelineReady}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </TextBlock.Style>
+            </TextBlock>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <!-- Historial de avances -->
       <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
         <StackPanel>
           <!-- Barra superior de la sección -->

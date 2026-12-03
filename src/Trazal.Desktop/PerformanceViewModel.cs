@@ -1,5 +1,7 @@
 using System;
+using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Linq;
 using System.Windows.Input;
 using Trazal.Core;
 using Trazal.Data;
@@ -8,50 +10,165 @@ namespace Trazal.Desktop
 {
     public sealed class PerformanceViewModel : Observable
     {
+        private readonly ShellViewModel shell;
         private readonly LocalStore store;
-        public Work Work { get; }
-        public bool Frozen { get; }
+        private Work selectedWork;
         private DateTime? cut = DateTime.Today;
-        public DateTime? Cut { get => cut; set { if (Set(ref cut, value)) Refresh(); } }
+
+        public ObservableCollection<Work> Works { get; } = new ObservableCollection<Work>();
+        public Work Work => SelectedWork;
+        public Work SelectedWork
+        {
+            get => selectedWork;
+            set
+            {
+                if (value != null && !Works.Any(work => work.Id == value.Id)) return;
+                if (Set(ref selectedWork, value))
+                {
+                    Notify(nameof(Work));
+                    Notify(nameof(Frozen));
+                    Notify(nameof(Baseline));
+                    Notify(nameof(HasWork));
+                    Refresh();
+                }
+            }
+        }
+        public bool HasWork => SelectedWork != null;
+        public bool Frozen => HasWork && store.IsFrozen(SelectedWork.Id);
+        public string Baseline => !HasWork ? "Selecciona una obra para ver sus datos." :
+            Frozen ? "Línea base fijada · MXN sin IVA" : "Programa en borrador · fija la línea base para comparar";
+
+        public DateTime? Cut
+        {
+            get => cut;
+            set { if (Set(ref cut, value)) Refresh(); }
+        }
         public PerformanceSnapshot Snapshot { get; private set; }
-        public string Baseline => Frozen ? "Línea base fijada · MXN sin IVA" : "Programa en borrador · fija la línea base para comparar";
+        public bool HasProgram => Frozen && Snapshot != null && Snapshot.HasProgram;
+        public bool HasProgress => HasProgram && Snapshot.HasProgress;
+        public bool HasExpenses => Snapshot != null && Snapshot.HasExpenses;
+        public bool HasEarnedComparison => HasProgram && HasProgress;
+        public bool HasCostComparison => HasEarnedComparison && HasExpenses;
+
         public string Planned => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Planned);
         public string Earned => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Earned);
         public string Spent => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Spent);
-        public string Spi => Frozen ? Ratio(Snapshot?.Spi) : "Sin línea base";
-        public string Cpi => Frozen ? Ratio(Snapshot?.Cpi) : "Sin línea base";
-        public string Reading => Snapshot == null ? "Selecciona una fecha de corte." : !Frozen ? "Completa y fija el programa para habilitar los indicadores." :
-            (Snapshot.Planned == 0 ? "Sin programa acumulado al corte" : Snapshot.Earned < Snapshot.Planned ? "Avance por debajo del programa" : Snapshot.Earned > Snapshot.Planned ? "Avance por encima del programa" : "Avance conforme al programa") +
-            (Snapshot.Spent == 0 ? " · Sin gastos registrados." : Snapshot.Spent > Snapshot.Earned ? " · Gastos superiores al valor ejecutado." : " · Gastos dentro del valor ejecutado.");
-        public string Percent => Snapshot?.Percent.HasValue == true ? Snapshot.Percent.Value.ToString("0.##") + " % del presupuesto ejecutado" : "Avance ponderado no disponible";
-        public static string Ratio(decimal? value) => value.HasValue ? value.Value.ToString("0.00", CultureInfo.GetCultureInfo("es-MX")) : "No disponible";
+        public string Spi => !Frozen ? "Sin línea base" : HasEarnedComparison ? Ratio(Snapshot.Spi) : "No disponible";
+        public string Cpi => !Frozen ? "Sin línea base" : HasCostComparison ? Ratio(Snapshot.Cpi) : "No disponible";
+        public string ScheduleVariance => HasEarnedComparison ? ShellViewModel.Money(Snapshot.Earned - Snapshot.Planned) : "No disponible";
+        public string CostVariance => HasCostComparison ? ShellViewModel.Money(Snapshot.Earned - Snapshot.Spent) : "No disponible";
+        public string EstimateAtCompletion => EstimateAtCompletionValue.HasValue ? ShellViewModel.Money(EstimateAtCompletionValue.Value) : "No disponible";
+        public string EstimateToComplete => EstimateToCompleteValue.HasValue ? ShellViewModel.Money(EstimateToCompleteValue.Value) : "No disponible";
+        public string EstimatedFinish => EstimatedFinishDate.HasValue
+            ? EstimatedFinishDate.Value.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"))
+            : "No disponible";
+        public string Reading
+        {
+            get
+            {
+                if (!HasWork) return "Selecciona una obra para consultar su Curva S.";
+                if (!HasProgram) return "Fija el programa completo para habilitar la curva planeada (PV).";
+                if (!HasProgress) return "Programa disponible (PV). Registra un avance real para comparar el valor ejecutado (EV).";
+                if (!HasExpenses) return "Programa y avance disponibles (PV y EV). Registra gastos para comparar el costo real (AC).";
+                return (Snapshot.Earned < Snapshot.Planned ? "Avance por debajo del programa" :
+                    Snapshot.Earned > Snapshot.Planned ? "Avance por encima del programa" : "Avance conforme al programa") +
+                    (Snapshot.Spent > Snapshot.Earned ? " · Gastos superiores al valor ejecutado." : " · Gastos dentro del valor ejecutado.");
+            }
+        }
+        public string SeriesGuidance
+        {
+            get
+            {
+                var missing = new System.Collections.Generic.List<string>();
+                if (!HasProgram) missing.Add("PV: fija el programa completo.");
+                if (!HasProgress) missing.Add("EV: registra un avance al corte.");
+                if (!HasExpenses) missing.Add("AC: registra gastos hasta el corte.");
+                return missing.Count == 0 ? "Las tres series están disponibles al corte." : string.Join("  ·  ", missing);
+            }
+        }
+        public string Percent => HasProgress && Snapshot.Percent.HasValue
+            ? Snapshot.Percent.Value.ToString("0.##", CultureInfo.GetCultureInfo("es-MX")) + " % del presupuesto ejecutado"
+            : "Avance ponderado no disponible";
+        public static string Ratio(decimal? value) => value.HasValue
+            ? value.Value.ToString("0.00", CultureInfo.GetCultureInfo("es-MX"))
+            : "No disponible";
+
+        private decimal? EstimateAtCompletionValue => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value > 0
+            ? (decimal?)(Snapshot.Budget / Snapshot.Cpi.Value)
+            : null;
+        private decimal? EstimateToCompleteValue => EstimateAtCompletionValue.HasValue
+            ? (decimal?)(EstimateAtCompletionValue.Value - Snapshot.Spent)
+            : null;
+        private DateTime? EstimatedFinishDate
+        {
+            get
+            {
+                if (!HasEarnedComparison || !Snapshot.Spi.HasValue || Snapshot.Spi.Value <= 0) return null;
+                // Scale the approved duration by current SPI; this is an indicative projection.
+                var duration = (decimal)(Work.EndDate.Date - Work.StartDate.Date).TotalDays;
+                var projectedDays = decimal.Ceiling(duration / Snapshot.Spi.Value);
+                var availableDays = (DateTime.MaxValue.Date - Work.StartDate.Date).TotalDays;
+                if (projectedDays > (decimal)availableDays) return null;
+                return Work.StartDate.Date.AddDays((double)projectedDays);
+            }
+        }
+
         public ICommand Back { get; }
         public ICommand Program { get; }
         public ICommand Progress { get; }
         public ICommand Expenses { get; }
         public ICommand Pdf { get; }
         public ICommand Excel { get; }
+
+        public PerformanceViewModel(ShellViewModel shell, LocalStore store) : this(shell, store, (Work)null) { }
+
         public PerformanceViewModel(ShellViewModel shell, LocalStore store, Work work)
         {
-            this.store = store; Work = work; Frozen = store.IsFrozen(work.Id);
-            Back = new ActionCommand(_ => shell.OpenWork(work));
-            Program = new ActionCommand(_ => shell.OpenProgram(work));
-            Progress = new ActionCommand(_ => shell.OpenProgram(work, true, null, Cut));
-            Expenses = new ActionCommand(_ => shell.OpenExpenses(work));
-            Pdf = new ActionCommand(async _ => await shell.ExportReport(work, Cut.Value, true), _ => Snapshot != null && !shell.IsBusy);
-            Excel = new ActionCommand(async _ => await shell.ExportReport(work, Cut.Value, false), _ => Snapshot != null && !shell.IsBusy);
+            this.shell = shell;
+            this.store = store;
+            foreach (var item in store.GetWorks().OrderBy(item => item.Title).ThenBy(item => item.Id))
+                Works.Add(item);
+
+            Back = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenWork(SelectedWork); }, _ => SelectedWork != null);
+            Program = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenProgram(SelectedWork); }, _ => SelectedWork != null);
+            Progress = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenProgram(SelectedWork, true, null, Cut); }, _ => SelectedWork != null);
+            Expenses = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenExpenses(SelectedWork); }, _ => SelectedWork != null);
+            Pdf = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, true), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
+            Excel = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, false), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
+            SelectedWork = work == null ? Works.FirstOrDefault() : Works.FirstOrDefault(item => item.Id == work.Id);
             Refresh();
         }
+
         private void Refresh()
         {
-            Snapshot = Cut.HasValue ? Performance.Calculate(store.GetConcepts(Work.Id), store.GetPlan(Work.Id), store.GetProgress(Work.Id), store.GetExpenses(Work.Id), Cut.Value) : null;
-            foreach (var name in new[] { "Snapshot", "Planned", "Earned", "Spent", "Spi", "Cpi", "Reading", "Percent" }) Notify(name);
+            Snapshot = HasWork && Cut.HasValue
+                ? Performance.Calculate(store.GetConcepts(Work.Id), store.GetPlan(Work.Id), store.GetProgress(Work.Id), store.GetExpenses(Work.Id), Cut.Value)
+                : null;
+            foreach (var name in new[]
+            {
+                "Snapshot", "HasProgram", "HasProgress", "HasExpenses", "HasEarnedComparison", "HasCostComparison",
+                "Planned", "Earned", "Spent", "Spi", "Cpi", "ScheduleVariance", "CostVariance",
+                "EstimateAtCompletion", "EstimateToComplete", "EstimatedFinish", "Reading", "SeriesGuidance", "Percent"
+            })
+                Notify(name);
             CommandManager.InvalidateRequerySuggested();
         }
     }
+
     public sealed partial class ShellViewModel
     {
         public bool IsBusy => busy;
-        public void OpenPerformance(Work work) => Safe(() => { Page = new PerformanceViewModel(this, store, work); Location = "Mi obra / Curva S y reportes"; });
+
+        public void OpenPerformance(Work work) => Safe(() =>
+        {
+            Page = new PerformanceViewModel(this, store, work);
+            Location = "Curva S";
+        });
+
+        private void OpenPerformance()
+        {
+            Page = new PerformanceViewModel(this, store);
+            Location = "Curva S";
+        }
     }
 }

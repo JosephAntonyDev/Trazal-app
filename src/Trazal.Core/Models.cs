@@ -23,7 +23,8 @@ namespace Trazal.Core
             Rules.Required(Title, "Título", 180);
             if (!Types.Contains(Type)) throw new ArgumentException("Selecciona un tipo de obra.");
             if ((Scope ?? "").Length > 240) throw new ArgumentException("El alcance admite hasta 240 caracteres.");
-            if (Vat.HasValue && (Vat < 0 || Vat > 100)) throw new ArgumentException("El IVA debe estar entre 0 y 100.");
+            if (Vat.HasValue && (Vat < 0 || Vat > 100 || decimal.Round(Vat.Value, 10) != Vat.Value))
+                throw new ArgumentException("El IVA debe estar entre 0 y 100, con hasta diez decimales.");
             Rules.ValidateRange(StartDate, EndDate, "la obra");
         }
     }
@@ -54,13 +55,21 @@ namespace Trazal.Core
     }
     public sealed class Profile
     {
-        public string FirstName { get; set; } = "Joseph";
+        public string FirstName { get; set; } = "";
         public string LastName { get; set; } = "";
         public string Email { get; set; } = "";
         public string Phone { get; set; } = "";
         public string Company { get; set; } = "";
         public string FullName => (FirstName + " " + LastName).Trim();
-        public string Initials => (FirstName.Trim().Substring(0, 1) + (string.IsNullOrWhiteSpace(LastName) ? "" : LastName.Trim().Substring(0, 1))).ToUpperInvariant();
+        public string Initials
+        {
+            get
+            {
+                var first = (FirstName ?? "").Trim();
+                var last = (LastName ?? "").Trim();
+                return ((first.Length > 0 ? first.Substring(0, 1) : "T") + (last.Length > 0 ? last.Substring(0, 1) : "")).ToUpperInvariant();
+            }
+        }
         public void Validate()
         {
             Rules.Required(FirstName, "Nombre", 80);
@@ -78,7 +87,7 @@ namespace Trazal.Core
         public static void Required(string value, string label, int max)
         {
             if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException(label + " es obligatorio.");
-            if (value.Trim().Length > max) throw new ArgumentException(label + " supera el límite de caracteres.");
+            if (value.Length > max) throw new ArgumentException(label + " supera el límite de caracteres.");
         }
         public static void ValidateRange(DateTime start, DateTime end, string owner)
         {

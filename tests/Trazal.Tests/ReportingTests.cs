@@ -5,6 +5,7 @@ using System.Linq;
 using Trazal.Core;
 using Trazal.Data;
 using Trazal.Desktop;
+using Trazal.Desktop.Modules.FlujoEfectivo.Presentation;
 
 namespace Trazal.Tests
 {
@@ -38,7 +39,13 @@ namespace Trazal.Tests
             Check("Redondeo de programa llega exactamente al importe contratado",()=>{var c=Item(w.Id,3,.3333m);c.PlannedStartDate=cut.AddDays(-6);c.PlannedEndDate=cut;var days=Scheduling.Distribute(c,cut.AddDays(-6),cut);var s=Performance.Calculate(new[]{c},days,new ProgressEntry[0],new Expense[0],cut);Equal(1m,s.Planned);});
             Check("Presupuesto cero mantiene valores finitos",()=>{var c=Item(w.Id,10,0);c.PlannedStartDate=cut;c.PlannedEndDate=cut;var s=Performance.Calculate(new[]{c},Scheduling.Distribute(c,cut,cut),new[]{new ProgressEntry{ConceptId=c.Id,Date=cut,Quantity=5}},new Expense[0],cut);Equal(0m,s.Earned);Equal((decimal?)null,s.Percent);});
             Check("Consulta y exportación no alteran línea base ni cantidades",()=>{var quantities=db.GetPlan(w.Id).Sum(d=>d.Quantity);var again=WorkReport.Read(db,w.Id,cut.AddDays(2));Equal(p.Points.Last().Planned,again.Performance.Points.Last().Planned);Equal(quantities,db.GetPlan(w.Id).Sum(d=>d.Quantity));Equal(true,db.IsFrozen(w.Id));});
-            Check("Vista bloquea exportación sin corte y resalta sección Obras",()=>{var shell=new ShellViewModel(db);shell.OpenPerformance(w);Equal(true,shell.IsWorksSection);var view=(PerformanceViewModel)shell.Page;view.Cut=null;Equal(false,view.Pdf.CanExecute(null));Equal(false,view.Excel.CanExecute(null));view.Cut=cut;Equal(true,view.Pdf.CanExecute(null));Equal("0.80",view.Cpi);});
+            Check("La vista de gastos al corte usa solo gastos guardados y no movimientos ficticios",()=>{
+                var view=new FlujoViewModel(new ShellViewModel(db),db);
+                view.CutDate=cut;
+                Equal(2,view.Items.Count);Equal(ShellViewModel.Money(500),view.SubtotalDisplay);
+                Equal(ShellViewModel.Money(80),view.TaxDisplay);Equal(ShellViewModel.Money(580),view.TotalDisplay);
+            });
+            Check("Vista bloquea exportación sin corte y resalta Curva S",()=>{var shell=new ShellViewModel(db);shell.OpenPerformance(w);Equal(true,shell.IsPerformanceSection);Equal(false,shell.IsWorksSection);var view=(PerformanceViewModel)shell.Page;view.Cut=null;Equal(false,view.Pdf.CanExecute(null));Equal(false,view.Excel.CanExecute(null));view.Cut=cut;Equal(true,view.Pdf.CanExecute(null));Equal("0.80",view.Cpi);});
             var xlsx=Path.Combine(folder,"report.xlsx");
             Check("Excel real contiene ocho hojas, importes y claves con ceros",()=>{ExcelReport.Write(report,xlsx);var sheets=ExcelCatalog.Read(xlsx);Equal(8,sheets.Count);Equal("0007",sheets.Single(s=>s.Name=="Presupuesto").Cell(4,0));Equal("400",sheets[0].Rows.First(r=>r[0]=="Ejecutado al corte (EV)")[1]);Equal("500",sheets[0].Rows.First(r=>r[0]=="Gastos al corte (AC)")[1]);});
             Check("Excel trata descripciones como texto, incluso si empiezan con igual",()=>{ExcelReport.Write(WorkReport.Read(db,w.Id,DateTime.Today),xlsx);using(var zip=ZipFile.OpenRead(xlsx))using(var reader=new StreamReader(zip.GetEntry("xl/worksheets/sheet5.xml").Open())){var xml=reader.ReadToEnd();Equal(true,xml.Contains("=No es una fórmula"));Equal(false,xml.Contains("<f>"));}});
@@ -52,6 +59,28 @@ namespace Trazal.Tests
             Check("Rechaza esquema incompleto aunque declare versión válida",()=>{var broken=Path.Combine(folder,"broken.trazal");db.Backup(broken);Sql(broken,"DROP TABLE expenses;");bool rejected=false;try{using(var preview=db.PrepareRestore(broken)){} }catch(Exception){rejected=true;}Equal(true,rejected);Equal(4,db.GetExpenses(w.Id).Count);});
             Check("Restaura respaldo v2 migrando solo la copia de trabajo",()=>{var old=Path.Combine(folder,"old.trazal");db.Backup(old);Sql(old,"DROP TABLE progress;DROP TABLE planned_days;DROP TABLE baselines;PRAGMA user_version=2;");var bytes=File.ReadAllBytes(old);using(var preview=db.PrepareRestore(old)){Equal(0,preview.ProgressCount);db.Restore(preview);}Equal(true,bytes.SequenceEqual(File.ReadAllBytes(old)));Equal(4,db.GetExpenses(w.Id).Count);Equal(false,db.IsFrozen(w.Id));});
             Check("Borrador no presenta SPI o CPI como línea base aprobada",()=>{var view=new PerformanceViewModel(new ShellViewModel(db),db,w);Equal("Sin línea base",view.Spi);Equal("Sin línea base",view.Cpi);});
+            Check("Curva S global habilita PV, EV y AC conforme se registran",()=>{
+                var stagedDb=new LocalStore(Path.Combine(folder,"curve-stages.db"));
+                var start=DateTime.Today.AddDays(-2);
+                var stagedWork=new Work{Title="Curva por etapas",Type=Work.Types[0],StartDate=start,EndDate=DateTime.Today};stagedDb.SaveWork(stagedWork);
+                var stagedConcept=Item(stagedWork.Id,10,100);stagedConcept.PlannedStartDate=start;stagedConcept.PlannedEndDate=DateTime.Today;stagedDb.SaveConcept(stagedConcept);
+                stagedDb.SavePlan(stagedWork.Id,stagedConcept.Id,Scheduling.Distribute(stagedConcept,start,DateTime.Today));stagedDb.FreezeProgram(stagedWork.Id);
+                var shell=new ShellViewModel(stagedDb);shell.ShowPerformance.Execute(null);
+                var view=(PerformanceViewModel)shell.Page;
+                Equal(true,shell.IsPerformanceSection);Equal(false,shell.IsWorksSection);
+                Equal(true,view.HasProgram);Equal(false,view.HasProgress);Equal(false,view.HasExpenses);
+                Equal(true,view.Snapshot.Points.All(point=>!point.Earned.HasValue&&!point.Spent.HasValue));
+                stagedDb.AddProgress(stagedWork.Id,new ProgressEntry{ConceptId=stagedConcept.Id,Date=DateTime.Today,Quantity=5});
+                shell.ShowPerformance.Execute(null);view=(PerformanceViewModel)shell.Page;
+                Equal(true,view.HasProgram);Equal(true,view.HasProgress);Equal(false,view.HasExpenses);
+                Equal(ShellViewModel.Money(-500),view.ScheduleVariance);Equal("0.50",view.Spi);
+                stagedDb.SaveExpense(new Expense{WorkId=stagedWork.Id,Date=DateTime.Today,Category="Materiales",Description="Costo registrado",Amount=200});
+                shell.ShowPerformance.Execute(null);view=(PerformanceViewModel)shell.Page;
+                Equal(true,view.HasExpenses);Equal(true,view.HasCostComparison);Equal(ShellViewModel.Money(300),view.CostVariance);
+                Equal("2.50",view.Cpi);Equal(ShellViewModel.Money(400),view.EstimateAtCompletion);
+                Equal(ShellViewModel.Money(200),view.EstimateToComplete);
+                Equal(start.AddDays(4).ToString("dd/MM/yyyy",System.Globalization.CultureInfo.GetCultureInfo("es-MX")),view.EstimatedFinish);
+            });
         }
         private static void Sql(string path,string sql)
         {using(var c=new System.Data.SQLite.SQLiteConnection("Data Source="+path+";Pooling=False")){c.Open();using(var cmd=c.CreateCommand()){cmd.CommandText=sql;cmd.ExecuteNonQuery();}}}

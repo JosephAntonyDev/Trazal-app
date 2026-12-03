@@ -87,8 +87,8 @@ namespace Trazal.Desktop
             var curConcept = getSelectedConcept();
             e.Add("quantity", "Cantidad acumulada (" + curConcept.Unit + ") *", "", 
                 "Contratado: " + curConcept.Quantity.ToString("0.####", CultureInfo.InvariantCulture) + " " + curConcept.Unit + ". Máximo: 100 % contratado.", 
-                24, placeholder: "Ej. 25");
-            e.Add("note", "Observación (opcional)", max: 500, placeholder: "Ej. Primer corte medido en sitio");
+                24);
+            e.Add("note", "Observación (opcional)", max: 500);
 
             Action updateLabels = () =>
             {

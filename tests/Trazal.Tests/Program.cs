@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Trazal.Core;
@@ -29,6 +30,12 @@ namespace Trazal.Tests
                 Check("Título y tipo obligatorios", () => { Reject(() => new Work().Validate()); Reject(() => new Work { Title = "  ", Type = Work.Types[0] }.Validate()); Reject(() => new Work { Title = "Obra" }.Validate()); });
                 Check("Obra mínima e IVA pendiente", () => new Work { Title = "Banqueta", Type = Work.Types[0] }.Validate());
                 Check("IVA fuera de rango", () => Reject(() => new Work { Title = "Obra", Type = Work.Types[0], Vat = 101 }.Validate()));
+                Check("Validación de longitudes y decimales coincide con el contrato", () => {
+                    Reject(() => new Work { Title = new string('a', 180) + " ", Type = Work.Types[0] }.Validate());
+                    Reject(() => new Work { Title = "Obra", Type = Work.Types[0], Vat = 16.00000000001m }.Validate());
+                    Reject(() => new Expense { WorkId = "work", Category = "Servicios", Description = new string('a', 500) + " ", Amount = 1 }.Validate());
+                    Reject(() => new Expense { WorkId = "work", Category = "Servicios", Description = "Servicio", Amount = 1, Date = new DateTime(1800, 1, 1) }.Validate());
+                });
                 Check("Presupuesto exacto de 100 x 100 más IVA", () => { var t = Budget.Calculate(new[] { Item("a") }, 16); Equal(10000m, t.Subtotal); Equal((decimal?)1600m, t.Tax); Equal((decimal?)11600m, t.Total); });
                 Check("IVA desconocido diferente a cero", () => { Equal((decimal?)null, Budget.Calculate(new[] { Item("a") }, null).Total); Equal((decimal?)10000m, Budget.Calculate(new[] { Item("a") }, 0).Total); });
                 Check("Redondeo por concepto y después impuesto", () => { var a = Item("a", 3, 0.335m); Equal(1.01m, a.Amount); Equal((decimal?)1.17m, Budget.Calculate(new[] { a }, 16).Total); });
@@ -37,6 +44,80 @@ namespace Trazal.Tests
                 Check("Perfil y correo inválido", () => { Reject(() => new Profile { FirstName = " " }.Validate()); Reject(() => new Profile { Email = "sin-arroba" }.Validate()); });
                 var file = Path.Combine(folder, "test.db");
                 var db = new LocalStore(file);
+                var emptyProfileStore = new LocalStore(Path.Combine(folder, "empty-profile.db"));
+                var emptyProfileShell = new ShellViewModel(emptyProfileStore);
+                Check("Base y perfil nuevos no incluyen datos de muestra", () => { Equal(0, emptyProfileStore.GetWorks().Count); Equal("", emptyProfileStore.GetProfile().FirstName); Equal("T", emptyProfileStore.GetProfile().Initials); Equal("Bienvenido", emptyProfileShell.Welcome); });
+                var timelineStart = new DateTime(2026, 1, 1);
+                var timelineEnd = new DateTime(2026, 1, 3);
+                var timelineRow = new Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceConceptRow
+                {
+                    Concept = new Concept { PlannedStartDate = timelineStart, PlannedEndDate = timelineEnd },
+                    RecordedProgressDates = new HashSet<DateTime> { timelineStart.AddDays(1) }
+                };
+                Check("Calendario distingue días sin registro y fechas de avance", () => {
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.NoProgress, timelineRow.TimelineState(timelineStart));
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.ProgressRecorded, timelineRow.TimelineState(timelineStart.AddDays(1)));
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.OutsideConcept, timelineRow.TimelineState(timelineEnd.AddDays(1)));
+                });
+                var timelineStore = new LocalStore(Path.Combine(folder, "timeline-work.db"));
+                var timelineWork = new Work { Title = "Obra calendario", Type = Work.Types[0], StartDate = timelineStart, EndDate = timelineEnd };
+                timelineStore.SaveWork(timelineWork);
+                var timelineView = new Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceRealViewModel(new ShellViewModel(timelineStore), timelineStore);
+                Check("Calendario genera una columna por cada día del periodo de la obra", () => {
+                    Equal(3, timelineView.TimelineDays.Count);
+                    Equal(timelineStart, timelineView.TimelineDays[0].Date);
+                    Equal(timelineEnd, timelineView.TimelineDays[2].Date);
+                });
+                var deleteStore = new LocalStore(Path.Combine(folder, "delete-work.db"));
+                var deleteStart = DateTime.Today.AddDays(-2);
+                var deleteWork = new Work { Title = "Obra local eliminable", Type = Work.Types[0], StartDate = deleteStart, EndDate = DateTime.Today };
+                var deleteConcept = new Concept { WorkId = deleteWork.Id, Code = "C1", Description = "Concepto", Unit = "m", Quantity = 10, UnitPrice = 5, PlannedStartDate = deleteStart, PlannedEndDate = DateTime.Today };
+                deleteStore.SaveWork(deleteWork);
+                deleteStore.SaveConcept(deleteConcept);
+                deleteStore.SavePlan(deleteWork.Id, deleteConcept.Id, Scheduling.Distribute(deleteConcept, deleteStart, DateTime.Today));
+                deleteStore.FreezeProgram(deleteWork.Id);
+                deleteStore.AddProgress(deleteWork.Id, new ProgressEntry { ConceptId = deleteConcept.Id, Date = deleteStart.AddDays(1), Quantity = 1 });
+                deleteStore.SaveExpense(new Expense { WorkId = deleteWork.Id, Date = DateTime.Today, Category = "Servicios", Description = "Gasto local", Amount = 1, Vat = 0 });
+                Check("Eliminar obra local elimina conceptos, programa, avances y gastos", () => {
+                    Equal(true, deleteStore.CanDeleteWork(deleteWork.Id));
+                    var deleteShell = new ShellViewModel(deleteStore);
+                    var deleteButton = ((HomeViewModel)deleteShell.Page).Items.Single().Delete;
+                    Equal(true, deleteButton.CanExecute(null));
+                    deleteButton.Execute(null);
+                    Equal(true, deleteShell.DialogOpen);
+                    deleteShell.Dialog.Fields.Single(field => field.Key == "confirm").Value = "Eliminar «" + deleteWork.Title + "»";
+                    deleteShell.Dialog.Save.Execute(null);
+                    Equal(false, deleteShell.DialogOpen);
+                    deleteShell.Dispose();
+                    Equal(0, deleteStore.GetWorks().Count);
+                    Equal(0, deleteStore.GetConcepts(deleteWork.Id).Count);
+                    Equal(0, deleteStore.GetPlan(deleteWork.Id).Count);
+                    Equal(0, deleteStore.GetProgress(deleteWork.Id).Count);
+                    Equal(0, deleteStore.GetExpenses(deleteWork.Id).Count);
+                    Equal(false, deleteStore.CanDeleteWork(deleteWork.Id));
+                });
+                var linkedStore = new LocalStore(Path.Combine(folder, "linked-work.db"));
+                var linkedWork = new Work { Title = "Obra sincronizada", Type = Work.Types[0] };
+                linkedStore.SaveWork(linkedWork);
+                linkedStore.BindSyncAccount("test-user", "https://sync.test");
+                var linkedJob = linkedStore.QueueSyncWork(linkedWork.Id);
+                Check("No elimina una obra con sincronización pendiente", () => Equal(false, linkedStore.CanDeleteWork(linkedWork.Id)));
+                linkedStore.AcknowledgeSync(linkedJob, "1");
+                Check("No elimina obras sincronizadas porque no hay borrado remoto", () => {
+                    Equal(false, linkedStore.CanDeleteWork(linkedWork.Id));
+                    var linkedShell = new ShellViewModel(linkedStore);
+                    var deleteButton = ((HomeViewModel)linkedShell.Page).Items.Single().Delete;
+                    Equal(true, deleteButton.CanExecute(null));
+                    deleteButton.Execute(null);
+                    Equal(false, linkedShell.DialogOpen);
+                    Equal(true, linkedShell.Status.Contains("API actual no permite borrar"));
+                    linkedShell.Dispose();
+                    var rejected = false;
+                    try { linkedStore.DeleteWork(linkedWork.Id); }
+                    catch (InvalidOperationException) { rejected = true; }
+                    Equal(true, rejected);
+                    Equal(1, linkedStore.GetWorks().Count);
+                });
                 var w = new Work { Title = "Banqueta", Type = Work.Types[0] };
                 var w2 = new Work { Title = "Escuela", Type = Work.Types[2], Vat = 0 };
                 Check("Persistencia de obras tras reabrir", () => { db.SaveWork(w); db.SaveWork(w2); var reopened = new LocalStore(file); Equal(2, reopened.GetWorks().Count); Equal((decimal?)null, reopened.GetWorks().Single(x => x.Id == w.Id).Vat); Equal((decimal?)0, reopened.GetWorks().Single(x => x.Id == w2.Id).Vat); });

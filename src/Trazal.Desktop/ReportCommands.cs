@@ -10,8 +10,14 @@ namespace Trazal.Desktop
     public sealed partial class ShellViewModel
     {
         private PreparedRestore pendingRestore;
+        public ICommand ShowPerformance { get; private set; }
+        public bool IsPerformanceSection => Page is PerformanceViewModel;
         public ICommand RestoreBackup { get; private set; }
         public ICommand ManageBackups { get; private set; }
+        internal void ConfigurePerformance()
+        {
+            ShowPerformance = new ActionCommand(_ => Safe(OpenPerformance));
+        }
         private void OpenBackupOptions()
         {
             var e=new Editor{Title="Respaldos locales",SaveLabel="Continuar",Help="El respaldo incluye todas las obras, avances, gastos y el perfil. Guárdalo fuera de este equipo para protegerlo ante una falla del disco."};

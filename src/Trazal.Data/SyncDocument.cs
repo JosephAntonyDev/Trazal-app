@@ -20,8 +20,8 @@ namespace Trazal.Data
         [DataMember(Name="scope",Order=3)] public string Scope {get;set;}
         [DataMember(Name="vat",Order=4)] public string Vat {get;set;}
         [DataMember(Name="createdAt",Order=5)] public string CreatedAt {get;set;}
-        [DataMember(Name="startDate",Order=6,EmitDefaultValue=false)] public string StartDate {get;set;}
-        [DataMember(Name="endDate",Order=7,EmitDefaultValue=false)] public string EndDate {get;set;}
+        [DataMember(Name="startDate",Order=6)] public string StartDate {get;set;}
+        [DataMember(Name="endDate",Order=7)] public string EndDate {get;set;}
     }
     [DataContract] public sealed class SyncConcept
     {
@@ -31,8 +31,8 @@ namespace Trazal.Data
         [DataMember(Name="unit",Order=3)] public string Unit {get;set;}
         [DataMember(Name="quantity",Order=4)] public string Quantity {get;set;}
         [DataMember(Name="unitPrice",Order=5)] public string UnitPrice {get;set;}
-        [DataMember(Name="plannedStartDate",Order=6,EmitDefaultValue=false)] public string PlannedStartDate {get;set;}
-        [DataMember(Name="plannedEndDate",Order=7,EmitDefaultValue=false)] public string PlannedEndDate {get;set;}
+        [DataMember(Name="plannedStartDate",Order=6)] public string PlannedStartDate {get;set;}
+        [DataMember(Name="plannedEndDate",Order=7)] public string PlannedEndDate {get;set;}
     }
     [DataContract] public sealed class SyncDay
     {

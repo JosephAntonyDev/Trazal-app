@@ -9,12 +9,26 @@ using Trazal.Data;
 
 namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 {
+    public enum TimelineCellState
+    {
+        OutsideConcept,
+        NoProgress,
+        ProgressRecorded
+    }
+
+    public sealed class TimelineDateColumn
+    {
+        public DateTime Date { get; set; }
+        public string Header => Date.ToString("dd-MMM-yy", CultureInfo.GetCultureInfo("es-MX"));
+    }
+
     public sealed class AvanceConceptRow
     {
         public Concept Concept { get; set; }
         public Work Work { get; set; }
         public decimal ExecutedQuantity { get; set; }
         public ActualDates ActualDates { get; set; } = new ActualDates();
+        public HashSet<DateTime> RecordedProgressDates { get; set; } = new HashSet<DateTime>();
 
         public string Code => Concept.Code;
         public string Description => Concept.Description;
@@ -52,6 +66,14 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public string ExecutedAmountDisplay => ShellViewModel.Money(ExecutedAmount);
 
         public ICommand Capture { get; set; }
+
+        public TimelineCellState TimelineState(DateTime date)
+        {
+            if (RecordedProgressDates.Contains(date.Date)) return TimelineCellState.ProgressRecorded;
+            if (Concept == null || date.Date < Concept.PlannedStartDate.Date || date.Date > Concept.PlannedEndDate.Date)
+                return TimelineCellState.OutsideConcept;
+            return TimelineCellState.NoProgress;
+        }
     }
 
     public sealed class AvanceHistoryRow
@@ -79,9 +101,14 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         private Work selectedWork;
         private string workFilter = "";
         private DateTime? cutDate = DateTime.Today;
+        private string timelineWorkId;
+        private DateTime? timelineStartDate;
+        private DateTime? timelineEndDate;
+        private string timelineMessage = "Selecciona una obra para ver su calendario diario.";
 
         public ObservableCollection<AvanceConceptRow> ConceptRows { get; } = new ObservableCollection<AvanceConceptRow>();
         public ObservableCollection<AvanceHistoryRow> HistoryEntries { get; } = new ObservableCollection<AvanceHistoryRow>();
+        public List<TimelineDateColumn> TimelineDays { get; private set; } = new List<TimelineDateColumn>();
 
         public string[] WorkTitles { get; private set; } = new string[0];
 
@@ -93,6 +120,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 if (Set(ref workFilter, value))
                 {
                     selectedWork = works.FirstOrDefault(w => w.Title == value);
+                    RebuildTimelineDays();
                     RefreshData();
                 }
             }
@@ -126,6 +154,8 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public bool HasHistory => HistoryEntries.Count > 0;
         public bool EmptyHistory => HistoryEntries.Count == 0;
         public bool HasMultipleWorks => works.Count > 1;
+        public bool TimelineReady => HasWork && ConceptRows.Count > 0 && TimelineDays.Count > 0;
+        public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
 
         public ICommand CaptureCommand { get; }
         public ICommand EditWorkCommand { get; }
@@ -157,6 +187,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 Notify(nameof(WorkFilter));
             }
 
+            RebuildTimelineDays();
             RefreshData();
         }
 
@@ -177,6 +208,8 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 Notify(nameof(Empty));
                 Notify(nameof(HasHistory));
                 Notify(nameof(EmptyHistory));
+                Notify(nameof(TimelineReady));
+                Notify(nameof(TimelineMessage));
                 return;
             }
 
@@ -195,6 +228,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                     Work = selectedWork,
                     ExecutedQuantity = actualQty,
                     ActualDates = actualDates,
+                    RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(p => p.Date.Date)),
                     Capture = new ActionCommand(_ => shell.CaptureAvance(this, c))
                 });
             }
@@ -213,6 +247,50 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             Notify(nameof(Empty));
             Notify(nameof(HasHistory));
             Notify(nameof(EmptyHistory));
+            Notify(nameof(TimelineReady));
+            Notify(nameof(TimelineMessage));
+        }
+
+        private void RebuildTimelineDays()
+        {
+            if (selectedWork == null)
+            {
+                if (timelineWorkId != null)
+                {
+                    timelineWorkId = null;
+                    timelineStartDate = null;
+                    timelineEndDate = null;
+                    TimelineDays = new List<TimelineDateColumn>();
+                    Notify(nameof(TimelineDays));
+                }
+                TimelineMessage = "Selecciona una obra para ver su calendario diario.";
+                return;
+            }
+
+            var start = selectedWork.StartDate.Date;
+            var end = selectedWork.EndDate.Date;
+            if (timelineWorkId == selectedWork.Id && timelineStartDate == start && timelineEndDate == end)
+                return;
+
+            timelineWorkId = selectedWork.Id;
+            timelineStartDate = start;
+            timelineEndDate = end;
+            var days = new List<TimelineDateColumn>();
+            var count = (end - start).Days + 1;
+            if (count > 3660)
+            {
+                TimelineDays = days;
+                Notify(nameof(TimelineDays));
+                TimelineMessage = "El calendario diario admite hasta 10 años por vista. Ajusta el rango de la obra para mostrar sus fechas.";
+                return;
+            }
+
+            for (var offset = 0; offset < count; offset++)
+                days.Add(new TimelineDateColumn { Date = start.AddDays(offset) });
+
+            TimelineDays = days;
+            Notify(nameof(TimelineDays));
+            TimelineMessage = "Agrega conceptos a esta obra para mostrar sus fechas.";
         }
     }
 }

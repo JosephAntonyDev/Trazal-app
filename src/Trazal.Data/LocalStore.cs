@@ -190,6 +190,28 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 tx.Commit();
             }
         }
+        public bool CanDeleteWork(string workId)
+        {
+            using (var db = Open())
+            {
+                var exists = Scalar(db, "SELECT id FROM works WHERE id=@p0", null, workId) != null;
+                return exists && !HasCloudRecord(db, null, workId);
+            }
+        }
+        public void DeleteWork(string workId)
+        {
+            using (var db = Open()) using (var tx = db.BeginTransaction())
+            {
+                if (Scalar(db, "SELECT id FROM works WHERE id=@p0", tx, workId) == null)
+                    throw new InvalidOperationException("La obra ya no está disponible.");
+                if (HasCloudRecord(db, tx, workId))
+                    throw new InvalidOperationException("No se puede eliminar una obra sincronizada o pendiente de sincronización. La API actual no permite borrar su copia remota.");
+                Execute(db, "DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM works WHERE id=@p0;", tx, workId);
+                tx.Commit();
+            }
+        }
+        private static bool HasCloudRecord(SQLiteConnection db, SQLiteTransaction tx, string workId)
+            => Convert.ToInt32(Scalar(db, "SELECT CASE WHEN EXISTS(SELECT 1 FROM cloud_state WHERE work_id=@p0) OR EXISTS(SELECT 1 FROM cloud_outbox WHERE work_id=@p0) THEN 1 ELSE 0 END", tx, workId)) != 0;
         public List<Concept> GetConcepts(string workId)
         {
             var list = new List<Concept>();
@@ -249,7 +271,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
         {
             using (var db = Open()) Execute(db, "INSERT OR REPLACE INTO settings(key,value) VALUES(@p0,@p1)", null, key, value ?? "");
         }
-        public Profile GetProfile() => new Profile { FirstName = GetSetting("firstName", "Joseph"), LastName = GetSetting("lastName"), Email = GetSetting("email"), Phone = GetSetting("phone"), Company = GetSetting("company") };
+        public Profile GetProfile() => new Profile { FirstName = GetSetting("firstName"), LastName = GetSetting("lastName"), Email = GetSetting("email"), Phone = GetSetting("phone"), Company = GetSetting("company") };
         public void SaveProfile(Profile p)
         {
             p.Validate();

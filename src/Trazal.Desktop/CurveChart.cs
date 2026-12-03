@@ -15,6 +15,12 @@ namespace Trazal.Desktop
         public PerformanceSnapshot Snapshot { get => (PerformanceSnapshot)GetValue(SnapshotProperty); set => SetValue(SnapshotProperty, value); }
         public static readonly DependencyProperty InkProperty = DependencyProperty.Register(nameof(Ink), typeof(Brush), typeof(CurveChart), new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
         public Brush Ink { get => (Brush)GetValue(InkProperty); set => SetValue(InkProperty, value); }
+        public static readonly DependencyProperty ShowPlannedProperty = DependencyProperty.Register(nameof(ShowPlanned), typeof(bool), typeof(CurveChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+        public bool ShowPlanned { get => (bool)GetValue(ShowPlannedProperty); set => SetValue(ShowPlannedProperty, value); }
+        public static readonly DependencyProperty ShowEarnedProperty = DependencyProperty.Register(nameof(ShowEarned), typeof(bool), typeof(CurveChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+        public bool ShowEarned { get => (bool)GetValue(ShowEarnedProperty); set => SetValue(ShowEarnedProperty, value); }
+        public static readonly DependencyProperty ShowSpentProperty = DependencyProperty.Register(nameof(ShowSpent), typeof(bool), typeof(CurveChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
+        public bool ShowSpent { get => (bool)GetValue(ShowSpentProperty); set => SetValue(ShowSpentProperty, value); }
         private double WidthPlot => Math.Max(1, ActualWidth - 128);
         private double HeightPlot => Math.Max(1, ActualHeight - 68);
         private double X(DateTime date) => 100 + (date - Snapshot.Points[0].Date).TotalDays / Math.Max(1, (Snapshot.Points.Last().Date - Snapshot.Points[0].Date).TotalDays) * WidthPlot;
@@ -25,8 +31,20 @@ namespace Trazal.Desktop
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc); dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-            if (Snapshot == null || ActualWidth < 200) { Label(dc, "Selecciona una fecha de corte.", 16, 20); return; }
-            Max = Math.Max(1m, Snapshot.Points.Max(p => Math.Max(p.Planned, Math.Max(p.Earned ?? 0, p.Spent ?? 0))) * 1.1m);
+            if (Snapshot == null || Snapshot.Points == null || Snapshot.Points.Count == 0)
+            {
+                Label(dc, "Selecciona una obra para ver su Curva S.", 16, 20);
+                return;
+            }
+            if (ActualWidth < 200) return;
+            if (!ShowPlanned && !ShowEarned && !ShowSpent)
+            {
+                Label(dc, "Aún no hay series disponibles al corte seleccionado.", 16, 20);
+                return;
+            }
+            Max = Math.Max(1m, Snapshot.Points.Max(p => Math.Max(
+                ShowPlanned ? p.Planned : 0,
+                Math.Max(ShowEarned ? p.Earned ?? 0 : 0, ShowSpent ? p.Spent ?? 0 : 0))) * 1.1m);
             for (int i = 0; i <= 4; i++)
             {
                 var value = Max * i / 4; var y = Y(value);
@@ -39,9 +57,9 @@ namespace Trazal.Desktop
                 var date = Snapshot.Points[0].Date.AddDays((Snapshot.Points.Last().Date - Snapshot.Points[0].Date).TotalDays * i / 3);
                 Label(dc, date.ToString("dd/MM/yy"), X(date) - 28, 28 + HeightPlot);
             }
-            Line(dc, p => p.Planned, Color.FromRgb(65, 151, 201), false);
-            Line(dc, p => p.Earned, Color.FromRgb(140, 147, 153), true);
-            Line(dc, p => p.Spent, Color.FromRgb(222, 99, 84), true);
+            if (ShowPlanned) Line(dc, p => p.Planned, Color.FromRgb(65, 151, 201), false);
+            if (ShowEarned) Line(dc, p => p.Earned, Color.FromRgb(140, 147, 153), true);
+            if (ShowSpent) Line(dc, p => p.Spent, Color.FromRgb(222, 99, 84), true);
             dc.DrawLine(new Pen(Ink, 1) { DashStyle = DashStyles.Dash }, new Point(X(Snapshot.Cut), 18), new Point(X(Snapshot.Cut), 20 + HeightPlot));
         }
         private void Line(DrawingContext dc, Func<CurvePoint, decimal?> value, Color color, bool dashed)
@@ -63,9 +81,13 @@ namespace Trazal.Desktop
         }
         protected override void OnMouseMove(MouseEventArgs e)
         {
-            base.OnMouseMove(e); if (Snapshot == null) return;
+            base.OnMouseMove(e); if (Snapshot == null || Snapshot.Points == null || Snapshot.Points.Count == 0) return;
             var p = Snapshot.Points.OrderBy(row => Math.Abs(X(row.Date) - e.GetPosition(this).X)).First();
-            ToolTip = p.Date.ToString("dd MMM yyyy") + "\nPrograma: " + ShellViewModel.Money(p.Planned) + "\nEjecutado: " + (p.Earned.HasValue ? ShellViewModel.Money(p.Earned.Value) : "Después del corte") + "\nGastos: " + (p.Spent.HasValue ? ShellViewModel.Money(p.Spent.Value) : "Después del corte");
+            var details = new System.Collections.Generic.List<string> { p.Date.ToString("dd MMM yyyy") };
+            if (ShowPlanned) details.Add("Programa: " + ShellViewModel.Money(p.Planned));
+            if (ShowEarned) details.Add("Ejecutado: " + (p.Earned.HasValue ? ShellViewModel.Money(p.Earned.Value) : "Después del corte"));
+            if (ShowSpent) details.Add("Gastos: " + (p.Spent.HasValue ? ShellViewModel.Money(p.Spent.Value) : "Después del corte"));
+            ToolTip = string.Join("\n", details);
         }
     }
 }

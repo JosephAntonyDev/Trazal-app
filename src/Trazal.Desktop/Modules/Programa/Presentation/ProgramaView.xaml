@@ -42,6 +42,9 @@
 
         <DataGrid x:Name="ConceptGrid"
                   ItemsSource="{Binding Items}"
+                  AutoGenerateColumns="False"
+                  CanUserAddRows="False"
+                  IsReadOnly="True"
                   AutomationProperties.Name="Programa de obra — conceptos"
                   ScrollViewer.HorizontalScrollBarVisibility="Auto"
                   ScrollViewer.VerticalScrollBarVisibility="Auto">
@@ -56,19 +59,21 @@
             </Style>
           </DataGrid.Style>
           <DataGrid.Columns>
-
-       
-            <DataGridTemplateColumn Header="Concepto" Width="260" MinWidth="200" CanUserSort="True" SortMemberPath="Description">
+            <DataGridTextColumn Header="Obra" Binding="{Binding WorkTitle}" Width="180" MinWidth="140"/>
+            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="105" MinWidth="90"/>
+            <DataGridTemplateColumn Header="Concepto" Width="320" MinWidth="220" CanUserSort="True" SortMemberPath="Description">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <StackPanel Margin="4,6">
                     <TextBlock Text="{Binding Description}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding Unit}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,2,0,0"/>
                   </StackPanel>
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-
+            <DataGridTextColumn Header="Cantidad" Binding="{Binding Concept.Quantity,StringFormat={}{0:0.####}}" Width="110" MinWidth="95"/>
+            <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="85" MinWidth="70"/>
+            <DataGridTextColumn Header="Inicio" Binding="{Binding Concept.PlannedStartDate,StringFormat={}{0:dd/MM/yyyy}}" Width="115" MinWidth="105"/>
+            <DataGridTextColumn Header="Término" Binding="{Binding Concept.PlannedEndDate,StringFormat={}{0:dd/MM/yyyy}}" Width="115" MinWidth="105"/>
           </DataGrid.Columns>
         </DataGrid>
 

@@ -65,9 +65,10 @@ namespace Trazal.Tests
             Check("Colisión de conceptos revierte el lote completo sin modificar el destino", () => {
                 var source = ReportFixture(Path.Combine(folder, "collision-source")); var work = source.GetWorks().Single();
                 var first = new Work { Title = "Primera del lote", Type = Work.Types[0] }; source.SaveWork(first);
+                var concept = source.GetConcepts(work.Id).First();
                 var target = new LocalStore(Path.Combine(folder, "collision-copy.db"));
-                var existing = new Work { Title = "Obra existente", Type = Work.Types[0] }; target.SaveWork(existing);
-                var concept = source.GetConcepts(work.Id).First(); concept.WorkId = existing.Id; target.SaveConcept(concept);
+                var existing = new Work { Title = "Obra existente", Type = Work.Types[0], StartDate = concept.PlannedStartDate, EndDate = concept.PlannedEndDate }; target.SaveWork(existing);
+                concept.WorkId = existing.Id; target.SaveConcept(concept);
                 using (var prepared = target.PrepareLocalWorkCopy(source.FilePath))
                 {
                     bool failed = false; try { target.CopyLocalWorks(prepared, new[] { first.Id, work.Id }, "copy-user"); } catch { failed = true; }
