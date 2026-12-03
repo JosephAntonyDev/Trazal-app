@@ -220,6 +220,7 @@ namespace Trazal.Data
                 foreach (var p in progressGroups[c.Id].OrderBy(p => p.Date))
                 {
                     ValidateId(p.Id);
+                    Scheduling.ValidateProgressRange(w, p);
                     Scheduling.ValidateProgress(c, p, new ProgressEntry[0]);
                     if (previous != null && (p.Date == previous.Date || p.Quantity < previous.Quantity))
                         throw new ArgumentException("Avance remoto inválido.");

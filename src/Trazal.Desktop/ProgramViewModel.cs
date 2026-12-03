@@ -5,84 +5,244 @@ using System.Linq;
 using System.Windows.Input;
 using Trazal.Core;
 using Trazal.Data;
+using Trazal.Desktop.Modules.AvanceReal.Presentation;
 
 namespace Trazal.Desktop
 {
+    public sealed class ProgramCalendarDate
+    {
+        public DateTime Date { get; set; }
+        public string Header => Date.ToString("dd-MMM", CultureInfo.GetCultureInfo("es-MX"));
+    }
+
     public sealed class ProgramRow
     {
-        public Concept Concept{get;set;}
-        public string Code=>Concept.Code;
-        public string Description=>Concept.Description;
-        public string Unit=>Concept.Unit;
-        public string PlannedPeriod=>Concept.PlannedStartDate.ToString("dd/MM/yyyy",CultureInfo.GetCultureInfo("es-MX"))+" – "+Concept.PlannedEndDate.ToString("dd/MM/yyyy",CultureInfo.GetCultureInfo("es-MX"));
-        public decimal Quantity=>Concept.Quantity;
-        public decimal Scheduled{get;set;}
-        public decimal Planned{get;set;}
-        public decimal Actual{get;set;}
-        public decimal Percent=>Actual/Quantity*100;
-        public decimal PlannedPercent=>Planned/Quantity*100;
-        public string State=>Actual==Quantity?"Completado · 100 %":Actual>Planned?"Adelantado":Actual<Planned?"Atrasado":"Conforme al programa";
-        public string Coverage=>Scheduled==Quantity?"Completo":Scheduled>Quantity?"Excede cantidad":"Pendiente de distribuir";
-        public override string ToString()=>Code+" · "+Description;
+        public Work Work { get; set; }
+        public Concept Concept { get; set; }
+        public List<PlannedDay> PlanDays { get; set; } = new List<PlannedDay>();
+        public HashSet<DateTime> RecordedProgressDates { get; set; } = new HashSet<DateTime>();
+
+        public string Code => Concept.Code;
+        public string Description => Concept.Description;
+        public string Unit => Concept.Unit;
+        public string PlannedPeriod => Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public decimal Quantity => Concept.Quantity;
+        public decimal Scheduled { get; set; }
+        public decimal Planned { get; set; }
+        public decimal Actual { get; set; }
+        public decimal Percent => Quantity > 0 ? Actual / Quantity * 100 : 0;
+        public decimal PlannedPercent => Quantity > 0 ? Planned / Quantity * 100 : 0;
+        public string State => Actual == Quantity ? "Completado · 100 %" : Actual > Planned ? "Adelantado" : Actual < Planned ? "Atrasado" : "Conforme al programa";
+        public string Coverage => Scheduled == Quantity ? "Completo" : Scheduled > Quantity ? "Excede cantidad" : "Pendiente de distribuir";
+        public decimal PlannedQuantityOn(DateTime date) => PlanDays.Where(day => day.Date.Date == date.Date).Sum(day => day.Quantity);
+
+        public TimelineCellState ProgressStateOn(DateTime date)
+        {
+            if (Work == null || date.Date < Work.StartDate.Date || date.Date > Work.EndDate.Date)
+                return TimelineCellState.OutsideWork;
+            return RecordedProgressDates.Contains(date.Date) ? TimelineCellState.ProgressRecorded : TimelineCellState.NoProgress;
+        }
+
+        public override string ToString() => Code + " · " + Description;
     }
+
     public sealed class ProgramViewModel : Observable
     {
         private readonly ShellViewModel shell;
         private readonly LocalStore store;
-        public Work Work{get;}
-        public bool IsProgress{get;}
-        public bool IsPlan=>!IsProgress;
-        public bool Frozen{get;}
-        public bool Editable=>!Frozen && IsPlan;
-        public string Title=>IsProgress?"Avance real":"Programa de obra";
-        public string State=>Frozen?"Programa fijado · línea base protegida":"Borrador · completa la distribución de cada concepto";
-        private DateTime? cut=DateTime.Today;
-        public DateTime? Cut{get=>cut;set{if(Set(ref cut,value))Refresh();}}
-        public List<ProgramRow> Rows{get;private set;}
+        private readonly List<Work> works;
+        private readonly bool allowWorkSelection;
+        private Work work;
+        private bool frozen;
+        private DateTime? cut = DateTime.Today;
         private ProgramRow selected;
-        public ProgramRow Selected{get=>selected;set{if(Set(ref selected,value)){Notify(nameof(Days));Notify(nameof(History));Notify(nameof(Detail));CommandManager.InvalidateRequerySuggested();}}}
-        private readonly List<PlannedDay> plan;
-        private readonly List<ProgressEntry> progress;
-        public List<PlannedDay> Days=>plan.Where(d=>d.ConceptId==Selected?.Concept.Id).OrderBy(d=>d.Date).ToList();
-        public List<ProgressEntry> History=>progress.Where(p=>p.ConceptId==Selected?.Concept.Id).OrderByDescending(p=>p.Date).ToList();
-        public string Detail=>Selected==null?"Selecciona un concepto para ver su detalle.":Selected.Code+" · "+Selected.Quantity.ToString("0.####")+" "+Selected.Unit+" contratados";
-        public string Summary=>Rows==null?"":Rows.Count+(Rows.Count==1?" concepto · ":" conceptos · ")+Rows.Count(r=>r.Scheduled==r.Quantity)+" con programa completo";
+        private List<PlannedDay> plan = new List<PlannedDay>();
+        private List<ProgressEntry> progress = new List<ProgressEntry>();
+        private List<ProgramCalendarDate> timelineDays = new List<ProgramCalendarDate>();
+        private string timelineMessage = "";
+
+        public Work Work
+        {
+            get => work;
+            private set
+            {
+                if (Set(ref work, value))
+                    Notify(nameof(SelectedWork));
+            }
+        }
+        public List<Work> Works => works;
+        public Work SelectedWork
+        {
+            get => Work;
+            set
+            {
+                if (value == null || Work == null || value.Id == Work.Id) return;
+                Work = works.FirstOrDefault(item => item.Id == value.Id) ?? value;
+                LoadWorkData();
+                Cut = cut;
+                RebuildTimelineDays();
+                Refresh();
+            }
+        }
+        public bool WorkSelectorVisible => allowWorkSelection && works.Count > 1;
+        public bool IsProgress { get; }
+        public bool IsPlan => !IsProgress;
+        public bool Frozen { get => frozen; private set { if (Set(ref frozen, value)) { Notify(nameof(Editable)); Notify(nameof(State)); } } }
+        public bool Editable => !Frozen && IsPlan;
+        public string Title => IsProgress ? "Avance real" : "Programa de obra";
+        public string State => Frozen ? "Programa fijado · línea base protegida" : "Borrador · completa la distribución de cada concepto";
+        public DateTime? Cut
+        {
+            get => cut;
+            set
+            {
+                var normalized = value;
+                if (normalized.HasValue && Work != null)
+                {
+                    if (normalized.Value.Date < Work.StartDate.Date) normalized = Work.StartDate.Date;
+                    if (normalized.Value.Date > Work.EndDate.Date) normalized = Work.EndDate.Date;
+                }
+                if (Set(ref cut, normalized)) Refresh();
+            }
+        }
+        public List<ProgramCalendarDate> TimelineDays { get => timelineDays; private set => Set(ref timelineDays, value); }
+        public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
+        public bool TimelineUnavailable => !Empty && TimelineDays.Count == 0;
+        public List<ProgramRow> Rows { get; private set; }
+        public bool Empty => Rows == null || Rows.Count == 0;
+        public ProgramRow Selected
+        {
+            get => selected;
+            set
+            {
+                if (Set(ref selected, value))
+                {
+                    Notify(nameof(Days));
+                    Notify(nameof(History));
+                    Notify(nameof(Detail));
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
+        }
+        public List<PlannedDay> Days => plan.Where(day => day.ConceptId == Selected?.Concept.Id).OrderBy(day => day.Date).ToList();
+        public List<ProgressEntry> History => progress.Where(entry => entry.ConceptId == Selected?.Concept.Id).OrderByDescending(entry => entry.Date).ToList();
+        public string Detail => Selected == null ? "Selecciona un concepto para ver su detalle." : Selected.Code + " · " + Selected.Quantity.ToString("0.####") + " " + Selected.Unit + " contratados";
+        public string Summary => Rows == null ? "" : Rows.Count + (Rows.Count == 1 ? " concepto · " : " conceptos · ") + Rows.Count(row => row.Scheduled == row.Quantity) + " con programa completo";
         public string Totals
         {
             get
             {
-                if(Rows==null || !Cut.HasValue)return "Selecciona la fecha de corte.";
-                decimal planned=Rows.Sum(r=>Budget.Round(r.Concept.Amount*r.Planned/r.Quantity));
-                decimal actual=Rows.Sum(r=>Budget.Round(r.Concept.Amount*r.Actual/r.Quantity));
-                return "Al corte, sin IVA · Programado: "+ShellViewModel.Money(planned)+" · Ejecutado a precio de presupuesto: "+ShellViewModel.Money(actual);
+                if (Rows == null || !Cut.HasValue) return "Selecciona la fecha de corte.";
+                var planned = Rows.Sum(row => Budget.Round(row.Concept.Amount * row.Planned / row.Quantity));
+                var actual = Rows.Sum(row => Budget.Round(row.Concept.Amount * row.Actual / row.Quantity));
+                return "Al corte, sin IVA · Programado: " + ShellViewModel.Money(planned) + " · Ejecutado a precio de presupuesto: " + ShellViewModel.Money(actual);
             }
         }
-        public ICommand Back{get;}
-        public ICommand Switch{get;}
-        public string SwitchLabel=>IsProgress?"Ver programa":"Ver avance real";
-        public ICommand Distribute{get;}
-        public ICommand Day{get;}
-        public ICommand EditDay{get;}
-        public ICommand Freeze{get;}
-        public ICommand Record{get;}
-        public ProgramViewModel(ShellViewModel shell,LocalStore store,Work work,bool actual,string selectedId=null,DateTime? cutDate=null)
+
+        public ICommand Back { get; }
+        public ICommand Switch { get; }
+        public string SwitchLabel => IsProgress ? "Ver programa" : "Ver avance real";
+        public ICommand AddConcept { get; }
+        public ICommand Distribute { get; }
+        public ICommand Day { get; }
+        public ICommand EditDay { get; }
+        public ICommand Freeze { get; }
+        public ICommand Record { get; }
+
+        public ProgramViewModel(ShellViewModel shell, LocalStore store, Work work, bool actual, string selectedId = null, DateTime? cutDate = null, bool allowWorkSelection = false)
         {
-            this.shell=shell;this.store=store;Work=work;IsProgress=actual;Frozen=store.IsFrozen(work.Id);
-            plan=store.GetPlan(work.Id);progress=store.GetProgress(work.Id);cut=cutDate??DateTime.Today;
-            Back=new ActionCommand(_=>shell.OpenWork(work));Switch=new ActionCommand(_=>shell.OpenProgram(work,!IsProgress,Selected?.Concept.Id,Cut));
-            Distribute=new ActionCommand(_=>shell.DistributePlan(this),_=>Editable&&Selected!=null);
-            Day=new ActionCommand(_=>shell.EditPlanDay(this,null),_=>Editable&&Selected!=null);
-            EditDay=new ActionCommand(d=>shell.EditPlanDay(this,(PlannedDay)d),_=>Editable&&Selected!=null);
-            Freeze=new ActionCommand(_=>shell.ApproveProgram(this),_=>!Frozen&&Rows.Count>0&&Rows.All(r=>r.Scheduled==r.Quantity));
-            Record=new ActionCommand(_=>shell.RecordProgress(this),_=>Frozen&&Selected!=null&&Cut.HasValue&&Selected.Actual<Selected.Quantity);
-            Refresh(); if(selectedId!=null)Selected=Rows.FirstOrDefault(r=>r.Concept.Id==selectedId)??Rows.FirstOrDefault();
+            this.shell = shell;
+            this.store = store;
+            this.works = store.GetWorks();
+            this.allowWorkSelection = allowWorkSelection;
+            this.work = works.FirstOrDefault(item => item.Id == work.Id) ?? work;
+            IsProgress = actual;
+            cut = cutDate ?? DateTime.Today;
+            NormalizeCut();
+            LoadWorkData();
+
+            Back = new ActionCommand(_ => shell.OpenWork(Work));
+            Switch = new ActionCommand(_ => shell.OpenProgram(Work, !IsProgress, Selected?.Concept.Id, Cut));
+            AddConcept = new ActionCommand(_ => shell.EditConcept(Work, null, Reload), _ => Editable);
+            Distribute = new ActionCommand(_ => shell.DistributePlan(this), _ => Editable && Selected != null);
+            Day = new ActionCommand(_ => shell.EditPlanDay(this, null), _ => Editable && Selected != null);
+            EditDay = new ActionCommand(day => shell.EditPlanDay(this, (PlannedDay)day), _ => Editable && Selected != null);
+            Freeze = new ActionCommand(_ => shell.ApproveProgram(this), _ => !Frozen && Rows.Count > 0 && Rows.All(row => row.Scheduled == row.Quantity));
+            Record = new ActionCommand(_ => shell.RecordProgress(this), _ => Frozen && Selected != null && Cut.HasValue && Selected.Actual < Selected.Quantity);
+
+            RebuildTimelineDays();
+            Refresh();
+            if (selectedId != null)
+                Selected = Rows.FirstOrDefault(row => row.Concept.Id == selectedId) ?? Rows.FirstOrDefault();
         }
+
+        public void Reload()
+        {
+            LoadWorkData();
+            RebuildTimelineDays();
+            Refresh();
+        }
+
+        private void LoadWorkData()
+        {
+            Frozen = store.IsFrozen(Work.Id);
+            plan = store.GetPlan(Work.Id);
+            progress = store.GetProgress(Work.Id);
+        }
+
+        private void NormalizeCut()
+        {
+            if (!cut.HasValue || Work == null) return;
+            if (cut.Value.Date < Work.StartDate.Date) cut = Work.StartDate.Date;
+            if (cut.Value.Date > Work.EndDate.Date) cut = Work.EndDate.Date;
+        }
+
+        private void RebuildTimelineDays()
+        {
+            var start = Work.StartDate.Date;
+            var end = Work.EndDate.Date;
+            var count = (end - start).Days + 1;
+            if (count > 3660)
+            {
+                TimelineDays = new List<ProgramCalendarDate>();
+                TimelineMessage = "El calendario diario admite hasta 10 años por vista. Ajusta el rango de la obra para mostrar sus fechas.";
+            }
+            else
+            {
+                TimelineDays = Enumerable.Range(0, count)
+                    .Select(offset => new ProgramCalendarDate { Date = start.AddDays(offset) })
+                    .ToList();
+                TimelineMessage = "";
+            }
+            Notify(nameof(TimelineUnavailable));
+        }
+
         private void Refresh()
         {
-            var id=Selected?.Concept.Id;
-            Rows=store.GetConcepts(Work.Id).Select(c=>new ProgramRow{Concept=c,Scheduled=plan.Where(d=>d.ConceptId==c.Id).Sum(d=>d.Quantity),Planned=plan.Where(d=>d.ConceptId==c.Id&&Cut.HasValue&&d.Date<=Cut.Value.Date).Sum(d=>d.Quantity),Actual=Cut.HasValue?Scheduling.ActualAt(progress.Where(p=>p.ConceptId==c.Id),Cut.Value):0}).ToList();
-            Selected=Rows.FirstOrDefault(r=>r.Concept.Id==id)??Rows.FirstOrDefault();
-            Notify(nameof(Rows));Notify(nameof(Summary));Notify(nameof(Totals));
+            var selectedId = Selected?.Concept.Id;
+            var concepts = store.GetConcepts(Work.Id);
+            Rows = concepts.Select(concept =>
+            {
+                var conceptPlan = plan.Where(day => day.ConceptId == concept.Id).ToList();
+                var conceptProgress = progress.Where(entry => entry.ConceptId == concept.Id).ToList();
+                return new ProgramRow
+                {
+                    Work = Work,
+                    Concept = concept,
+                    PlanDays = conceptPlan,
+                    RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(entry => entry.Date.Date)),
+                    Scheduled = conceptPlan.Sum(day => day.Quantity),
+                    Planned = conceptPlan.Where(day => Cut.HasValue && day.Date <= Cut.Value.Date).Sum(day => day.Quantity),
+                    Actual = Cut.HasValue ? Scheduling.ActualAt(conceptProgress, Cut.Value) : 0
+                };
+            }).ToList();
+            Selected = Rows.FirstOrDefault(row => row.Concept.Id == selectedId) ?? Rows.FirstOrDefault();
+            Notify(nameof(Rows));
+            Notify(nameof(Empty));
+            Notify(nameof(TimelineUnavailable));
+            Notify(nameof(Summary));
+            Notify(nameof(Totals));
+            CommandManager.InvalidateRequerySuggested();
         }
     }
 }

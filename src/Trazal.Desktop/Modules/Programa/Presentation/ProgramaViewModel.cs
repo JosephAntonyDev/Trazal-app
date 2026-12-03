@@ -9,9 +9,6 @@ using Trazal.Data;
 
 namespace Trazal.Desktop.Modules.Programa.Presentation
 {
-    /// <summary>
-    /// Una fila del programa global: un concepto con sus fechas y el importe distribuido por mes.
-    /// </summary>
     public sealed class ProgramaRow
     {
         public Concept Concept { get; set; }
@@ -23,32 +20,16 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
         public string Unit => Concept.Unit;
         public string WorkTitle => Work.Title;
 
-        /// <summary>Importe programado en un mes dado (año+mes).</summary>
-        public decimal AmountForMonth(int year, int month)
-        {
-            if (Concept.Quantity == 0) return 0;
-            var qty = Days
-                .Where(d => d.Date.Year == year && d.Date.Month == month)
-                .Sum(d => d.Quantity);
-            return Budget.Round(Concept.Amount * qty / Concept.Quantity);
-        }
+        public decimal PlannedQuantityOn(DateTime date)
+            => Days.Where(day => day.Date.Date == date.Date).Sum(day => day.Quantity);
     }
 
-    /// <summary>
-    /// Columna de mes dinámica para el DataGrid del programa global.
-    /// </summary>
-    public sealed class MonthColumn
+    public sealed class ProgramDateColumn
     {
-        public int Year  { get; set; }
-        public int Month { get; set; }
-        public string Header => new DateTime(Year, Month, 1).ToString("MMMM yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public DateTime Date { get; set; }
+        public string Header => Date.ToString("dd-MMM", CultureInfo.GetCultureInfo("es-MX"));
     }
 
-    /// <summary>
-    /// ViewModel del módulo Programa global — muestra todos los conceptos de todas
-    /// las obras con su período programado e importes mensuales.
-    /// Solo lectura; para editar el programa se abre la obra desde "Mis obras".
-    /// </summary>
     public sealed class ProgramaViewModel : Observable
     {
         private readonly LocalStore store;
@@ -56,16 +37,30 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
         private string search = "";
         private string workFilter = "Todas las obras";
         private List<ProgramaRow> allRows = new List<ProgramaRow>();
+        private string timelineMessage = "Agrega obras para ver el calendario de programa.";
 
         public ObservableCollection<ProgramaRow> Items { get; } = new ObservableCollection<ProgramaRow>();
-        public ObservableCollection<MonthColumn> Months { get; } = new ObservableCollection<MonthColumn>();
+        public List<ProgramDateColumn> TimelineDays { get; private set; } = new List<ProgramDateColumn>();
 
         public string[] WorkTitles { get; private set; } = new[] { "Todas las obras" };
-        public string WorkFilter { get => workFilter; set { if (Set(ref workFilter, value)) Filter(); } }
+        public string WorkFilter
+        {
+            get => workFilter;
+            set
+            {
+                if (Set(ref workFilter, value))
+                {
+                    RebuildTimelineDays();
+                    Filter();
+                }
+            }
+        }
         public string Search     { get => search;     set { if (Set(ref search,     value)) Filter(); } }
 
         public string Count => Items.Count + (Items.Count == 1 ? " concepto" : " conceptos");
         public bool   Empty => Items.Count == 0;
+        public bool CalendarUnavailable => Items.Count > 0 && TimelineDays.Count == 0;
+        public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
 
         public ICommand Refresh { get; }
 
@@ -82,6 +77,9 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
             var works = store.GetWorks();
             WorkTitles = new[] { "Todas las obras" }.Concat(works.Select(w => w.Title)).ToArray();
             Notify(nameof(WorkTitles));
+
+            if (workFilter != "Todas las obras" && !WorkTitles.Contains(workFilter))
+                workFilter = "Todas las obras";
 
             foreach (var w in works)
             {
@@ -100,23 +98,43 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
                 }
             }
 
-            RebuildMonths();
+            RebuildTimelineDays();
             Filter();
         }
 
-        /// <summary>
-        /// Calcula las columnas de meses que cubre el plan completo.
-        /// </summary>
-        private void RebuildMonths()
+        private void RebuildTimelineDays()
         {
-            Months.Clear();
-            var allDays = allRows.SelectMany(r => r.Days).ToList();
-            if (allDays.Count == 0) return;
+            var selectedWorks = workFilter == "Todas las obras"
+                ? allRows.Select(row => row.Work).Distinct().ToList()
+                : allRows.Where(row => row.WorkTitle == workFilter).Select(row => row.Work).Distinct().ToList();
 
-            var first = new DateTime(allDays.Min(d => d.Date).Year, allDays.Min(d => d.Date).Month, 1);
-            var last  = new DateTime(allDays.Max(d => d.Date).Year, allDays.Max(d => d.Date).Month, 1);
-            for (var m = first; m <= last; m = m.AddMonths(1))
-                Months.Add(new MonthColumn { Year = m.Year, Month = m.Month });
+            if (selectedWorks.Count == 0)
+            {
+                TimelineDays = new List<ProgramDateColumn>();
+                Notify(nameof(TimelineDays));
+                Notify(nameof(CalendarUnavailable));
+                TimelineMessage = "Agrega conceptos a una obra para ver su calendario de programa.";
+                return;
+            }
+
+            var start = selectedWorks.Min(work => work.StartDate.Date);
+            var end = selectedWorks.Max(work => work.EndDate.Date);
+            var count = (end - start).Days + 1;
+            if (count > 3660)
+            {
+                TimelineDays = new List<ProgramDateColumn>();
+                Notify(nameof(TimelineDays));
+                Notify(nameof(CalendarUnavailable));
+                TimelineMessage = "El calendario combinado supera 10 años. Filtra por una sola obra para ver sus fechas.";
+                return;
+            }
+
+            TimelineDays = Enumerable.Range(0, count)
+                .Select(offset => new ProgramDateColumn { Date = start.AddDays(offset) })
+                .ToList();
+            Notify(nameof(TimelineDays));
+            Notify(nameof(CalendarUnavailable));
+            TimelineMessage = "";
         }
 
         private void Filter()
@@ -133,6 +151,7 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
             }
             Notify(nameof(Count));
             Notify(nameof(Empty));
+            Notify(nameof(CalendarUnavailable));
         }
     }
 }

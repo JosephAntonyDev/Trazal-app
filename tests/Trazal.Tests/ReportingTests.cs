@@ -33,7 +33,30 @@ namespace Trazal.Tests
             var db=ReportFixture(Path.Combine(folder,"reports"));var w=db.GetWorks().Single();var cut=DateTime.Today.AddDays(-7);
             var report=WorkReport.Read(db,w.Id,cut);var p=report.Performance;
             Check("Curva: adelantado y gasto superior al ejecutado son estados independientes",()=>{Equal(300m,p.Planned);Equal(400m,p.Earned);Equal(500m,p.Spent);Equal(400m/300m,p.Spi.Value);Equal(.8m,p.Cpi.Value);Equal(40m,p.Percent.Value);});
-            Check("Curva conserva programa completo y corta gasto y avance",()=>{Equal(1000m,p.Points.Last().Planned);Equal((decimal?)null,p.Points.Last().Earned);Equal((decimal?)null,p.Points.Last().Spent);Equal(0m,p.Points.First().Planned);Equal(2,report.Tables.Single(t=>t.Name=="Gastos").Rows.Count);});
+            Check("Curva conserva programa completo y corta gasto y avance",()=>{Equal(1000m,p.Points.Last().Planned);Equal((decimal?)null,p.Points.Last().Earned);Equal((decimal?)null,p.Points.Last().Spent);Equal(10,p.Points.Count);Equal(100m,p.Points.First().Planned);Equal(2,report.Tables.Single(t=>t.Name=="Gastos").Rows.Count);});
+            Check("Curva S muestra acumulados para cada día del periodo",()=>{
+                var start=DateTime.Today;
+                var end=start.AddDays(3);
+                var concept=Item(w.Id,10,100);
+                concept.PlannedStartDate=start;
+                concept.PlannedEndDate=end;
+                var plan=Scheduling.Distribute(concept,start,end);
+                var snapshot=Performance.Calculate(
+                    new[]{concept},
+                    plan,
+                    new[]{new ProgressEntry{ConceptId=concept.Id,Date=start.AddDays(1),Quantity=4},new ProgressEntry{ConceptId=concept.Id,Date=end,Quantity=10}},
+                    new[]{new Expense{WorkId=w.Id,Date=start.AddDays(2),Category="Materiales",Description="Gasto diario",Amount=20}},
+                    end,
+                    start,
+                    end);
+                Equal(4,snapshot.Points.Count);
+                Equal(start,snapshot.Points[0].Date);
+                Equal(end,snapshot.Points[3].Date);
+                Equal(250m,snapshot.Points[0].Planned);
+                Equal(400m,snapshot.Points[1].Earned.Value);
+                Equal(20m,snapshot.Points[2].Spent.Value);
+                Equal(1000m,snapshot.Points[3].Earned.Value);
+            });
             Check("Corte final usa último acumulado, no suma mediciones",()=>{var end=WorkReport.Read(db,w.Id,DateTime.Today).Performance;Equal(1000m,end.Earned);Equal(550m,end.Spent);Equal(1m,end.Spi.Value);Equal(100m,end.Percent.Value);});
             Check("Sin denominador los índices no inventan cero ni infinito",()=>{var before=WorkReport.Read(db,w.Id,DateTime.Today.AddYears(-1)).Performance;Equal((decimal?)null,before.Cpi);Equal((decimal?)null,before.Spi);var empty=Performance.Calculate(new Concept[0],new PlannedDay[0],new ProgressEntry[0],new Expense[0],cut);Equal((decimal?)null,empty.Percent);});
             Check("Redondeo de programa llega exactamente al importe contratado",()=>{var c=Item(w.Id,3,.3333m);c.PlannedStartDate=cut.AddDays(-6);c.PlannedEndDate=cut;var days=Scheduling.Distribute(c,cut.AddDays(-6),cut);var s=Performance.Calculate(new[]{c},days,new ProgressEntry[0],new Expense[0],cut);Equal(1m,s.Planned);});
@@ -69,6 +92,7 @@ namespace Trazal.Tests
                 var view=(PerformanceViewModel)shell.Page;
                 Equal(true,shell.IsPerformanceSection);Equal(false,shell.IsWorksSection);
                 Equal(true,view.HasProgram);Equal(false,view.HasProgress);Equal(false,view.HasExpenses);
+                Equal((int)(stagedWork.EndDate.Date-start.Date).TotalDays+1,view.Snapshot.Points.Count);
                 Equal(true,view.Snapshot.Points.All(point=>!point.Earned.HasValue&&!point.Spent.HasValue));
                 stagedDb.AddProgress(stagedWork.Id,new ProgressEntry{ConceptId=stagedConcept.Id,Date=DateTime.Today,Quantity=5});
                 shell.ShowPerformance.Execute(null);view=(PerformanceViewModel)shell.Page;

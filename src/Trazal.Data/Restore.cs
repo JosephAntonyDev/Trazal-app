@@ -105,6 +105,7 @@ namespace Trazal.Data
                     ProgressEntry previous=null;
                     foreach (var entry in entries)
                     {
+                        Scheduling.ValidateProgressRange(work, entry);
                         Scheduling.ValidateProgress(c, entry, new ProgressEntry[0]);
                         // Older cuts may equal their next neighbour after a retroactive insertion.
                         if(previous!=null && (entry.Date.Date==previous.Date.Date || entry.Quantity<previous.Quantity))

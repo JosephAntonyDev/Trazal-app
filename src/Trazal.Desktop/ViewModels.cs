@@ -41,6 +41,10 @@ namespace Trazal.Desktop
         public bool IsChoice => Choices != null;
         public bool IsDate => Key == "date" || Key == "start" || Key == "end";
         public bool EmptyIsZero { get; set; }
+        private DateTime? dateMinimum;
+        public DateTime? DateMinimum { get => dateMinimum; set => Set(ref dateMinimum, value?.Date); }
+        private DateTime? dateMaximum;
+        public DateTime? DateMaximum { get => dateMaximum; set => Set(ref dateMaximum, value?.Date); }
         public DateTime? DateValue
         {
             get { DateTime date; return DateTime.TryParseExact(Value,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date) ? date : (DateTime?)null; }
@@ -65,9 +69,17 @@ namespace Trazal.Desktop
         public string Title { get; set; }
         public string Help { get; set; }
         public string SaveLabel { get; set; } = "Guardar";
+        public string SecondaryActionLabel { get; set; } = "";
         public ObservableCollection<Field> Fields { get; } = new ObservableCollection<Field>();
         public ICommand Save { get; private set; }
         public ICommand Cancel { get; private set; }
+        private ICommand secondaryAction;
+        public ICommand SecondaryAction
+        {
+            get => secondaryAction;
+            set { if (Set(ref secondaryAction, value)) Notify(nameof(HasSecondaryAction)); }
+        }
+        public bool HasSecondaryAction => SecondaryAction != null;
         private string error = "";
         public string Error { get => error; set => Set(ref error, value); }
         public string Value(string key) => Fields.Single(f => f.Key == key).Value.Trim();
@@ -91,7 +103,6 @@ namespace Trazal.Desktop
         public string Amount => ShellViewModel.Money(Work.Subtotal);
         public string Count => Work.ConceptCount + (Work.ConceptCount == 1 ? " concepto" : " conceptos");
         public ICommand Open { get; set; }
-        public ICommand Delete { get; set; }
     }
     public sealed class HomeViewModel : Observable
     {
@@ -117,8 +128,7 @@ namespace Trazal.Desktop
                 Items.Add(new WorkCard
                 {
                     Work = w,
-                    Open = new ActionCommand(_ => shell.OpenWork(w)),
-                    Delete = new ActionCommand(_ => shell.DeleteWork(w))
+                    Open = new ActionCommand(_ => shell.OpenWork(w))
                 });
             Notify(nameof(Empty)); Notify(nameof(Count)); Notify(nameof(EmptyTitle)); Notify(nameof(EmptyDescription));
         }
@@ -142,18 +152,12 @@ namespace Trazal.Desktop
         public ICommand Progress { get; }
         public ICommand Performance { get; }
         public bool Frozen { get; }
-        public bool CanDelete { get; }
-        public string DeleteAvailability => CanDelete
-            ? "Eliminar una obra borra su copia local y todos sus registros."
-            : "No se puede eliminar aquí: está sincronizada o pendiente. La API aún no permite borrar su copia remota.";
         public ICommand Add { get; }
         public ICommand Edit { get; }
-        public ICommand Delete { get; }
         public ICommand EditConcept { get; }
         public WorkViewModel(ShellViewModel shell, Work work, List<Concept> concepts, bool frozen = false)
         {
             Frozen = frozen;
-            CanDelete = shell.CanDeleteWork(work.Id);
             Work = work; Concepts = concepts; Totals = Budget.Calculate(concepts, work.Vat);
             Expenses = new ActionCommand(_ => shell.OpenExpenses(work));
             Import = new ActionCommand(_ => shell.OpenImport(work), _ => !Frozen);
@@ -162,7 +166,6 @@ namespace Trazal.Desktop
             Performance = new ActionCommand(_ => shell.OpenPerformance(work));
             Add = new ActionCommand(_ => shell.EditConcept(work, null), _ => !Frozen);
             Edit = new ActionCommand(_ => shell.EditWork(work));
-            Delete = new ActionCommand(_ => shell.DeleteWork(work), _ => CanDelete);
             EditConcept = new ActionCommand(c => shell.EditConcept(work, (Concept)c), _ => !Frozen);
         }
     }
@@ -203,7 +206,7 @@ namespace Trazal.Desktop
                 Notify(nameof(IsAccountSection));
             }
         }
-        public bool IsWorksSection => Page is LocalWorkCopyViewModel || Page is HomeViewModel || Page is WorkViewModel || Page is ExpensesViewModel || Page is ImportViewModel || Page is ProgramViewModel;
+        public bool IsWorksSection => Page is LocalWorkCopyViewModel || Page is HomeViewModel || Page is WorkViewModel || Page is ExpensesViewModel || Page is ImportViewModel;
         public bool IsProfileSection => Page is ProfileViewModel;
         public Editor Dialog { get => dialog; private set { Set(ref dialog, value); Notify(nameof(DialogOpen)); } }
         public bool DialogOpen => Dialog != null;
@@ -251,7 +254,7 @@ namespace Trazal.Desktop
             var confirmation = "Eliminar «" + work.Title + "»";
             var e = new Editor
             {
-                Title = "Eliminar obra",
+                Title = "Eliminar proyecto",
                 Help = "Esta acción elimina permanentemente la obra y sus conceptos, programa, avances y gastos de este equipo. No se puede deshacer."
             };
             e.Add("confirm", "Confirmación *", choices: new[] { confirmation }, placeholder: "Selecciona la obra para confirmar");
@@ -281,7 +284,12 @@ namespace Trazal.Desktop
         }
         public void EditWork(Work existing)
         {
-            var e = new Editor { Title = existing == null ? "Crear una obra" : "Editar obra", Help = "Título, tipo y rango de fechas son obligatorios. Las fechas de la obra deben cubrir las fechas planeadas de todos sus conceptos." };
+            var e = new Editor
+            {
+                Title = existing == null ? "Crear una obra" : "Editar obra",
+                Help = "Título, tipo y rango de fechas son obligatorios. Las fechas de la obra deben cubrir las fechas planeadas de todos sus conceptos." +
+                    (existing == null ? "" : " Eliminar proyecto borra solo la copia local y requiere una confirmación adicional; las obras sincronizadas o pendientes no se pueden borrar.")
+            };
             e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180);
             e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
             e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
@@ -300,9 +308,17 @@ namespace Trazal.Desktop
                 CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
             };
             e.Configure(() => read().Validate(), () => { var w = read(); store.SaveWork(w); Dialog = null; OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados."; }, () => Dialog = null, existing != null);
+            if (existing != null)
+            {
+                e.SecondaryActionLabel = "Eliminar proyecto";
+                e.SecondaryAction = new ActionCommand(_ => DeleteWork(existing));
+            }
             Dialog = e;
         }
         public void EditConcept(Work work, Concept existing)
+            => EditConcept(work, existing, null);
+
+        public void EditConcept(Work work, Concept existing, Action afterSave)
         {
             var e = new Editor { Title = existing == null ? "Agregar concepto" : "Editar concepto", Help = "El precio unitario se captura sin IVA y las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")." };
             e.Add("code", "Clave *", existing?.Code ?? "", max: 40);
@@ -312,6 +328,11 @@ namespace Trazal.Desktop
             e.Add("price", "Precio unitario sin IVA (MXN) *", existing?.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) ?? "", "El precio puede ser 0; debe indicarse explícitamente.", 20);
             e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? work.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? work.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            foreach (var field in e.Fields.Where(item => item.Key == "start" || item.Key == "end"))
+            {
+                field.DateMinimum = work.StartDate;
+                field.DateMaximum = work.EndDate;
+            }
             Func<Concept> read = () =>
             {
                 var c = new Concept
@@ -330,7 +351,14 @@ namespace Trazal.Desktop
                 Rules.ValidateConceptRange(work, c);
                 return c;
             };
-            e.Configure(() => read(), () => { store.SaveConcept(read()); Dialog = null; OpenWork(work); Status = "Concepto guardado. Presupuesto actualizado."; }, () => Dialog = null, existing != null);
+            e.Configure(() => read(), () =>
+            {
+                store.SaveConcept(read());
+                Dialog = null;
+                if (afterSave == null) OpenWork(work);
+                else afterSave();
+                Status = "Concepto guardado. Presupuesto actualizado.";
+            }, () => Dialog = null, existing != null);
             Dialog = e;
         }
         public void OpenExpenses(Work work) => Safe(() => { Page = new ExpensesViewModel(this,work,store.GetExpenses(work.Id)); Location="Mi obra / Gastos"; });

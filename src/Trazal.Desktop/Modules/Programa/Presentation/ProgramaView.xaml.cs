@@ -4,167 +4,195 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using Trazal.Desktop;
+using Trazal.Desktop.Modules.AvanceReal.Presentation;
 
 namespace Trazal.Desktop.Modules.Programa.Presentation
 {
-    /// <summary>
-    /// Code-behind de ProgramaView.
-    /// Genera las columnas de mes dinámicamente cuando el ViewModel actualiza Months,
-    /// ya que WPF DataGrid no soporta columnas bound a colecciones directamente.
-    /// </summary>
     public partial class ProgramaView : UserControl
     {
-        private ProgramaViewModel _vm;
+        private ProgramViewModel viewModel;
 
         public ProgramaView()
         {
             InitializeComponent();
             DataContextChanged += OnDataContextChanged;
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
         }
 
         private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
+            => SetViewModel(e.NewValue as ProgramViewModel);
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+            => SetViewModel(DataContext as ProgramViewModel);
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+            => SetViewModel(null);
+
+        private void SetViewModel(ProgramViewModel next)
         {
-            if (_vm != null)
-                _vm.Months.CollectionChanged -= OnMonthsChanged;
+            if (viewModel != null)
+                viewModel.PropertyChanged -= OnViewModelPropertyChanged;
 
-            _vm = e.NewValue as ProgramaViewModel;
+            viewModel = next;
+            if (viewModel != null)
+                viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
-            if (_vm != null)
+            RebuildTimelineColumns();
+        }
+
+        private void OnViewModelPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(ProgramViewModel.TimelineDays))
+                RebuildTimelineColumns();
+        }
+
+        private void RebuildTimelineColumns()
+        {
+            RemoveDynamicColumns(PlanGrid, 6);
+            RemoveDynamicColumns(ProgressGrid, 7);
+            if (viewModel == null) return;
+
+            foreach (var day in viewModel.TimelineDays)
             {
-                _vm.Months.CollectionChanged += OnMonthsChanged;
-                RebuildMonthColumns();
+                PlanGrid.Columns.Add(BuildDayColumn(day.Date, false));
+                ProgressGrid.Columns.Add(BuildDayColumn(day.Date, true));
             }
         }
 
-        private void OnMonthsChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        private static void RemoveDynamicColumns(DataGrid grid, int fixedColumnCount)
         {
-            RebuildMonthColumns();
+            while (grid.Columns.Count > fixedColumnCount)
+                grid.Columns.RemoveAt(fixedColumnCount);
         }
 
-        private DataGrid FindDataGrid()
+        private static DataGridTemplateColumn BuildDayColumn(DateTime date, bool progress)
         {
-            // Use x:Name="ConceptGrid" directly after InitializeComponent
-            return ConceptGrid;
-        }
-
-        private void RebuildMonthColumns()
-        {
-            var grid = FindDataGrid();
-            if (grid == null || _vm == null) return;
-
-            // Keep Concepto and remove the previous dynamic month columns.
-            while (grid.Columns.Count > 1)
-                grid.Columns.RemoveAt(1);
-
-            int insertAt = grid.Columns.Count;
-            foreach (var mc in _vm.Months)
+            var column = new DataGridTemplateColumn
             {
-                var col = BuildMonthColumn(mc);
-                grid.Columns.Insert(insertAt, col);
-                insertAt++;
+                Header = date.ToString("dd-MMM", CultureInfo.GetCultureInfo("es-MX")),
+                Width = new DataGridLength(62),
+                MinWidth = 62,
+                CanUserSort = false
+            };
+            var cell = new FrameworkElementFactory(typeof(Border));
+            cell.SetValue(Border.HeightProperty, 20.0);
+            cell.SetValue(Border.MarginProperty, new Thickness(2, 1, 2, 1));
+            cell.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            cell.SetBinding(Border.BackgroundProperty, new Binding(".") { Converter = new ProgramDayBrushConverter(date, progress) });
+            cell.SetBinding(ToolTipService.ToolTipProperty, new Binding(".") { Converter = new ProgramDayToolTipConverter(date, progress) });
+
+            var text = new FrameworkElementFactory(typeof(TextBlock));
+            text.SetValue(TextBlock.FontSizeProperty, 10.0);
+            text.SetValue(TextBlock.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+            text.SetBinding(TextBlock.TextProperty, new Binding(".") { Converter = new PlannedQuantityTextConverter(date, progress) });
+            cell.AppendChild(text);
+
+            column.CellTemplate = new DataTemplate { VisualTree = cell };
+            return column;
+        }
+
+        private void Help_Click(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            if (button == null) return;
+            var tip = button.ToolTip as ToolTip;
+            if (tip == null)
+            {
+                tip = new ToolTip { Content = button.ToolTip is string text ? new TextBlock { Text = text } : button.ToolTip };
+                button.ToolTip = tip;
             }
-        }
-
-        private static DataGridTemplateColumn BuildMonthColumn(MonthColumn mc)
-        {
-            var col = new DataGridTemplateColumn
-            {
-                Header    = mc.Header,
-                Width     = new DataGridLength(145),
-                MinWidth  = 110,
-                CanUserSort = true
-            };
-
-            // CellTemplate: importe + barra proporcional con accent color
-            var factory = new FrameworkElementFactory(typeof(StackPanel));
-            factory.SetValue(StackPanel.MarginProperty, new Thickness(6, 4, 6, 4));
-
-            // Amount text
-            var txt = new FrameworkElementFactory(typeof(TextBlock));
-            txt.SetValue(TextBlock.FontSizeProperty, 13.0);
-            txt.SetValue(TextBlock.MarginProperty, new Thickness(0, 0, 0, 3));
-
-            // Binding via converter that receives the row and extracts the right month
-            var binding = new Binding(".")
-            {
-                Converter = new MonthAmountTextConverter(mc.Year, mc.Month)
-            };
-            txt.SetBinding(TextBlock.TextProperty, binding);
-
-            // Progress bar (accent color strip)
-            var bar = new FrameworkElementFactory(typeof(Border));
-            bar.SetValue(Border.HeightProperty, 3.0);
-            bar.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
-            var barBinding = new Binding(".")
-            {
-                Converter = new MonthBarWidthConverter(mc.Year, mc.Month)
-            };
-            bar.SetBinding(Border.WidthProperty, barBinding);
-            bar.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xCC, 0xAA, 0x00)));
-            bar.SetValue(Border.HorizontalAlignmentProperty, HorizontalAlignment.Left);
-
-            factory.AppendChild(txt);
-            factory.AppendChild(bar);
-
-            col.CellTemplate = new DataTemplate { VisualTree = factory };
-            return col;
-        }
-
-        private static T FindChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            if (parent == null) return null;
-            int count = VisualTreeHelper.GetChildrenCount(parent);
-            for (int i = 0; i < count; i++)
-            {
-                var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is T t) return t;
-                var result = FindChild<T>(child);
-                if (result != null) return result;
-            }
-            return null;
+            tip.PlacementTarget = button;
+            tip.StaysOpen = false;
+            tip.IsOpen = true;
         }
     }
 
-    // ── Converters ───────────────────────────────────────────────────────────
-
-    /// <summary>Devuelve el importe formateado en dinero para un mes dado, o "—" si es 0.</summary>
-    public sealed class MonthAmountTextConverter : IValueConverter
+    public sealed class ProgramDayBrushConverter : IValueConverter
     {
-        private readonly int _year, _month;
-        public MonthAmountTextConverter(int year, int month) { _year = year; _month = month; }
-        public object Convert(object value, Type t, object p, CultureInfo c)
+        private static readonly Brush PlannedBrush = CreateBrush(255, 193, 7);
+        private static readonly Brush ProgressBrush = CreateBrush(220, 53, 69);
+        private readonly DateTime date;
+        private readonly bool progress;
+
+        public ProgramDayBrushConverter(DateTime date, bool progress) { this.date = date.Date; this.progress = progress; }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            if (value is ProgramaRow row)
+            var row = value as ProgramRow;
+            if (row == null) return Brushes.Transparent;
+            if (!progress) return row.PlannedQuantityOn(date) > 0 ? PlannedBrush : Brushes.Transparent;
+
+            switch (row.ProgressStateOn(date))
             {
-                var amt = row.AmountForMonth(_year, _month);
-                return amt == 0 ? "—" : amt.ToString("C0", CultureInfo.GetCultureInfo("es-MX"));
+                case TimelineCellState.NoProgress: return PlannedBrush;
+                case TimelineCellState.ProgressRecorded: return ProgressBrush;
+                default: return Brushes.Transparent;
             }
-            return "—";
         }
-        public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => Binding.DoNothing;
+
+        private static Brush CreateBrush(byte red, byte green, byte blue)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+            brush.Freeze();
+            return brush;
+        }
     }
 
-    /// <summary>Devuelve el ancho de la barra proporcional (máx 100 px) según el importe del mes.</summary>
-    public sealed class MonthBarWidthConverter : IValueConverter
+    public sealed class PlannedQuantityTextConverter : IValueConverter
     {
-        private readonly int _year, _month;
-        public MonthBarWidthConverter(int year, int month) { _year = year; _month = month; }
-        public object Convert(object value, Type t, object p, CultureInfo c)
+        private readonly DateTime date;
+        private readonly bool progress;
+
+        public PlannedQuantityTextConverter(DateTime date, bool progress) { this.date = date.Date; this.progress = progress; }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
         {
-            if (value is ProgramaRow row && row.Concept.Amount > 0)
-            {
-                var fraction = (double)(row.AmountForMonth(_year, _month) / row.Concept.Amount);
-                return Math.Min(fraction, 1.0) * 100.0;
-            }
-            return 0.0;
+            if (progress) return "";
+            var row = value as ProgramRow;
+            if (row == null) return "";
+            var quantity = row.PlannedQuantityOn(date);
+            return quantity > 0 ? quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX")) : "";
         }
-        public object ConvertBack(object v, Type t, object p, CultureInfo c) => Binding.DoNothing;
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => Binding.DoNothing;
     }
 
-    /// <summary>Placeholder converter declarado en XAML Resources (no se usa en runtime).</summary>
-    public sealed class MonthAmountConverter : IValueConverter
+    public sealed class ProgramDayToolTipConverter : IValueConverter
     {
-        public object Convert(object v, Type t, object p, CultureInfo c) => v;
-        public object ConvertBack(object v, Type t, object p, CultureInfo c) => v;
+        private readonly DateTime date;
+        private readonly bool progress;
+
+        public ProgramDayToolTipConverter(DateTime date, bool progress) { this.date = date.Date; this.progress = progress; }
+
+        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        {
+            var row = value as ProgramRow;
+            if (row == null) return null;
+            var label = date.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
+            if (progress)
+            {
+                switch (row.ProgressStateOn(date))
+                {
+                    case TimelineCellState.NoProgress: return label + " · sin registro de avance";
+                    case TimelineCellState.ProgressRecorded: return label + " · avance registrado";
+                    default: return label + " · fuera del periodo de la obra";
+                }
+            }
+
+            var quantity = row.PlannedQuantityOn(date);
+            return quantity > 0
+                ? label + " · " + quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + row.Unit + " planeados"
+                : label + " · sin cantidad planeada";
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
+            => Binding.DoNothing;
     }
 }

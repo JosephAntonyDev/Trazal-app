@@ -36,7 +36,7 @@
 
           <StackPanel VerticalAlignment="Bottom">
             <TextBlock Text="Fecha de corte" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,0,0,4"/>
-            <DatePicker SelectedDate="{Binding CutDate}" Width="150" MinHeight="38" AutomationProperties.Name="Fecha de corte"/>
+            <DatePicker SelectedDate="{Binding CutDate}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="150" MinHeight="38" AutomationProperties.Name="Fecha de corte"/>
           </StackPanel>
         </StackPanel>
 

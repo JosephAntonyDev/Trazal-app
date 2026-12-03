@@ -51,22 +51,104 @@ namespace Trazal.Tests
                 var timelineEnd = new DateTime(2026, 1, 3);
                 var timelineRow = new Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceConceptRow
                 {
-                    Concept = new Concept { PlannedStartDate = timelineStart, PlannedEndDate = timelineEnd },
+                    Work = new Work { StartDate = timelineStart, EndDate = timelineEnd },
+                    Concept = new Concept { PlannedStartDate = timelineStart.AddDays(1), PlannedEndDate = timelineEnd },
                     RecordedProgressDates = new HashSet<DateTime> { timelineStart.AddDays(1) }
                 };
                 Check("Calendario distingue días sin registro y fechas de avance", () => {
                     Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.NoProgress, timelineRow.TimelineState(timelineStart));
                     Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.ProgressRecorded, timelineRow.TimelineState(timelineStart.AddDays(1)));
-                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.OutsideConcept, timelineRow.TimelineState(timelineEnd.AddDays(1)));
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.NoProgress, timelineRow.TimelineState(timelineStart.AddDays(2)));
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.OutsideWork, timelineRow.TimelineState(timelineEnd.AddDays(1)));
                 });
                 var timelineStore = new LocalStore(Path.Combine(folder, "timeline-work.db"));
                 var timelineWork = new Work { Title = "Obra calendario", Type = Work.Types[0], StartDate = timelineStart, EndDate = timelineEnd };
                 timelineStore.SaveWork(timelineWork);
+                var calendarConcept = Item(timelineWork.Id, 2, 20);
+                calendarConcept.PlannedStartDate = timelineStart.AddDays(1);
+                calendarConcept.PlannedEndDate = timelineEnd;
+                timelineStore.SaveConcept(calendarConcept);
+                timelineStore.SavePlan(timelineWork.Id, calendarConcept.Id, new[]
+                {
+                    new PlannedDay { ConceptId = calendarConcept.Id, Date = timelineStart.AddDays(1), Quantity = 1 },
+                    new PlannedDay { ConceptId = calendarConcept.Id, Date = timelineEnd, Quantity = 1 }
+                });
+                timelineStore.FreezeProgram(timelineWork.Id);
+                timelineStore.AddProgress(timelineWork.Id, new ProgressEntry { ConceptId = calendarConcept.Id, Date = timelineStart.AddDays(1), Quantity = 1 });
                 var timelineView = new Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceRealViewModel(new ShellViewModel(timelineStore), timelineStore);
                 Check("Calendario genera una columna por cada día del periodo de la obra", () => {
                     Equal(3, timelineView.TimelineDays.Count);
                     Equal(timelineStart, timelineView.TimelineDays[0].Date);
                     Equal(timelineEnd, timelineView.TimelineDays[2].Date);
+                });
+                var globalProgram = new Trazal.Desktop.Modules.Programa.Presentation.ProgramaViewModel(timelineStore);
+                Check("Programa diario empieza al inicio de la obra y muestra cantidades planeadas", () => {
+                    Equal(3, globalProgram.TimelineDays.Count);
+                    Equal(timelineStart, globalProgram.TimelineDays[0].Date);
+                    var row = globalProgram.Items.Single();
+                    Equal(0m, row.PlannedQuantityOn(timelineStart));
+                    Equal(1m, row.PlannedQuantityOn(timelineStart.AddDays(1)));
+                    Equal(1m, row.PlannedQuantityOn(timelineEnd));
+                });
+                var budgetTimeline = new Trazal.Desktop.Modules.Presupuesto.Presentation.BudgetViewModel(new ShellViewModel(timelineStore), timelineStore);
+                Check("Calendario del presupuesto usa el periodo de obra y marca avances", () => {
+                    Equal(3, budgetTimeline.TimelineDays.Count);
+                    var row = budgetTimeline.Items.Single();
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.NoProgress, row.TimelineState(timelineStart));
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.ProgressRecorded, row.TimelineState(timelineStart.AddDays(1)));
+                    Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.OutsideWork, row.TimelineState(timelineEnd.AddDays(1)));
+                });
+                var progressStart = DateTime.Today.AddDays(-3);
+                var progressEnd = DateTime.Today.AddDays(2);
+                var progressStore = new LocalStore(Path.Combine(folder, "multiple-progress-cuts.db"));
+                var progressWork = new Work { Title = "Obra con varios cortes", Type = Work.Types[0], StartDate = progressStart, EndDate = progressEnd };
+                progressStore.SaveWork(progressWork);
+                var progressConcept = Item(progressWork.Id, 10, 1);
+                progressConcept.PlannedStartDate = progressStart;
+                progressConcept.PlannedEndDate = progressEnd;
+                progressStore.SaveConcept(progressConcept);
+                progressStore.SavePlan(progressWork.Id, progressConcept.Id, Scheduling.Distribute(progressConcept, progressStart, progressEnd));
+                progressStore.FreezeProgram(progressWork.Id);
+                Check("Avance real sugiere la siguiente fecha libre para varios cortes", () => {
+                    var captureShell = new ShellViewModel(progressStore);
+                    captureShell.OpenAvanceReal();
+                    var view = (Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceRealViewModel)captureShell.Page;
+                    view.CutDate = progressStart;
+                    view.CaptureCommand.Execute(null);
+                    var firstForm = captureShell.Dialog;
+                    Equal(progressStart.ToString("yyyy-MM-dd"), firstForm.Fields.Single(field => field.Key == "date").Value);
+                    var firstDateField = firstForm.Fields.Single(field => field.Key == "date");
+                    Equal(progressStart, firstDateField.DateMinimum.Value);
+                    Equal(progressEnd, firstDateField.DateMaximum.Value);
+                    Equal(true, firstDateField.Help.Contains("periodo de la obra"));
+                    firstForm.Fields.Single(field => field.Key == "mode").Value = "Porcentaje adicional";
+                    firstForm.Fields.Single(field => field.Key == "quantity").Value = "10";
+                    firstDateField.Value = progressStart.AddDays(1).ToString("yyyy-MM-dd");
+                    firstForm.Save.Execute(null);
+                    Equal(1m, progressStore.GetProgress(progressWork.Id).Single().Quantity);
+                    view.CaptureCommand.Execute(null);
+                    var secondForm = captureShell.Dialog;
+                    Equal(progressStart.AddDays(2).ToString("yyyy-MM-dd"), secondForm.Fields.Single(field => field.Key == "date").Value);
+                    secondForm.Fields.Single(field => field.Key == "mode").Value = "Porcentaje adicional";
+                    secondForm.Fields.Single(field => field.Key == "quantity").Value = "50";
+                    secondForm.Save.Execute(null);
+                    Equal(6m, progressStore.GetProgress(progressWork.Id).OrderBy(entry => entry.Date).Last().Quantity);
+                    view.CaptureCommand.Execute(null);
+                    var thirdForm = captureShell.Dialog;
+                    Equal(progressStart.AddDays(3).ToString("yyyy-MM-dd"), thirdForm.Fields.Single(field => field.Key == "date").Value);
+                    thirdForm.Fields.Single(field => field.Key == "mode").Value = "Porcentaje adicional";
+                    thirdForm.Fields.Single(field => field.Key == "quantity").Value = "20";
+                    thirdForm.Save.Execute(null);
+                    view.CaptureCommand.Execute(null);
+                    var fourthForm = captureShell.Dialog;
+                    Equal(progressStart.AddDays(4).ToString("yyyy-MM-dd"), fourthForm.Fields.Single(field => field.Key == "date").Value);
+                    fourthForm.Fields.Single(field => field.Key == "mode").Value = "Porcentaje adicional";
+                    fourthForm.Fields.Single(field => field.Key == "quantity").Value = "20";
+                    fourthForm.Save.Execute(null);
+                    Equal(4, progressStore.GetProgress(progressWork.Id).Count);
+                    Equal(progressStart.AddDays(4), view.CutDate.Value);
+                    Equal(10m, Scheduling.ActualAt(progressStore.GetProgress(progressWork.Id), view.CutDate.Value));
+                    captureShell.Dispose();
                 });
                 var deleteStore = new LocalStore(Path.Combine(folder, "delete-work.db"));
                 var deleteStart = DateTime.Today.AddDays(-2);
@@ -81,9 +163,13 @@ namespace Trazal.Tests
                 Check("Eliminar obra local elimina conceptos, programa, avances y gastos", () => {
                     Equal(true, deleteStore.CanDeleteWork(deleteWork.Id));
                     var deleteShell = new ShellViewModel(deleteStore);
-                    var deleteButton = ((HomeViewModel)deleteShell.Page).Items.Single().Delete;
-                    Equal(true, deleteButton.CanExecute(null));
-                    deleteButton.Execute(null);
+                    deleteShell.OpenWork(deleteWork);
+                    ((WorkViewModel)deleteShell.Page).Edit.Execute(null);
+                    var editProject = deleteShell.Dialog;
+                    Equal("Editar obra", editProject.Title);
+                    Equal(true, editProject.HasSecondaryAction);
+                    Equal("Eliminar proyecto", editProject.SecondaryActionLabel);
+                    editProject.SecondaryAction.Execute(null);
                     Equal(true, deleteShell.DialogOpen);
                     deleteShell.Dialog.Fields.Single(field => field.Key == "confirm").Value = "Eliminar «" + deleteWork.Title + "»";
                     deleteShell.Dialog.Save.Execute(null);
@@ -106,10 +192,13 @@ namespace Trazal.Tests
                 Check("No elimina obras sincronizadas porque no hay borrado remoto", () => {
                     Equal(false, linkedStore.CanDeleteWork(linkedWork.Id));
                     var linkedShell = new ShellViewModel(linkedStore);
-                    var deleteButton = ((HomeViewModel)linkedShell.Page).Items.Single().Delete;
-                    Equal(true, deleteButton.CanExecute(null));
-                    deleteButton.Execute(null);
-                    Equal(false, linkedShell.DialogOpen);
+                    linkedShell.OpenWork(linkedWork);
+                    ((WorkViewModel)linkedShell.Page).Edit.Execute(null);
+                    var editProject = linkedShell.Dialog;
+                    Equal(true, editProject.HasSecondaryAction);
+                    editProject.SecondaryAction.Execute(null);
+                    Equal(true, linkedShell.DialogOpen);
+                    Equal(true, object.ReferenceEquals(editProject, linkedShell.Dialog));
                     Equal(true, linkedShell.Status.Contains("API actual no permite borrar"));
                     linkedShell.Dispose();
                     var rejected = false;

@@ -28,9 +28,9 @@ namespace Trazal.Core
     }
     public static class Performance
     {
-        // Event sweep: cumulative quantities are valued once per concept, avoiding daily money-rounding drift.
+        // Values are swept by event date; a work range adds a daily carry-forward point without daily money-rounding drift.
         public static PerformanceSnapshot Calculate(IList<Concept> concepts, IList<PlannedDay> plan,
-            IList<ProgressEntry> progress, IList<Expense> expenses, DateTime cut)
+            IList<ProgressEntry> progress, IList<Expense> expenses, DateTime cut, DateTime? workStart = null, DateTime? workEnd = null)
         {
             cut = cut.Date;
             var catalog = concepts.ToDictionary(c => c.Id);
@@ -39,8 +39,26 @@ namespace Trazal.Core
             var days = plan.ToLookup(p => p.Date.Date);
             var measurements = progress.Where(p => p.Date.Date <= cut).ToLookup(p => p.Date.Date);
             var costs = expenses.Where(e => e.Date.Date <= cut).ToLookup(e => e.Date.Date);
-            var dates = new SortedSet<DateTime>(days.Select(g => g.Key).Concat(measurements.Select(g => g.Key)).Concat(costs.Select(g => g.Key))) { cut };
-            if (dates.Min > DateTime.MinValue) dates.Add(dates.Min.AddDays(-1));
+            var eventDates = days.Select(g => g.Key).Concat(measurements.Select(g => g.Key)).Concat(costs.Select(g => g.Key));
+            var dates = new SortedSet<DateTime>();
+            if (workStart.HasValue != workEnd.HasValue)
+                throw new ArgumentException("Indica ambas fechas del periodo de la obra.");
+            if (workStart.HasValue)
+            {
+                var start = workStart.Value.Date;
+                var end = workEnd.Value.Date;
+                if (end < start) throw new ArgumentException("El término de la obra no puede ser anterior a su inicio.");
+                for (var date = start; date <= end; date = date.AddDays(1))
+                    dates.Add(date);
+                foreach (var date in eventDates)
+                    if (date >= start && date <= end) dates.Add(date);
+            }
+            else
+            {
+                foreach (var date in eventDates) dates.Add(date);
+                if (dates.Count > 0 && dates.Min > DateTime.MinValue) dates.Add(dates.Min.AddDays(-1));
+            }
+            dates.Add(cut);
             decimal pv = 0, ev = 0, ac = 0;
             var result = new PerformanceSnapshot
             {

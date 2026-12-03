@@ -17,6 +17,15 @@ namespace Trazal.Desktop
     /// </summary>
     public sealed partial class ShellViewModel
     {
+        private static void SetConceptDateRange(Editor editor, Work work)
+        {
+            foreach (var field in editor.Fields.Where(item => item.Key == "start" || item.Key == "end"))
+            {
+                field.DateMinimum = work.StartDate;
+                field.DateMaximum = work.EndDate;
+            }
+        }
+
         public ICommand ShowBudget { get; private set; }
         public bool IsBudgetSection => Page is BudgetViewModel;
 
@@ -99,6 +108,7 @@ namespace Trazal.Desktop
             e.Add("price",       "Precio unitario *",     "", "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20);
             e.Add("start",       "Inicio planeado *",     targetWork.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end",         "Término planeado *",    targetWork.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            SetConceptDateRange(e, targetWork);
 
             Func<Work> getWork = () =>
             {
@@ -117,6 +127,7 @@ namespace Trazal.Desktop
                 {
                     if (args.PropertyName != "Value") return;
                     var w = getWork();
+                    SetConceptDateRange(e, w);
                     var sf = e.Fields.FirstOrDefault(f => f.Key == "start");
                     var ef = e.Fields.FirstOrDefault(f => f.Key == "end");
                     if (sf != null) sf.Value = w.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
@@ -196,6 +207,7 @@ namespace Trazal.Desktop
             e.Add("price",       "Precio unitario *",     existing.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture), "Precio unitario sin IVA. Hasta cuatro decimales. Usa punto decimal.", 20);
             e.Add("start",       "Inicio planeado *",     existing.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end",         "Término planeado *",    existing.PlannedEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            SetConceptDateRange(e, work);
 
             Func<Concept> read = () =>
             {

@@ -61,8 +61,8 @@ namespace Trazal.Core
 
         public static void ValidateProgress(Concept concept, ProgressEntry entry, IEnumerable<ProgressEntry> history)
         {
-            if (entry.ConceptId != concept.Id || entry.Date.Year < 1900 || entry.Date.Date > DateTime.Today)
-                throw new ArgumentException("Selecciona una fecha válida, no posterior a hoy.");
+            if (entry.ConceptId != concept.Id || entry.Date.Year < 1900 || entry.Date.Year > 2100)
+                throw new ArgumentException("Selecciona una fecha válida entre 1900 y 2100.");
             if (entry.Quantity <= 0 || entry.Quantity > concept.Quantity || decimal.Round(entry.Quantity,10) != entry.Quantity)
                 throw new ArgumentException("El acumulado debe ser mayor a cero y no superar la cantidad contratada (100 %). Usa hasta diez decimales.");
             if ((entry.Note ?? "").Length > 500) throw new ArgumentException("La nota admite hasta 500 caracteres.");
@@ -72,6 +72,40 @@ namespace Trazal.Core
             var next = items.Where(p => p.Date > entry.Date.Date).OrderBy(p => p.Date).FirstOrDefault();
             if ((previous != null && entry.Quantity < previous.Quantity) || (next != null && entry.Quantity > next.Quantity))
                 throw new ArgumentException("El acumulado no puede disminuir respecto al corte anterior ni superar el siguiente.");
+        }
+
+        public static void ValidateProgressRange(Work work, ProgressEntry entry)
+        {
+            if (work == null || entry == null)
+                throw new ArgumentNullException(work == null ? nameof(work) : nameof(entry));
+            if (entry.Date.Date < work.StartDate.Date || entry.Date.Date > work.EndDate.Date)
+                throw new ArgumentException("La fecha de avance debe quedar dentro del periodo de la obra ("
+                    + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ").");
+        }
+
+        public static DateTime SuggestProgressDate(IEnumerable<ProgressEntry> history, DateTime preferred, DateTime today)
+            => SuggestProgressDate(history, preferred, new DateTime(1900, 1, 1), today.Date);
+
+        public static DateTime SuggestProgressDate(IEnumerable<ProgressEntry> history, DateTime preferred, DateTime earliest, DateTime latest)
+        {
+            if (history == null) throw new ArgumentNullException(nameof(history));
+
+            var firstAllowed = earliest.Date;
+            var lastAllowed = latest.Date;
+            if (firstAllowed.Year < 1900 || lastAllowed.Year > 2100 || lastAllowed < firstAllowed)
+                throw new ArgumentOutOfRangeException(nameof(earliest), "El periodo permitido para el avance no es válido.");
+
+            var occupied = new HashSet<DateTime>(history.Select(entry => entry.Date.Date));
+            var first = preferred.Date < firstAllowed ? firstAllowed : preferred.Date;
+            if (first > lastAllowed) first = lastAllowed;
+
+            for (var date = first; date <= lastAllowed; date = date.AddDays(1))
+                if (!occupied.Contains(date)) return date;
+
+            for (var date = first.AddDays(-1); date >= firstAllowed; date = date.AddDays(-1))
+                if (!occupied.Contains(date)) return date;
+
+            throw new InvalidOperationException("No hay una fecha disponible para registrar otro corte de avance.");
         }
 
         public static decimal ActualAt(IEnumerable<ProgressEntry> entries, DateTime cut)

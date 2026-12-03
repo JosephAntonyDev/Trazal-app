@@ -82,7 +82,19 @@ namespace Trazal.Desktop
         protected override void OnMouseMove(MouseEventArgs e)
         {
             base.OnMouseMove(e); if (Snapshot == null || Snapshot.Points == null || Snapshot.Points.Count == 0) return;
-            var p = Snapshot.Points.OrderBy(row => Math.Abs(X(row.Date) - e.GetPosition(this).X)).First();
+            var points = Snapshot.Points;
+            var ratio = Math.Max(0, Math.Min(1, (e.GetPosition(this).X - 100) / WidthPlot));
+            var target = points[0].Date.AddDays((points[points.Count - 1].Date - points[0].Date).TotalDays * ratio);
+            var low = 0;
+            var high = points.Count - 1;
+            while (low < high)
+            {
+                var middle = low + (high - low) / 2;
+                if (points[middle].Date < target) low = middle + 1;
+                else high = middle;
+            }
+            if (low > 0 && target - points[low - 1].Date <= points[low].Date - target) low--;
+            var p = points[low];
             var details = new System.Collections.Generic.List<string> { p.Date.ToString("dd MMM yyyy") };
             if (ShowPlanned) details.Add("Programa: " + ShellViewModel.Money(p.Planned));
             if (ShowEarned) details.Add("Ejecutado: " + (p.Earned.HasValue ? ShellViewModel.Money(p.Earned.Value) : "Después del corte"));

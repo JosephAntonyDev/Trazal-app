@@ -28,7 +28,7 @@ namespace Trazal.Data
             var progress = store.GetProgress(workId).Where(entry => entry.Date <= cut.Date).ToList();
             var expenses = store.GetExpenses(workId).Where(e => e.Date <= cut.Date).OrderBy(e => e.Date).ToList();
             var map = concepts.ToDictionary(c => c.Id);
-            report.Performance = Trazal.Core.Performance.Calculate(concepts, plan, progress, expenses, cut);
+            report.Performance = Trazal.Core.Performance.Calculate(concepts, plan, progress, expenses, cut, report.Work.StartDate, report.Work.EndDate);
             var p = report.Performance; var budget = Budget.Calculate(concepts, report.Work.Vat);
             var summary = report.Add("Resumen", new[] { "Indicador", "Valor" }, new double[] { 36, 92 });
             summary.Rows.AddRange(new[] {

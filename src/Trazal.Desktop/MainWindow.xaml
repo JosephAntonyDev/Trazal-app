@@ -82,7 +82,7 @@
           </StackPanel>
           <TextBlock Text="{Binding Baseline}" Foreground="{DynamicResource Muted}"/>
           <WrapPanel Margin="0,18,0,10">
-            <StackPanel Orientation="Horizontal" Margin="0,0,18,8"><TextBlock Text="Corte" VerticalAlignment="Center" Margin="0,0,10,0"/><DatePicker SelectedDate="{Binding Cut}" Width="200" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,18,8"><TextBlock Text="Corte" VerticalAlignment="Center" Margin="0,0,10,0"/><DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="200" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/></StackPanel>
             <Button Content="Exportar PDF" Command="{Binding Pdf}" Style="{StaticResource Primary}" Margin="0,0,10,8"/>
             <Button Content="Exportar Excel" Command="{Binding Excel}" Margin="0,0,0,8"/>
           </WrapPanel>
@@ -94,7 +94,8 @@
           <Border Style="{StaticResource Card}" Padding="18" Margin="0,16,0,16">
             <StackPanel>
               <TextBlock Text="{Binding Reading}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,16"/>
-              <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="300" AutomationProperties.Name="Curva S con las series disponibles de programa, avance real y gastos al corte."/>
+              <TextBlock Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,8"/>
+              <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="300" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
               <WrapPanel HorizontalAlignment="Center" Margin="0,4,0,0">
                 <TextBlock Text="━ Programa · PV" Foreground="#4197C9" Margin="0,0,24,4" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
                 <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" Margin="0,0,24,4" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
@@ -127,7 +128,7 @@
             </StackPanel></Border>
           </vm:ResponsivePanel>
           <WrapPanel Margin="0,18,0,12"><Button Content="Ver programa" Command="{Binding Program}" Margin="0,0,10,8"/><Button Content="Registrar avance" Command="{Binding Progress}" Margin="0,0,10,8"/><Button Content="Revisar gastos" Command="{Binding Expenses}" Margin="0,0,0,8"/></WrapPanel>
-          <Expander Header="Detalle por fecha" Foreground="{DynamicResource Ink}" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}">
+          <Expander Header="Detalle diario por fecha" Foreground="{DynamicResource Ink}" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}">
             <DataGrid ItemsSource="{Binding Snapshot.Points}" MaxHeight="370" Margin="0,12,0,0" AutomationProperties.Name="Detalle accesible de la Curva S">
               <DataGrid.Columns><DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat=dd/MM/yyyy}" Width="140" MinWidth="140"/><DataGridTextColumn Header="Programa" Binding="{Binding Planned,StringFormat={}{0:C2}}" Width="*" MinWidth="160"/><DataGridTextColumn Header="Ejecutado" Binding="{Binding Earned,StringFormat={}{0:C2}}" Width="*" MinWidth="160"/><DataGridTextColumn Header="Gastos" Binding="{Binding Spent,StringFormat={}{0:C2}}" Width="*" MinWidth="160"/></DataGrid.Columns>
             </DataGrid>
@@ -163,7 +164,7 @@
             </TextBox.Style>
           </TextBox>
           <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChoice,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" />
-          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" SelectedDateFormat="Short" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" MinHeight="46" FontSize="16" Foreground="{DynamicResource Ink}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona la fecha con el botón del calendario.">
+          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" SelectedDateFormat="Short" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" MinHeight="46" FontSize="16" Foreground="{DynamicResource Ink}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona una fecha dentro del periodo permitido.">
             <DatePicker.Resources>
               <Style TargetType="DatePickerTextBox"><Setter Property="IsReadOnly" Value="True"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
             </DatePicker.Resources>
@@ -236,67 +237,7 @@
         </StackPanel>
       </Grid>
     </DataTemplate>
-    <DataTemplate DataType="{x:Type vm:ProgramViewModel}">
-      <Grid Margin="28,24">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,12"><Button DockPanel.Dock="Right" Content="Presupuesto" Command="{Binding Back}" VerticalAlignment="Top"/><StackPanel><TextBlock Text="{Binding Work.Title}" Foreground="{DynamicResource Muted}"/><WrapPanel><TextBlock Text="{Binding Title}" Style="{StaticResource Heading}"/><Button Style="{StaticResource Help}" Click="Help_Click" ToolTip="Distribuye cantidades diarias por concepto y fija el programa cuando esté completo. Una vez fijado, el presupuesto y la distribución se conservan. Los avances son acumulados por fecha; no se suman entre cortes. Selecciona una fila para ver los días o el historial. Las penalizaciones se gestionan fuera de Trazal."/></WrapPanel></StackPanel></DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,0,0,10">
-          <Button Content="{Binding SwitchLabel}" Command="{Binding Switch}" Margin="0,0,12,8"/>
-          <Button Content="Distribuir fechas" Command="{Binding Distribute}" Visibility="{Binding Editable,Converter={StaticResource BoolVisibility}}" Margin="0,0,12,8"/>
-          <Button Content="Agregar día" Command="{Binding Day}" Visibility="{Binding Editable,Converter={StaticResource BoolVisibility}}" Margin="0,0,12,8"/>
-          <Button Content="Fijar programa" Command="{Binding Freeze}" Visibility="{Binding Editable,Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" Margin="0,0,12,8"/>
-          <Button Content="Registrar avance" Command="{Binding Record}" Visibility="{Binding IsProgress,Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" Margin="0,0,12,8"/>
-        </WrapPanel>
-        <WrapPanel Grid.Row="2" Margin="0,0,0,12">
-          <TextBlock Text="Fecha de corte" VerticalAlignment="Center" Margin="0,0,12,0"/><DatePicker SelectedDate="{Binding Cut}" Width="160" Margin="0,0,18,0" AutomationProperties.Name="Fecha de corte"/>
-          <TextBlock Text="{Binding State}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
-        </WrapPanel>
-        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0"><Grid>
-          <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Visibility="{Binding IsPlan,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Programa por concepto" ScrollViewer.HorizontalScrollBarVisibility="Auto"><DataGrid.Columns>
-            <DataGridTemplateColumn Header="Concepto" Width="*" MinWidth="230">
-              <DataGridTemplateColumn.CellTemplate>
-                <DataTemplate>
-                  <StackPanel Margin="4,2">
-                    <TextBlock Text="{Binding Code}" FontWeight="SemiBold"/>
-                    <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
-                  </StackPanel>
-                </DataTemplate>
-              </DataGridTemplateColumn.CellTemplate>
-            </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Período planeado" Binding="{Binding PlannedPeriod,Mode=OneWay}" Width="190" MinWidth="175"/>
-            <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="80" MinWidth="80"/>
-            <DataGridTextColumn Header="Contratado" Binding="{Binding Quantity,StringFormat={}{0:0.####}}" Width="125" MinWidth="125"/>
-            <DataGridTextColumn Header="Distribuido" Binding="{Binding Scheduled,StringFormat={}{0:0.####}}" Width="125" MinWidth="125"/>
-            <DataGridTextColumn Header="Distribución" Binding="{Binding Coverage}" Width="195" MinWidth="195"/>
-          </DataGrid.Columns></DataGrid>
-          <DataGrid ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}" Visibility="{Binding IsProgress,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Avance por concepto" ScrollViewer.HorizontalScrollBarVisibility="Auto"><DataGrid.Columns>
-            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="100" MinWidth="100"/>
-            <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="230"/>
-            <DataGridTextColumn Header="Plan (%)" Binding="{Binding PlannedPercent,StringFormat={}{0:0.##}}" Width="105" MinWidth="105"/>
-            <DataGridTextColumn Header="Real (%)" Binding="{Binding Percent,StringFormat={}{0:0.##}}" Width="105" MinWidth="105"/>
-            <DataGridTextColumn Header="Acumulado" Binding="{Binding Actual,StringFormat={}{0:0.####}}" Width="130" MinWidth="130"/>
-            <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="80" MinWidth="80"/>
-            <DataGridTextColumn Header="Al corte" Binding="{Binding State}" Width="205" MinWidth="205"/>
-          </DataGrid.Columns></DataGrid>
-        </Grid></Border>
-        <TextBlock Grid.Row="4" Text="{Binding Detail}" FontWeight="SemiBold" Margin="0,14,0,10"/>
-        <Border Grid.Row="5" Style="{StaticResource Card}" Padding="0">
-          <Grid>
-            <DataGrid ItemsSource="{Binding Days}" Visibility="{Binding IsPlan,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Distribución diaria"><DataGrid.Columns>
-              <DataGridTextColumn Header="Fecha programada" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="200" MinWidth="200"/>
-              <DataGridTextColumn Header="Cantidad del día" Binding="{Binding Quantity,StringFormat={}{0:0.####}}" Width="*"/>
-              <DataGridTemplateColumn Width="120" MinWidth="120"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Ajustar" Command="{Binding DataContext.EditDay,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" Style="{StaticResource Quiet}" Padding="6"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-            </DataGrid.Columns></DataGrid>
-            <DataGrid ItemsSource="{Binding History}" Visibility="{Binding IsProgress,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Historial de avances"><DataGrid.Columns>
-              <DataGridTextColumn Header="Fecha de medición" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="180" MinWidth="180"/>
-              <DataGridTextColumn Header="Cantidad acumulada" Binding="{Binding Quantity,StringFormat={}{0:0.##########}}" Width="210" MinWidth="210"/>
-              <DataGridTextColumn Header="Observación" Binding="{Binding Note}" Width="*" MinWidth="240"/>
-            </DataGrid.Columns></DataGrid>
-          </Grid>
-        </Border>
-        <StackPanel Grid.Row="6" Margin="0,12,0,0"><TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}"/><TextBlock Text="{Binding Totals}" Margin="0,6,0,0"/></StackPanel>
-      </Grid>
-    </DataTemplate>
+    <DataTemplate xmlns:pgm="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation" DataType="{x:Type vm:ProgramViewModel}"><pgm:ProgramaView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:HomeViewModel}">
       <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="32,28,32,24">
@@ -343,28 +284,22 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border Style="{StaticResource Card}" Padding="0">
-                  <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Button Grid.Row="0" Command="{Binding Open}" Style="{StaticResource Quiet}" Padding="24" HorizontalContentAlignment="Stretch">
-                      <StackPanel>
-                        <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="14" />
-                        <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Margin="0,24,0,8" MaxHeight="68" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" Height="44" TextTrimming="CharacterEllipsis" />
-                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,18,0,0" Margin="0,20,0,0">
-                          <DockPanel>
-                            <TextBlock DockPanel.Dock="Right" Text="↗" FontSize="24" />
-                            <StackPanel>
-                              <TextBlock Text="{Binding Amount}" FontSize="23" FontWeight="SemiBold" />
-                              <TextBlock Text="{Binding Count}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" />
-                            </StackPanel>
-                          </DockPanel>
-                        </Border>
-                      </StackPanel>
-                    </Button>
-                    <Button Grid.Row="1" Content="Eliminar obra" Command="{Binding Delete}" HorizontalAlignment="Right" Margin="0,0,16,16" ToolTip="Elimina esta obra y sus registros locales después de confirmar. Las obras sincronizadas o pendientes no se pueden borrar desde aquí." AutomationProperties.Name="Eliminar obra de la lista"/>
-                  </Grid>
-                </Border>
+                <Button Command="{Binding Open}" Margin="0" Padding="24" HorizontalContentAlignment="Stretch">
+                  <StackPanel>
+                    <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="14" />
+                    <TextBlock Text="{Binding Title}" FontSize="24" FontWeight="SemiBold" Margin="0,24,0,8" MaxHeight="68" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" Height="44" TextTrimming="CharacterEllipsis" />
+                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,18,0,0" Margin="0,20,0,0">
+                      <DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="↗" FontSize="24" />
+                        <StackPanel>
+                          <TextBlock Text="{Binding Amount}" FontSize="23" FontWeight="SemiBold" />
+                          <TextBlock Text="{Binding Count}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" />
+                        </StackPanel>
+                      </DockPanel>
+                    </Border>
+                  </StackPanel>
+                </Button>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -408,7 +343,6 @@
         <StackPanel Grid.Row="1" Margin="0,0,0,12">
           <WrapPanel Margin="0,0,0,12">
             <Button Content="Editar obra" Command="{Binding Edit}" Margin="0,0,10,8"/>
-            <Button Content="Eliminar obra" Command="{Binding Delete}" Margin="0,0,10,8"/>
             <Button Content="Gastos de la obra" Command="{Binding Expenses}" Margin="0,0,10,8"/>
             <Button Content="＋ Agregar concepto" Style="{StaticResource Primary}" Command="{Binding Add}" Margin="0,0,10,8"/>
             <Button Content="Importar Excel" Command="{Binding Import}" Margin="0,0,10,8"/>
@@ -416,7 +350,6 @@
             <Button Content="Avance real" Command="{Binding Progress}" Margin="0,0,10,8"/>
             <Button Content="Curva S y reportes" Command="{Binding Performance}" Margin="0,0,0,8"/>
           </WrapPanel>
-          <TextBlock Text="{Binding DeleteAvailability}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,12" TextWrapping="Wrap"/>
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="Catálogo y presupuesto" Style="{StaticResource SectionTitle}" />
             <Button Style="{StaticResource Help}" AutomationProperties.Name="Ayuda del presupuesto" Click="Help_Click">
@@ -522,7 +455,6 @@
       </ScrollViewer>
     </DataTemplate>
     <DataTemplate xmlns:budget="clr-namespace:Trazal.Desktop.Modules.Presupuesto.Presentation" DataType="{x:Type budget:BudgetViewModel}"><budget:BudgetView/></DataTemplate>
-    <DataTemplate xmlns:pgm="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation" DataType="{x:Type pgm:ProgramaViewModel}"><pgm:ProgramaView/></DataTemplate>
     <DataTemplate xmlns:avance="clr-namespace:Trazal.Desktop.Modules.AvanceReal.Presentation" DataType="{x:Type avance:AvanceRealViewModel}"><avance:AvanceRealView/></DataTemplate>
 	<DataTemplate xmlns:flujo="clr-namespace:Trazal.Desktop.Modules.FlujoEfectivo.Presentation" DataType="{x:Type flujo:FlujoViewModel}"><flujo:FlujoView/></DataTemplate>
   </Window.Resources>
@@ -650,10 +582,13 @@
           </ScrollViewer>
           <StackPanel Grid.Row="2">
             <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,5,0,8" />
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-              <Button Content="Cancelar" Command="{Binding Cancel}" Margin="0,0,12,0" />
-              <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" MinWidth="120" />
-            </StackPanel>
+            <DockPanel Margin="0,12,0,0">
+              <Button DockPanel.Dock="Left" Content="{Binding SecondaryActionLabel}" Command="{Binding SecondaryAction}" Visibility="{Binding HasSecondaryAction,Converter={StaticResource BoolVisibility}}" Foreground="{DynamicResource Danger}" Margin="0,0,12,0" />
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancelar" Command="{Binding Cancel}" Margin="0,0,12,0" />
+                <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" MinWidth="120" />
+              </StackPanel>
+            </DockPanel>
           </StackPanel>
         </Grid>
       </Border>

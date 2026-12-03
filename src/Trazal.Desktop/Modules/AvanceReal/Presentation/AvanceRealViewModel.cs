@@ -11,7 +11,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 {
     public enum TimelineCellState
     {
-        OutsideConcept,
+        OutsideWork,
         NoProgress,
         ProgressRecorded
     }
@@ -70,8 +70,8 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public TimelineCellState TimelineState(DateTime date)
         {
             if (RecordedProgressDates.Contains(date.Date)) return TimelineCellState.ProgressRecorded;
-            if (Concept == null || date.Date < Concept.PlannedStartDate.Date || date.Date > Concept.PlannedEndDate.Date)
-                return TimelineCellState.OutsideConcept;
+            if (Work == null || date.Date < Work.StartDate.Date || date.Date > Work.EndDate.Date)
+                return TimelineCellState.OutsideWork;
             return TimelineCellState.NoProgress;
         }
     }
@@ -120,6 +120,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 if (Set(ref workFilter, value))
                 {
                     selectedWork = works.FirstOrDefault(w => w.Title == value);
+                    NormalizeCutDateToWork();
                     RebuildTimelineDays();
                     RefreshData();
                 }
@@ -133,7 +134,13 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             get => cutDate;
             set
             {
-                if (Set(ref cutDate, value))
+                var normalized = value;
+                if (selectedWork != null && normalized.HasValue)
+                {
+                    if (normalized.Value.Date < selectedWork.StartDate.Date) normalized = selectedWork.StartDate.Date;
+                    if (normalized.Value.Date > selectedWork.EndDate.Date) normalized = selectedWork.EndDate.Date;
+                }
+                if (Set(ref cutDate, normalized))
                 {
                     RefreshData();
                 }
@@ -187,8 +194,22 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 Notify(nameof(WorkFilter));
             }
 
+            NormalizeCutDateToWork();
             RebuildTimelineDays();
             RefreshData();
+        }
+
+        private void NormalizeCutDateToWork()
+        {
+            if (selectedWork == null) return;
+            var normalized = cutDate ?? DateTime.Today;
+            if (normalized.Date < selectedWork.StartDate.Date) normalized = selectedWork.StartDate.Date;
+            if (normalized.Date > selectedWork.EndDate.Date) normalized = selectedWork.EndDate.Date;
+            if (cutDate != normalized)
+            {
+                cutDate = normalized;
+                Notify(nameof(CutDate));
+            }
         }
 
         public void RefreshData()

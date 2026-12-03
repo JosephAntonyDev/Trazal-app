@@ -6,13 +6,21 @@ using System.Linq;
 using System.Windows.Input;
 using Trazal.Core;
 using Trazal.Data;
+using Trazal.Desktop.Modules.AvanceReal.Presentation;
 
 namespace Trazal.Desktop.Modules.Presupuesto.Presentation
 {
+    public sealed class BudgetDateColumn
+    {
+        public DateTime Date { get; set; }
+        public string Header => Date.ToString("dd-MMM", CultureInfo.GetCultureInfo("es-MX"));
+    }
+
     public sealed class BudgetConcept
     {
         public Concept Concept { get; set; }
         public Work Work { get; set; }
+        public HashSet<DateTime> RecordedProgressDates { get; set; } = new HashSet<DateTime>();
         public string Code => Concept.Code;
         public string Description => Concept.Description;
         public string Quantity => Concept.Quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX"));
@@ -22,6 +30,13 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public string PlannedPeriod => Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
         public string WorkTitle => Work.Title;
         public ICommand Edit { get; set; }
+
+        public TimelineCellState TimelineState(DateTime date)
+        {
+            if (Work == null || date.Date < Work.StartDate.Date || date.Date > Work.EndDate.Date)
+                return TimelineCellState.OutsideWork;
+            return RecordedProgressDates.Contains(date.Date) ? TimelineCellState.ProgressRecorded : TimelineCellState.NoProgress;
+        }
     }
 
     public sealed class BudgetViewModel : Observable
@@ -31,13 +46,30 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         private string search = "";
         private string workFilter = "Todas las obras";
         private List<BudgetConcept> allItems = new List<BudgetConcept>();
+        private string timelineMessage = "";
 
         public ObservableCollection<BudgetConcept> Items { get; } = new ObservableCollection<BudgetConcept>();
+        public List<BudgetDateColumn> TimelineDays { get; private set; } = new List<BudgetDateColumn>();
         public string[] WorkTitles { get; private set; } = new[] { "Todas las obras" };
-        public string WorkFilter { get => workFilter; set { if (Set(ref workFilter, value)) Filter(); } }
+        public Work SelectedWork => workFilter == "Todas las obras" ? null : allItems.FirstOrDefault(item => item.WorkTitle == workFilter)?.Work;
+        public string WorkFilter
+        {
+            get => workFilter;
+            set
+            {
+                if (Set(ref workFilter, value))
+                {
+                    RebuildTimelineDays();
+                    Filter();
+                    Notify(nameof(SelectedWork));
+                }
+            }
+        }
         public string Search { get => search; set { if (Set(ref search, value)) Filter(); } }
         public string Count => Items.Count + (Items.Count == 1 ? " concepto" : " conceptos");
         public bool Empty => Items.Count == 0;
+        public bool CalendarUnavailable => Items.Count > 0 && TimelineDays.Count == 0;
+        public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
         public string TotalImporte => ShellViewModel.Money(Items.Sum(c => c.Concept.Amount));
         public ICommand Add { get; }
 
@@ -55,18 +87,60 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
             var works = store.GetWorks();
             WorkTitles = new[] { "Todas las obras" }.Concat(works.Select(w => w.Title)).ToArray();
             Notify(nameof(WorkTitles));
+            if (workFilter != "Todas las obras" && !WorkTitles.Contains(workFilter))
+                WorkFilter = "Todas las obras";
             foreach (var w in works)
             {
                 var concepts = store.GetConcepts(w.Id);
+                var progressDates = store.GetProgress(w.Id)
+                    .GroupBy(entry => entry.ConceptId)
+                    .ToDictionary(group => group.Key, group => new HashSet<DateTime>(group.Select(entry => entry.Date.Date)));
                 foreach (var c in concepts)
                     allItems.Add(new BudgetConcept
                     {
                         Concept = c,
                         Work = w,
+                        RecordedProgressDates = progressDates.ContainsKey(c.Id) ? progressDates[c.Id] : new HashSet<DateTime>(),
                         Edit = new ActionCommand(_ => shell.BudgetEditConcept(this, w, c))
                     });
             }
+            RebuildTimelineDays();
             Filter();
+        }
+
+        private void RebuildTimelineDays()
+        {
+            var selectedWorks = workFilter == "Todas las obras"
+                ? allItems.Select(item => item.Work).Distinct().ToList()
+                : allItems.Where(item => item.WorkTitle == workFilter).Select(item => item.Work).Distinct().ToList();
+
+            if (selectedWorks.Count == 0)
+            {
+                TimelineDays = new List<BudgetDateColumn>();
+                Notify(nameof(TimelineDays));
+                Notify(nameof(CalendarUnavailable));
+                TimelineMessage = "Agrega conceptos para mostrar el calendario de avance.";
+                return;
+            }
+
+            var start = selectedWorks.Min(work => work.StartDate.Date);
+            var end = selectedWorks.Max(work => work.EndDate.Date);
+            var count = (end - start).Days + 1;
+            if (count > 3660)
+            {
+                TimelineDays = new List<BudgetDateColumn>();
+                Notify(nameof(TimelineDays));
+                Notify(nameof(CalendarUnavailable));
+                TimelineMessage = "El calendario combinado supera 10 años. Filtra por una sola obra para ver sus fechas.";
+                return;
+            }
+
+            TimelineDays = Enumerable.Range(0, count)
+                .Select(offset => new BudgetDateColumn { Date = start.AddDays(offset) })
+                .ToList();
+            Notify(nameof(TimelineDays));
+            Notify(nameof(CalendarUnavailable));
+            TimelineMessage = "";
         }
 
         private void Filter()
@@ -84,6 +158,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
             Notify(nameof(Count));
             Notify(nameof(Empty));
             Notify(nameof(TotalImporte));
+            Notify(nameof(CalendarUnavailable));
         }
     }
 }

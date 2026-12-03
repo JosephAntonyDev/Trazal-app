@@ -137,7 +137,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             {
                 case TimelineCellState.NoProgress: return label + " · sin registro de avance";
                 case TimelineCellState.ProgressRecorded: return label + " · avance registrado";
-                default: return label + " · fuera del periodo planeado";
+                default: return label + " · fuera del periodo de la obra";
             }
         }
 

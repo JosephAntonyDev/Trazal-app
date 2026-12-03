@@ -142,7 +142,7 @@ namespace Trazal.Desktop
         private void Refresh()
         {
             Snapshot = HasWork && Cut.HasValue
-                ? Performance.Calculate(store.GetConcepts(Work.Id), store.GetPlan(Work.Id), store.GetProgress(Work.Id), store.GetExpenses(Work.Id), Cut.Value)
+                ? Performance.Calculate(store.GetConcepts(Work.Id), store.GetPlan(Work.Id), store.GetProgress(Work.Id), store.GetExpenses(Work.Id), Cut.Value, Work.StartDate, Work.EndDate)
                 : null;
             foreach (var name in new[]
             {
