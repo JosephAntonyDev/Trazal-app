@@ -87,7 +87,20 @@ namespace Trazal.Desktop
         public bool WorkSelectorVisible => allowWorkSelection && works.Count > 1;
         public bool IsProgress { get; }
         public bool IsPlan => !IsProgress;
-        public bool Frozen { get => frozen; private set { if (Set(ref frozen, value)) { Notify(nameof(Editable)); Notify(nameof(State)); } } }
+        public bool Frozen
+        {
+            get => frozen;
+            private set
+            {
+                if (Set(ref frozen, value))
+                {
+                    Notify(nameof(Editable));
+                    Notify(nameof(State));
+                    Notify(nameof(ActionGuidance));
+                    Notify(nameof(HasActionGuidance));
+                }
+            }
+        }
         public bool Editable => !Frozen && IsPlan;
         public string Title => IsProgress ? "Avance real" : "Programa de obra";
         public string State => Frozen ? "Programa fijado · línea base protegida" : "Borrador · completa la distribución de cada concepto";
@@ -120,6 +133,8 @@ namespace Trazal.Desktop
                     Notify(nameof(Days));
                     Notify(nameof(History));
                     Notify(nameof(Detail));
+                    Notify(nameof(ActionGuidance));
+                    Notify(nameof(HasActionGuidance));
                     CommandManager.InvalidateRequerySuggested();
                 }
             }
@@ -127,6 +142,35 @@ namespace Trazal.Desktop
         public List<PlannedDay> Days => plan.Where(day => day.ConceptId == Selected?.Concept.Id).OrderBy(day => day.Date).ToList();
         public List<ProgressEntry> History => progress.Where(entry => entry.ConceptId == Selected?.Concept.Id).OrderByDescending(entry => entry.Date).ToList();
         public string Detail => Selected == null ? "Selecciona un concepto para ver su detalle." : Selected.Code + " · " + Selected.Quantity.ToString("0.####") + " " + Selected.Unit + " contratados";
+        public string ActionGuidance
+        {
+            get
+            {
+                if (Empty) return "";
+                if (Editable)
+                {
+                    if (Selected == null)
+                        return "Selecciona un concepto en la tabla para distribuir fechas o agregar días.";
+                    var pending = Rows.Count(row => row.Scheduled != row.Quantity);
+                    return pending > 0
+                        ? "Completa la distribución de " + pending + (pending == 1 ? " concepto pendiente" : " conceptos pendientes") + " para habilitar «Fijar programa»."
+                        : "";
+                }
+                if (IsProgress)
+                {
+                    if (!Frozen)
+                        return "Fija primero el programa de obra (en «Ver programa») para habilitar «Registrar avance».";
+                    if (!Cut.HasValue)
+                        return "Selecciona una fecha de corte para habilitar «Registrar avance».";
+                    if (Selected == null)
+                        return "Selecciona un concepto en la tabla para registrar su avance.";
+                    if (Selected.Actual >= Selected.Quantity)
+                        return "El concepto seleccionado ya alcanzó el 100 % contratado al corte.";
+                }
+                return "";
+            }
+        }
+        public bool HasActionGuidance => !string.IsNullOrEmpty(ActionGuidance);
         public string Summary => Rows == null ? "" : Rows.Count + (Rows.Count == 1 ? " concepto · " : " conceptos · ") + Rows.Count(row => row.Scheduled == row.Quantity) + " con programa completo";
         public string Totals
         {
@@ -242,6 +286,8 @@ namespace Trazal.Desktop
             Notify(nameof(TimelineUnavailable));
             Notify(nameof(Summary));
             Notify(nameof(Totals));
+            Notify(nameof(ActionGuidance));
+            Notify(nameof(HasActionGuidance));
             CommandManager.InvalidateRequerySuggested();
         }
     }

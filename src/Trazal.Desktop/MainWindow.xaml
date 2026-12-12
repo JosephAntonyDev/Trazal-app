@@ -24,7 +24,8 @@
             </Border>
           </DataTemplate></ItemsControl.ItemTemplate>
         </ItemsControl>
-        <CheckBox IsChecked="{Binding Confirmed}" IsEnabled="{Binding CanEdit}" Margin="0,14,0,16"><TextBlock Text="Confirmo que quiero copiar las obras seleccionadas a esta cuenta." TextWrapping="Wrap"/></CheckBox>
+        <CheckBox IsChecked="{Binding Confirmed}" IsEnabled="{Binding CanEdit}" Margin="0,14,0,12"><TextBlock Text="Confirmo que quiero copiar las obras seleccionadas a esta cuenta." TextWrapping="Wrap"/></CheckBox>
+        <TextBlock Text="{Binding BlockingReason}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,12" Visibility="{Binding HasBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
         <WrapPanel><Button Content="Copiar seleccionadas" Style="{StaticResource Primary}" Command="{Binding Copy}" Margin="0,0,12,10"/><Button Content="Volver a mis obras" Command="{Binding Back}" Margin="0,0,0,10"/></WrapPanel>
         <Border Style="{StaticResource Card}" Background="{DynamicResource Tint}" Padding="16" Margin="0,8,0,0" Visibility="{Binding HasResult,Converter={StaticResource BoolVisibility}}">
           <StackPanel><TextBlock Text="{Binding Result}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/><TextBlock Text="Respaldo anterior a la copia:" FontWeight="SemiBold" Margin="0,12,0,6" Visibility="{Binding HasBackup,Converter={StaticResource BoolVisibility}}"/><TextBox Text="{Binding BackupPath,Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Visibility="{Binding HasBackup,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Ubicación del respaldo anterior a la copia"/></StackPanel>
@@ -154,13 +155,36 @@
       </Style.Triggers>
     </Style>
     <DataTemplate DataType="{x:Type vm:Field}">
-      <StackPanel Margin="0,0,0,19">
-        <TextBlock Text="{Binding Label}" Margin="0,0,0,8" />
+      <StackPanel Margin="0,0,0,18">
+        <DockPanel Margin="0,0,0,8">
+          <TextBlock DockPanel.Dock="Right" Text="{Binding CounterText}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding HasCounter,Converter={StaticResource BoolVisibility}}" />
+          <WrapPanel>
+            <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" Visibility="{Binding HasDetailHelp,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}">
+              <Button.ToolTip>
+                <ToolTip>
+                  <TextBlock Text="{Binding DetailHelp}" />
+                </ToolTip>
+              </Button.ToolTip>
+            </Button>
+          </WrapPanel>
+        </DockPanel>
         <Grid>
-          <TextBox Text="{Binding Value,UpdateSourceTrigger=PropertyChanged}" MaxLength="{Binding MaxLength}" AutomationProperties.Name="{Binding Label}">
+          <TextBox Text="{Binding Value,UpdateSourceTrigger=PropertyChanged}" MaxLength="{Binding MaxLength}"
+                   vm:FormInput.Mode="{Binding InputMode}"
+                   vm:FormInput.Warning="{Binding InputWarning,Mode=TwoWay}"
+                   vm:FormInput.Placeholder="{Binding Placeholder}"
+                   AutomationProperties.Name="{Binding Label}">
             <TextBox.Style>
               <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                 <Style.Triggers>
+                  <DataTrigger Binding="{Binding IsMultiline}" Value="True">
+                    <Setter Property="MinHeight" Value="82" />
+                    <Setter Property="MaxHeight" Value="132" />
+                    <Setter Property="TextWrapping" Value="Wrap" />
+                    <Setter Property="VerticalContentAlignment" Value="Top" />
+                    <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                  </DataTrigger>
                   <DataTrigger Binding="{Binding IsChoice}" Value="True">
                     <Setter Property="Visibility" Value="Collapsed" />
                   </DataTrigger>
@@ -172,7 +196,7 @@
             </TextBox.Style>
           </TextBox>
           <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChoice,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" />
-          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" SelectedDateFormat="Short" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" MinHeight="46" FontSize="16" Foreground="{DynamicResource Ink}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona una fecha dentro del periodo permitido.">
+          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" SelectedDateFormat="Short" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" MinHeight="46" FontSize="16" Foreground="{DynamicResource Ink}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona una fecha en el calendario usando el ícono de la derecha.">
             <DatePicker.Resources>
               <Style TargetType="DatePickerTextBox"><Setter Property="IsReadOnly" Value="True"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
             </DatePicker.Resources>
@@ -182,26 +206,20 @@
               <Style TargetType="TextBlock">
                 <Setter Property="Visibility" Value="Collapsed" />
                 <Style.Triggers>
-                  <DataTrigger Binding="{Binding Value}" Value="">
+                  <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                      <Condition Binding="{Binding IsChoice}" Value="True" />
+                      <Condition Binding="{Binding Value}" Value="" />
+                    </MultiDataTrigger.Conditions>
                     <Setter Property="Visibility" Value="Visible" />
-                  </DataTrigger>
-                  <DataTrigger Binding="{Binding IsDate}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
+                  </MultiDataTrigger>
                 </Style.Triggers>
               </Style>
             </TextBlock.Style>
           </TextBlock>
         </Grid>
-        <TextBlock Text="{Binding Help}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,5,0,0">
-          <TextBlock.Style>
-            <Style TargetType="TextBlock">
-              <Style.Triggers>
-                <DataTrigger Binding="{Binding Help}" Value="">
-                  <Setter Property="Visibility" Value="Collapsed" />
-                </DataTrigger>
-              </Style.Triggers>
-            </Style>
-          </TextBlock.Style>
-        </TextBlock>
+        <TextBlock Text="{Binding InputWarning}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,5,0,0" Visibility="{Binding HasInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Text="{Binding Help}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,5,0,0" Visibility="{Binding HasHelp,Converter={StaticResource BoolVisibility}}" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
@@ -213,15 +231,24 @@
         </DockPanel>
         <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16" Margin="0,0,0,12" IsEnabled="{Binding Ready}">
           <StackPanel>
-            <WrapPanel Margin="0,0,0,10"><Button Content="Elegir Excel" Command="{Binding Choose}" MinHeight="40" Padding="14,8"/><TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Margin="14,0" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></WrapPanel>
-            <WrapPanel>
-              <StackPanel Width="230" Margin="0,0,14,10"><TextBlock Text="Hoja *" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Sheets}" SelectedItem="{Binding Sheet}" MinHeight="40" AutomationProperties.Name="Hoja de Excel"/></StackPanel>
-              <StackPanel Width="115" Margin="0,0,14,10"><TextBlock Text="Encabezado *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Header,UpdateSourceTrigger=PropertyChanged}" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Fila del encabezado"/></StackPanel>
-              <StackPanel Width="115" Margin="0,0,14,10"><TextBlock Text="Primera fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding First,UpdateSourceTrigger=PropertyChanged}" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Primera fila de datos"/></StackPanel>
-              <StackPanel Width="115" Margin="0,0,0,10"><TextBlock Text="Última fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Last,UpdateSourceTrigger=PropertyChanged}" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Última fila de datos"/></StackPanel>
+            <WrapPanel Margin="0,0,0,10">
+              <Button Content="Elegir Excel" Command="{Binding Choose}" MinHeight="40" Padding="14,8"/>
+              <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Margin="14,0" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="{Binding SheetRangeHelp}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Visibility="{Binding HasSheetRangeHelp,Converter={StaticResource BoolVisibility}}"/>
             </WrapPanel>
-            <ItemsControl ItemsSource="{Binding Columns}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><StackPanel Width="195" Margin="0,0,12,10"><TextBlock Text="{Binding Label}" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="40" AutomationProperties.Name="{Binding Label}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-            <WrapPanel><CheckBox IsChecked="{Binding PriceNextRow}" Content="Precio en la fila siguiente" VerticalAlignment="Center" Margin="0,0,20,4"/><Button Content="Preparar vista previa" Command="{Binding Preview}" MinHeight="40" Padding="16,8" Margin="0,0,0,4"/></WrapPanel>
+            <WrapPanel>
+              <StackPanel Width="230" Margin="0,0,14,8"><TextBlock Text="Hoja *" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Sheets}" SelectedItem="{Binding Sheet}" MinHeight="40" AutomationProperties.Name="Hoja de Excel"/></StackPanel>
+              <StackPanel Width="125" Margin="0,0,14,8"><TextBlock Text="Encabezado *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Header,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 1" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Fila del encabezado"/></StackPanel>
+              <StackPanel Width="125" Margin="0,0,14,8"><TextBlock Text="Primera fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding First,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 2" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Primera fila de datos"/></StackPanel>
+              <StackPanel Width="125" Margin="0,0,0,8"><TextBlock Text="Última fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Last,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 50" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Última fila de datos"/></StackPanel>
+            </WrapPanel>
+            <TextBlock Text="{Binding RowInputWarning}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,0,0,8" Visibility="{Binding HasRowInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive"/>
+            <ItemsControl ItemsSource="{Binding Columns}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><StackPanel Width="180" Margin="0,0,10,10"><TextBlock Text="{Binding Label}" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="40" AutomationProperties.Name="{Binding Label}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            <WrapPanel>
+              <CheckBox IsChecked="{Binding PriceNextRow}" Content="Precio en la fila siguiente" VerticalAlignment="Center" Margin="0,0,20,4"/>
+              <Button Content="Preparar vista previa" Command="{Binding Preview}" MinHeight="40" Padding="16,8" Margin="0,0,14,4"/>
+              <TextBlock Text="{Binding PreviewBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="13" VerticalAlignment="Center" Margin="0,0,0,4" Visibility="{Binding HasPreviewBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            </WrapPanel>
           </StackPanel>
         </Border>
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
@@ -237,8 +264,9 @@
           </DataGrid.Columns></DataGrid>
         </Border>
         <StackPanel Grid.Row="3" Margin="0,10,0,0">
-          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}"/>
-          <TextBlock Text="{Binding Summary}" Margin="0,4,0,8"/>
+          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Text="{Binding ImportBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasImportBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Text="{Binding Summary}" Margin="0,2,0,8"/>
           <WrapPanel><CheckBox IsChecked="{Binding Reviewed}" VerticalAlignment="Center" Margin="0,0,20,6"><TextBlock Text="Revisé las filas seleccionadas, precios y subtotal." MaxWidth="420"/></CheckBox><Button Content="Importar selección" Command="{Binding Import}" Style="{StaticResource Primary}" Margin="0,0,0,6"/></WrapPanel>
         </StackPanel>
       </Grid>
@@ -258,7 +286,7 @@
           <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="260" Gap="18">
             <StackPanel>
               <TextBlock Text="Buscar obra" FontSize="14" Margin="0,0,0,8" />
-              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
+              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" vm:FormInput.Placeholder="Escribe título, tipo o alcance…" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
             </StackPanel>
             <StackPanel>
               <TextBlock Text="Tipo de obra" FontSize="14" Margin="0,0,0,8" />
@@ -450,7 +478,7 @@
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
               </ItemsControl>
-              <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" Margin="0,8,0,8" />
+              <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,4,0,12" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite" />
               <WrapPanel HorizontalAlignment="Right">
                 <Button Content="Volver a mis obras" Command="{Binding Cancel}" Margin="0,0,12,8" />
                 <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" Margin="0,0,0,8" />
@@ -582,27 +610,38 @@
             <StackPanel>
               <DockPanel>
                 <Button DockPanel.Dock="Right" Content="×" Style="{StaticResource Quiet}" Command="{Binding Cancel}" Padding="6,0" FontSize="28" MinHeight="32" AutomationProperties.Name="Cerrar formulario" />
-                <TextBlock Text="TRAZAL / MI OBRA" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Section}" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
               </DockPanel>
               <WrapPanel Margin="0,14,0,12">
                 <TextBlock Text="{Binding Title}" FontSize="28" FontWeight="SemiBold" MaxWidth="440" VerticalAlignment="Center" />
-                <Button Style="{StaticResource Help}" ToolTip="{Binding Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del formulario" />
+                <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del formulario">
+                  <Button.ToolTip>
+                    <ToolTip>
+                      <TextBlock Text="{Binding Help}" />
+                    </ToolTip>
+                  </Button.ToolTip>
+                </Button>
               </WrapPanel>
-              <TextBlock Text="* Campos obligatorios" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,20" />
+              <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="14,12" Margin="0,0,0,16" Visibility="{Binding HasSummaryText,Converter={StaticResource BoolVisibility}}">
+                <TextBlock Text="{Binding SummaryText}" FontSize="14" />
+              </Border>
+              <TextBlock Text="* Campos obligatorios" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,18" Visibility="{Binding ShowRequiredLegend,Converter={StaticResource BoolVisibility}}" />
             </StackPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding Fields}" Margin="0,0,8,0" />
             </ScrollViewer>
-            <StackPanel Grid.Row="2">
-              <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,5,0,8" />
-              <DockPanel Margin="0,12,0,0">
-                <Button DockPanel.Dock="Left" Content="{Binding SecondaryActionLabel}" Command="{Binding SecondaryAction}" Visibility="{Binding HasSecondaryAction,Converter={StaticResource BoolVisibility}}" Foreground="{DynamicResource Danger}" Margin="0,0,12,0" />
-                <WrapPanel HorizontalAlignment="Right">
-                  <Button Content="Cancelar" Command="{Binding Cancel}" Margin="0,0,12,0" />
-                  <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" MinWidth="120" />
-                </WrapPanel>
-              </DockPanel>
-            </StackPanel>
+            <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,6,0,0">
+              <StackPanel>
+                <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,10" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite" />
+                <DockPanel>
+                  <Button DockPanel.Dock="Left" Content="{Binding SecondaryActionLabel}" Command="{Binding SecondaryAction}" Visibility="{Binding HasSecondaryAction,Converter={StaticResource BoolVisibility}}" Foreground="{DynamicResource Danger}" Margin="0,0,12,0" />
+                  <WrapPanel HorizontalAlignment="Right">
+                    <Button Content="Cancelar" Command="{Binding Cancel}" Margin="0,0,12,0" />
+                    <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" MinWidth="120" />
+                  </WrapPanel>
+                </DockPanel>
+              </StackPanel>
+            </Border>
           </Grid>
         </Border>
       </Grid>

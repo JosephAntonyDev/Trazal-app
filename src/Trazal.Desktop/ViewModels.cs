@@ -33,13 +33,23 @@ namespace Trazal.Desktop
     {
         public string Key { get; set; }
         private string label;
-        public string Label { get=>label; set=>Set(ref label,value); }
-        public string Help { get; set; }
+        public string Label { get => label; set => Set(ref label, value); }
+        private string help = "";
+        public string Help { get => help; set { if (Set(ref help, value ?? "")) Notify(nameof(HasHelp)); } }
+        public bool HasHelp => !string.IsNullOrEmpty(Help);
+        private string detailHelp = "";
+        public string DetailHelp { get => detailHelp; set { if (Set(ref detailHelp, value ?? "")) Notify(nameof(HasDetailHelp)); } }
+        public bool HasDetailHelp => !string.IsNullOrEmpty(DetailHelp);
+        private string inputWarning = "";
+        public string InputWarning { get => inputWarning; set { if (Set(ref inputWarning, value ?? "")) Notify(nameof(HasInputWarning)); } }
+        public bool HasInputWarning => !string.IsNullOrEmpty(InputWarning);
         public string Placeholder { get; set; } = "";
         public int MaxLength { get; set; } = 180;
         public string[] Choices { get; set; }
         public bool IsChoice => Choices != null;
         public bool IsDate => Key == "date" || Key == "start" || Key == "end";
+        public InputFilterMode InputMode { get; set; }
+        public bool IsMultiline { get; set; }
         public bool EmptyIsZero { get; set; }
         private DateTime? dateMinimum;
         public DateTime? DateMinimum { get => dateMinimum; set => Set(ref dateMinimum, value?.Date); }
@@ -47,27 +57,47 @@ namespace Trazal.Desktop
         public DateTime? DateMaximum { get => dateMaximum; set => Set(ref dateMaximum, value?.Date); }
         public DateTime? DateValue
         {
-            get { DateTime date; return DateTime.TryParseExact(Value,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date) ? date : (DateTime?)null; }
-            set => Value = value?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) ?? "";
+            get { DateTime date; return DateTime.TryParseExact(Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) ? date : (DateTime?)null; }
+            set => Value = value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
         }
+        public string CounterText => IsMultiline && MaxLength > 0 && Value.Length > 0 ? Value.Length + " / " + MaxLength : "";
+        public bool HasCounter => CounterText.Length > 0;
         public string ComparableValue
         {
             get
             {
                 decimal numeric;
                 if (EmptyIsZero && string.IsNullOrWhiteSpace(Value)) return "0";
-                if ((Key == "vat" || Key == "quantity" || Key == "price" || Key == "amount") && decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.GetCultureInfo("es-MX"), out numeric))
+                if (InputMode == InputFilterMode.Decimal &&
+                    (decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out numeric) ||
+                     decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.GetCultureInfo("es-MX"), out numeric)))
                     return numeric.ToString("G29", CultureInfo.InvariantCulture);
                 return Value.Trim();
             }
         }
         private string value = "";
-        public string Value { get => value; set { if (Set(ref this.value, value ?? "")) Notify(nameof(DateValue)); } }
+        public string Value
+        {
+            get => value;
+            set
+            {
+                if (Set(ref this.value, value ?? ""))
+                {
+                    Notify(nameof(DateValue));
+                    Notify(nameof(CounterText));
+                    Notify(nameof(HasCounter));
+                }
+            }
+        }
     }
     public sealed class Editor : Observable
     {
+        public string Section { get; set; } = "TRAZAL / MI OBRA";
         public string Title { get; set; }
         public string Help { get; set; }
+        public string SummaryText { get; set; } = "";
+        public bool HasSummaryText => !string.IsNullOrEmpty(SummaryText);
+        public bool ShowRequiredLegend { get; set; } = true;
         public string SaveLabel { get; set; } = "Guardar";
         public string SecondaryActionLabel { get; set; } = "";
         public ObservableCollection<Field> Fields { get; } = new ObservableCollection<Field>();
@@ -81,18 +111,69 @@ namespace Trazal.Desktop
         }
         public bool HasSecondaryAction => SecondaryAction != null;
         private string error = "";
-        public string Error { get => error; set => Set(ref error, value); }
+        private string serverError = "";
+        private Action refreshValidation;
+        public string Error { get => error; set { if (Set(ref error, value ?? "")) Notify(nameof(HasError)); } }
+        public bool HasError => !string.IsNullOrEmpty(Error);
+        public void SetServerError(string message) { serverError = message ?? ""; Error = serverError; }
+        public void RefreshValidation() => refreshValidation?.Invoke();
         public string Value(string key) => Fields.Single(f => f.Key == key).Value.Trim();
         public void Configure(Action validate, Action save, Action cancel, bool editing)
         {
             var original = Fields.Select(f => f.ComparableValue).ToArray();
+            Func<bool> isUnchanged = () => editing && Fields.Select(f => f.ComparableValue).SequenceEqual(original);
+            refreshValidation = () =>
+            {
+                if (!string.IsNullOrEmpty(serverError)) { Error = serverError; return; }
+                try
+                {
+                    validate();
+                    Error = isUnchanged() ? "Modifica algún campo para habilitar «" + SaveLabel + "»." : "";
+                }
+                catch (Exception ex)
+                {
+                    Error = ex.Message;
+                }
+            };
             Func<bool> valid = () => { try { validate(); return true; } catch (ArgumentException) { return false; } };
-            Save = new ActionCommand(_ => { try { validate(); save(); } catch (Exception ex) { Error = ex.Message; } }, _ => valid() && (!editing || !Fields.Select(f => f.ComparableValue).SequenceEqual(original)));
+            Save = new ActionCommand(
+                _ => { try { validate(); save(); } catch (Exception ex) { SetServerError(ex.Message); } },
+                _ => valid() && !isUnchanged());
             Cancel = new ActionCommand(_ => cancel());
-            foreach (var f in Fields) f.PropertyChanged += (_, __) => { Error = ""; CommandManager.InvalidateRequerySuggested(); };
+            foreach (var f in Fields)
+            {
+                f.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName != nameof(Field.Value)) return;
+                    serverError = "";
+                    refreshValidation();
+                    CommandManager.InvalidateRequerySuggested();
+                };
+            }
+            refreshValidation();
         }
-        public void Add(string key, string label, string value = "", string help = "", int max = 180, string[] choices = null, string placeholder = "", bool emptyIsZero = false)
-            => Fields.Add(new Field { Key = key, Label = label, Value = value, Help = help, MaxLength = max, Choices = choices, Placeholder = placeholder, EmptyIsZero = emptyIsZero });
+        public Field Add(string key, string label, string value = "", string help = "", int max = 180, string[] choices = null, string placeholder = "", bool emptyIsZero = false, string detailHelp = "", bool isMultiline = false, InputFilterMode? inputMode = null)
+        {
+            var mode = inputMode ?? ((key == "vat" || key == "quantity" || key == "price" || key == "amount")
+                ? InputFilterMode.Decimal
+                : key == "phone" ? InputFilterMode.Phone : InputFilterMode.None);
+            var field = new Field
+            {
+                Key = key,
+                Label = label,
+                Value = value,
+                Help = help,
+                DetailHelp = detailHelp,
+                MaxLength = max,
+                Choices = choices,
+                Placeholder = placeholder,
+                EmptyIsZero = emptyIsZero,
+                InputMode = mode,
+                IsMultiline = isMultiline && choices == null
+            };
+            Fields.Add(field);
+            return field;
+        }
     }
     public sealed class WorkCard
     {
@@ -247,22 +328,27 @@ namespace Trazal.Desktop
         {
             if (!store.CanDeleteWork(work.Id))
             {
-                Status = "No se puede eliminar: esta obra está sincronizada o tiene una sincronización pendiente. La API actual no permite borrar su copia remota.";
+                var blockedMessage = "No se puede eliminar: esta obra está sincronizada o tiene una sincronización pendiente. La API actual no permite borrar su copia remota.";
+                Status = blockedMessage;
+                Dialog?.SetServerError(blockedMessage);
                 return;
             }
 
             var confirmation = "Eliminar «" + work.Title + "»";
             var e = new Editor
             {
+                Section = "TRAZAL / ELIMINAR OBRA",
                 Title = "Eliminar proyecto",
-                Help = "Esta acción elimina permanentemente la obra y sus conceptos, programa, avances y gastos de este equipo. No se puede deshacer."
+                SaveLabel = "Eliminar proyecto",
+                SummaryText = "Se eliminarán permanentemente de este equipo la obra «" + work.Title + "» y sus conceptos, programa, avances y gastos.",
+                Help = "Esta acción elimina solo la copia local y no se puede deshacer."
             };
             e.Add("confirm", "Confirmación *", choices: new[] { confirmation }, placeholder: "Selecciona la obra para confirmar");
             e.Configure(
                 () =>
                 {
                     if (e.Value("confirm") != confirmation)
-                        throw new ArgumentException("Selecciona la obra que deseas eliminar.");
+                        throw new ArgumentException("Selecciona la confirmación para poder eliminar el proyecto.");
                 },
                 () =>
                 {
@@ -277,37 +363,60 @@ namespace Trazal.Desktop
         }
         private static decimal Parse(string value, string label)
         {
+            if (string.IsNullOrWhiteSpace(value))
+                throw new ArgumentException("Indica " + label + " para continuar.");
+            var trimmed = value.Trim();
+            if (trimmed.Contains(",") || trimmed.IndexOfAny(new[] { 'e', 'E', ' ', '\t' }) >= 0)
+                throw new ArgumentException("Revisa " + label + ": usa punto decimal, sin comas ni espacios.");
             decimal result;
-            if (!decimal.TryParse(value, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.GetCultureInfo("es-MX"), out result))
-                throw new ArgumentException("Revisa " + label + ". Usa punto decimal, sin separadores de miles.");
+            if (!decimal.TryParse(trimmed, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out result))
+                throw new ArgumentException("Revisa " + label + ": escribe un número válido con punto decimal.");
             return result;
         }
         public void EditWork(Work existing)
         {
+            var existingConcepts = existing == null ? new List<Concept>() : store.GetConcepts(existing.Id);
+            DateTime? minConceptStart = existingConcepts.Count > 0 ? (DateTime?)existingConcepts.Min(c => c.PlannedStartDate.Date) : null;
+            DateTime? maxConceptEnd = existingConcepts.Count > 0 ? (DateTime?)existingConcepts.Max(c => c.PlannedEndDate.Date) : null;
+
             var e = new Editor
             {
                 Title = existing == null ? "Crear una obra" : "Editar obra",
                 Help = "Título, tipo y rango de fechas son obligatorios. Las fechas de la obra deben cubrir las fechas planeadas de todos sus conceptos." +
-                    (existing == null ? "" : " Eliminar proyecto borra solo la copia local y requiere una confirmación adicional; las obras sincronizadas o pendientes no se pueden borrar.")
+                    (existing == null ? "" : " Eliminar proyecto borra solo la copia local y requiere confirmación; las obras sincronizadas o pendientes no se pueden borrar.")
             };
-            e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180);
+            e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180, placeholder: "Ej. Rehabilitación de pavimentación sector norte");
             e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
             e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240);
-            e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####") ?? "", "Vacío: por definir. 0: sin IVA. Puedes editarlo después.", 8);
-            Func<Work> read = () => new Work
+            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                help: minConceptStart.HasValue ? "Debe cubrir los conceptos actuales (" + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + ")." : "");
+            e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 450 m² de concreto hidráulico y guarniciones", isMultiline: true);
+            e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
+                help: "0 a 100 % · Vacío: IVA pendiente.",
+                max: 8,
+                placeholder: "Ej. 16 (vacío = por definir)",
+                detailHelp: "Si aún no defines la tasa de IVA de esta obra, déjalo vacío y el presupuesto mostrará «IVA pendiente». Escribe 0 si la obra está exenta de IVA.");
+            Func<Work> read = () =>
             {
-                Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
-                Title = e.Value("title"),
-                Type = e.Value("type"),
-                StartDate = ReadDate(e, "start"),
-                EndDate = ReadDate(e, "end"),
-                Scope = e.Value("scope"),
-                Vat = e.Value("vat") == "" ? (decimal?)null : Parse(e.Value("vat"), "el IVA"),
-                CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
+                if (string.IsNullOrWhiteSpace(e.Value("title")))
+                    throw new ArgumentException("Escribe el título de la obra para continuar.");
+                var w = new Work
+                {
+                    Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+                    Title = e.Value("title"),
+                    Type = e.Value("type"),
+                    StartDate = ReadDate(e, "start"),
+                    EndDate = ReadDate(e, "end"),
+                    Scope = e.Value("scope"),
+                    Vat = e.Value("vat") == "" ? (decimal?)null : Parse(e.Value("vat"), "el IVA"),
+                    CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
+                };
+                w.Validate();
+                if (minConceptStart.HasValue && (w.StartDate.Date > minConceptStart.Value || w.EndDate.Date < maxConceptEnd.Value))
+                    throw new ArgumentException("El periodo de la obra debe cubrir las fechas de sus conceptos (" + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + ").");
+                return w;
             };
-            e.Configure(() => read().Validate(), () => { var w = read(); store.SaveWork(w); Dialog = null; OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados."; }, () => Dialog = null, existing != null);
+            e.Configure(() => read(), () => { var w = read(); store.SaveWork(w); Dialog = null; OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados."; }, () => Dialog = null, existing != null);
             if (existing != null)
             {
                 e.SecondaryActionLabel = "Eliminar proyecto";
@@ -320,30 +429,63 @@ namespace Trazal.Desktop
 
         public void EditConcept(Work work, Concept existing, Action afterSave)
         {
-            var e = new Editor { Title = existing == null ? "Agregar concepto" : "Editar concepto", Help = "El precio unitario se captura sin IVA y las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")." };
-            e.Add("code", "Clave *", existing?.Code ?? "", max: 40);
-            e.Add("description", "Trabajo a realizar / descripción *", existing?.Description ?? "", max: 500);
-            e.Add("unit", "Unidad *", existing?.Unit ?? "", max: 30);
-            e.Add("quantity", "Cantidad *", existing?.Quantity.ToString("0.####", CultureInfo.InvariantCulture) ?? "", "Hasta cuatro decimales. Usa punto decimal.", 20);
-            e.Add("price", "Precio unitario sin IVA (MXN) *", existing?.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) ?? "", "El precio puede ser 0; debe indicarse explícitamente.", 20);
+            var existingCodes = new HashSet<string>(
+                store.GetConcepts(work.Id).Where(item => existing == null || item.Id != existing.Id).Select(item => item.Code.Trim()),
+                StringComparer.OrdinalIgnoreCase);
+
+            var e = new Editor
+            {
+                Title = existing == null ? "Agregar concepto" : "Editar concepto",
+                Help = "El precio unitario se captura sin IVA y las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")."
+            };
+            e.Add("code", "Clave *", existing?.Code ?? "", help: "Única dentro de esta obra.", max: 40, placeholder: "Ej. PRE-001");
+            e.Add("description", "Trabajo a realizar / descripción *", existing?.Description ?? "", max: 500, placeholder: "Describe el trabajo, materiales y alcances...", isMultiline: true);
+            e.Add("unit", "Unidad *", existing?.Unit ?? "", max: 30, placeholder: "Ej. m², m³, ml, pza, kg, lote");
+            var qtyField = e.Add("quantity", "Cantidad *", existing?.Quantity.ToString("0.####", CultureInfo.InvariantCulture) ?? "", help: "Mayor a 0 · hasta 4 decimales.", max: 20, placeholder: "Ej. 100");
+            var priceField = e.Add("price", "Precio unitario sin IVA (MXN) *", existing?.UnitPrice.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
+                help: "Sin IVA · hasta 4 decimales (puede ser 0).",
+                max: 20,
+                placeholder: "Ej. 250.00",
+                detailHelp: "Captura el precio unitario antes de IVA usando punto decimal (hasta 4 decimales). El importe del concepto (Cantidad × Precio) se redondea a centavos.");
             e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? work.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? work.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? work.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                help: "Periodo de la obra: " + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ".");
             foreach (var field in e.Fields.Where(item => item.Key == "start" || item.Key == "end"))
             {
                 field.DateMinimum = work.StartDate;
                 field.DateMaximum = work.EndDate;
             }
+
+            Action updateCalculatedAmount = () =>
+            {
+                decimal q, p;
+                if (decimal.TryParse(qtyField.Value.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out q) && q > 0 &&
+                    decimal.TryParse(priceField.Value.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out p) && p >= 0)
+                    priceField.Help = "Sin IVA · Importe calculado: " + Money(Budget.Round(q * p));
+                else
+                    priceField.Help = "Sin IVA · hasta 4 decimales (puede ser 0).";
+            };
+            qtyField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateCalculatedAmount(); };
+            priceField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateCalculatedAmount(); };
+            updateCalculatedAmount();
+
             Func<Concept> read = () =>
             {
+                var code = e.Value("code");
+                if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("Escribe la clave del concepto para continuar.");
+                if (existingCodes.Contains(code)) throw new ArgumentException("La clave «" + code + "» ya existe en esta obra.");
+                if (string.IsNullOrWhiteSpace(e.Value("description"))) throw new ArgumentException("Escribe la descripción del concepto para continuar.");
+                if (string.IsNullOrWhiteSpace(e.Value("unit"))) throw new ArgumentException("Indica la unidad de medida (ej. m², ml, pza).");
+
                 var c = new Concept
                 {
                     Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
                     WorkId = work.Id,
-                    Code = e.Value("code"),
+                    Code = code,
                     Description = e.Value("description"),
                     Unit = e.Value("unit"),
                     Quantity = Parse(e.Value("quantity"), "la cantidad"),
-                    UnitPrice = Parse(e.Value("price"), "el precio"),
+                    UnitPrice = Parse(e.Value("price"), "el precio unitario"),
                     PlannedStartDate = ReadDate(e, "start"),
                     PlannedEndDate = ReadDate(e, "end")
                 };
@@ -361,29 +503,89 @@ namespace Trazal.Desktop
             }, () => Dialog = null, existing != null);
             Dialog = e;
         }
-        public void OpenExpenses(Work work) => Safe(() => { Page = new ExpensesViewModel(this,work,store.GetExpenses(work.Id)); Location="Mi obra / Gastos"; });
+        public void OpenExpenses(Work work) => Safe(() => { Page = new ExpensesViewModel(this, work, store.GetExpenses(work.Id)); Location = "Mi obra / Gastos"; });
         public void EditExpense(Work work, Expense existing)
         {
-            var e=new Editor { Title=existing==null?"Registrar gasto":"Editar gasto", Help="Gastos independientes del presupuesto. Captura el importe sin IVA y su tasa por separado; 0 si no corresponde. Estos registros no modifican los conceptos ni el avance." };
-            e.Add("date","Fecha *",(existing?.Date??DateTime.Today).ToString("yyyy-MM-dd"),max:10);
-            e.Add("category","Categoría *",existing?.Category??"",choices:Expense.Categories,placeholder:"Selecciona una categoría");
-            e.Add("description","Descripción del gasto *",existing?.Description??"",max:500);
-            e.Add("amount","Importe sin IVA (MXN) *",existing?.Amount.ToString("0.00")??"",max:18);
-            e.Add("vat","IVA (%) · opcional",existing?.Vat.ToString("0.##")??"","Vacío se toma como 0 %; sin IVA adicional.",8,emptyIsZero:true);
-            Func<Expense> read=()=> { DateTime date; if(!DateTime.TryParseExact(e.Value("date"),"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date)) throw new ArgumentException("Escribe una fecha válida: aaaa-mm-dd."); return new Expense {Id=existing?.Id??Guid.NewGuid().ToString("N"),WorkId=work.Id,Date=date,Category=e.Value("category"),Description=e.Value("description"),Amount=Parse(e.Value("amount"),"el importe"),Vat=e.Value("vat")==""?0:Parse(e.Value("vat"),"el IVA")}; };
-            e.Configure(()=>read().Validate(),()=>{store.SaveExpense(read());Dialog=null;OpenExpenses(work);Status="Gasto guardado en esta obra.";},()=>Dialog=null,existing!=null);
-            Dialog=e;
+            var e = new Editor
+            {
+                Section = "TRAZAL / GASTOS DE OBRA",
+                Title = existing == null ? "Registrar gasto" : "Editar gasto",
+                Help = "Gastos independientes del presupuesto. Captura el importe sin IVA y su tasa por separado; 0 si no corresponde. Estos registros no modifican los conceptos ni el avance."
+            };
+            e.Add("date", "Fecha *", (existing?.Date ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), max: 10);
+            e.Add("category", "Categoría *", existing?.Category ?? "", choices: Expense.Categories, placeholder: "Selecciona una categoría");
+            e.Add("description", "Descripción del gasto *", existing?.Description ?? "", max: 500, placeholder: "Ej. Compra de cemento gris, factura F-104", isMultiline: true);
+            var amountField = e.Add("amount", "Importe sin IVA (MXN) *", existing?.Amount.ToString("0.00", CultureInfo.InvariantCulture) ?? "",
+                help: "Mayor a 0 · hasta 2 decimales.",
+                max: 18,
+                placeholder: "Ej. 1500.00");
+            var vatField = e.Add("vat", "IVA (%) · opcional", existing?.Vat.ToString("0.##", CultureInfo.InvariantCulture) ?? "",
+                help: "Vacío se guarda como 0 % · hasta 2 decimales.",
+                max: 8,
+                placeholder: "0 (vacío = 0 % sin IVA)",
+                emptyIsZero: true,
+                detailHelp: "En gastos individuales, dejar este campo vacío equivale a 0 % (sin IVA adicional). Admite valores entre 0 y 100 % con hasta 2 decimales.");
+
+            Action updateCalculatedExpense = () =>
+            {
+                decimal amt, v = 0m;
+                bool vatOk = string.IsNullOrWhiteSpace(vatField.Value) || decimal.TryParse(vatField.Value.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out v);
+                if (vatOk && v >= 0 && v <= 100 && decimal.TryParse(amountField.Value.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amt) && amt > 0)
+                {
+                    var tax = Budget.Round(amt * v / 100m);
+                    vatField.Help = "IVA: " + Money(tax) + " · Total con IVA: " + Money(amt + tax);
+                }
+                else
+                {
+                    vatField.Help = "Vacío se guarda como 0 % · hasta 2 decimales.";
+                }
+            };
+            amountField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateCalculatedExpense(); };
+            vatField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateCalculatedExpense(); };
+            updateCalculatedExpense();
+
+            Func<Expense> read = () =>
+            {
+                DateTime date;
+                if (!DateTime.TryParseExact(e.Value("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                    throw new ArgumentException("Selecciona una fecha válida para el gasto.");
+                if (!Expense.Categories.Contains(e.Value("category")))
+                    throw new ArgumentException("Selecciona una categoría para el gasto.");
+                if (string.IsNullOrWhiteSpace(e.Value("description")))
+                    throw new ArgumentException("Escribe la descripción del gasto para continuar.");
+                var expense = new Expense
+                {
+                    Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+                    WorkId = work.Id,
+                    Date = date,
+                    Category = e.Value("category"),
+                    Description = e.Value("description"),
+                    Amount = Parse(e.Value("amount"), "el importe sin IVA"),
+                    Vat = e.Value("vat") == "" ? 0 : Parse(e.Value("vat"), "el IVA")
+                };
+                expense.Validate();
+                return expense;
+            };
+            e.Configure(() => read(), () => { store.SaveExpense(read()); Dialog = null; OpenExpenses(work); Status = "Gasto guardado en esta obra."; }, () => Dialog = null, existing != null);
+            Dialog = e;
         }
         private void OpenProfile()
         {
             var e = new Editor { Title = "Datos personales", SaveLabel = "Guardar cambios" };
-            e.Add("first", "Nombre *", profile.FirstName, max: 80);
-            e.Add("last", "Apellido", profile.LastName, max: 100);
-            e.Add("company", "Empresa", profile.Company, max: 140);
-            e.Add("email", "Correo electrónico", profile.Email, max: 180);
-            e.Add("phone", "Teléfono", profile.Phone, max: 30);
-            Func<Profile> read = () => new Profile { FirstName = e.Value("first"), LastName = e.Value("last"), Company = e.Value("company"), Email = e.Value("email"), Phone = e.Value("phone") };
-            e.Configure(() => read().Validate(), () => { var p = read(); store.SaveProfile(p); profile = p; Notify(nameof(Welcome)); Notify(nameof(Initials)); OpenProfile(); Status = "Perfil guardado en este equipo."; }, OpenHome, true);
+            e.Add("first", "Nombre *", profile.FirstName, max: 80, placeholder: "Ej. Alejandro");
+            e.Add("last", "Apellido", profile.LastName, max: 100, placeholder: "Ej. Hernández");
+            e.Add("company", "Empresa", profile.Company, max: 140, placeholder: "Ej. Constructora del Bajío S.A. de C.V.");
+            e.Add("email", "Correo electrónico", profile.Email, help: "Opcional · solo se guarda en este equipo.", max: 180, placeholder: "Ej. nombre@empresa.com");
+            e.Add("phone", "Teléfono", profile.Phone, help: "Opcional · números y signos (+ - paréntesis).", max: 30, placeholder: "Ej. +52 477 123 4567");
+            Func<Profile> read = () =>
+            {
+                if (string.IsNullOrWhiteSpace(e.Value("first")))
+                    throw new ArgumentException("Escribe tu nombre para guardar el perfil.");
+                var p = new Profile { FirstName = e.Value("first"), LastName = e.Value("last"), Company = e.Value("company"), Email = e.Value("email"), Phone = e.Value("phone") };
+                p.Validate();
+                return p;
+            };
+            e.Configure(() => read(), () => { var p = read(); store.SaveProfile(p); profile = p; Notify(nameof(Welcome)); Notify(nameof(Initials)); OpenProfile(); Status = "Perfil guardado en este equipo."; }, OpenHome, true);
             Page = new ProfileViewModel { Profile = profile, Editor = e }; Location = "Mi perfil";
         }
         private async Task SaveBackup()

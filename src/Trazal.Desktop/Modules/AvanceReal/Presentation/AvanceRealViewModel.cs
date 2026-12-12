@@ -154,6 +154,12 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public bool IsFrozen => selectedWork != null && store.IsFrozen(selectedWork.Id);
 
         public string FreezeStatus => IsFrozen ? "🔒 Programa fijo" : "Borrador · sin fijar";
+        public string CaptureGuidance => !HasWork ? ""
+            : Empty ? ""
+            : !IsFrozen ? "Fija primero el programa de obra en la sección «Programa» para habilitar la captura de avances."
+            : ConceptRows.All(r => r.ExecutedQuantity >= r.TotalQuantity) ? "Todos los conceptos de esta obra ya completaron el 100 % contratado."
+            : "";
+        public bool HasCaptureGuidance => !string.IsNullOrEmpty(CaptureGuidance);
 
         public bool HasWork => selectedWork != null;
         public bool HasConcepts => ConceptRows.Count > 0;
@@ -173,7 +179,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             this.shell = shell;
             this.store = store;
 
-            CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null));
+            CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null), _ => IsFrozen && HasConcepts && ConceptRows.Any(r => r.ExecutedQuantity < r.TotalQuantity));
             EditWorkCommand = new ActionCommand(_ => { if (selectedWork != null) shell.EditWork(selectedWork); }, _ => selectedWork != null);
             RefreshCommand = new ActionCommand(_ => Reload());
 
@@ -231,6 +237,9 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 Notify(nameof(EmptyHistory));
                 Notify(nameof(TimelineReady));
                 Notify(nameof(TimelineMessage));
+                Notify(nameof(CaptureGuidance));
+                Notify(nameof(HasCaptureGuidance));
+                CommandManager.InvalidateRequerySuggested();
                 return;
             }
 
@@ -250,7 +259,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                     ExecutedQuantity = actualQty,
                     ActualDates = actualDates,
                     RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(p => p.Date.Date)),
-                    Capture = new ActionCommand(_ => shell.CaptureAvance(this, c))
+                    Capture = new ActionCommand(_ => shell.CaptureAvance(this, c), _ => IsFrozen && actualQty < c.Quantity)
                 });
             }
 
@@ -270,6 +279,9 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             Notify(nameof(EmptyHistory));
             Notify(nameof(TimelineReady));
             Notify(nameof(TimelineMessage));
+            Notify(nameof(CaptureGuidance));
+            Notify(nameof(HasCaptureGuidance));
+            CommandManager.InvalidateRequerySuggested();
         }
 
         private void RebuildTimelineDays()

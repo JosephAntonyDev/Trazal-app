@@ -18,7 +18,7 @@ namespace Trazal.Desktop
             double minHeight;
             if (page is WorkViewModel) minHeight = narrow ? 760d : 580d;
             else if (page is BudgetViewModel) minHeight = narrow ? 740d : 580d;
-            else if (page is ImportViewModel) minHeight = narrow ? 820d : 680d;
+            else if (page is ImportViewModel) minHeight = narrow ? 900d : 760d;
             else if (page is ExpensesViewModel) minHeight = narrow ? 700d : 560d;
             else if (page is SyncViewModel) minHeight = narrow ? 600d : 480d;
             else return double.NaN;

@@ -54,15 +54,19 @@
       <StackPanel>
         <!-- Barra superior de la sección -->
         <Border Background="{DynamicResource Tint}" Padding="20,16">
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Content="＋ Capturar avance" Command="{Binding CaptureCommand}"
-                    Style="{StaticResource Primary}" Padding="16,8" MinHeight="38" VerticalAlignment="Center" Margin="12,0,0,0"/>
-            <WrapPanel VerticalAlignment="Center">
-              <TextBlock Text="Avance por concepto" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center" Margin="8,0,0,0"
-                      ToolTip="Muestra la cantidad ejecutada acumulada a la fecha de corte, el porcentaje de avance físico y el valor ejecutado a precio unitario."/>
-            </WrapPanel>
-          </DockPanel>
+          <StackPanel>
+            <DockPanel>
+              <Button DockPanel.Dock="Right" Content="＋ Capturar avance" Command="{Binding CaptureCommand}"
+                      Style="{StaticResource Primary}" Padding="16,8" MinHeight="38" VerticalAlignment="Center" Margin="12,0,0,0"/>
+              <WrapPanel VerticalAlignment="Center">
+                <TextBlock Text="Avance por concepto" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center" Margin="8,0,0,0"
+                        ToolTip="Muestra la cantidad ejecutada acumulada a la fecha de corte, el porcentaje de avance físico y el valor ejecutado a precio unitario."/>
+              </WrapPanel>
+            </DockPanel>
+            <TextBlock Text="{Binding CaptureGuidance}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,8,0,0"
+                       Visibility="{Binding HasCaptureGuidance, Converter={StaticResource BoolVisibility}}"/>
+          </StackPanel>
         </Border>
 
         <!-- Tabla de conceptos -->

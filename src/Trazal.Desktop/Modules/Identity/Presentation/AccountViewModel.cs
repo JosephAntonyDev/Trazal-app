@@ -18,7 +18,7 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
         private readonly Action changed;
         private readonly Action<bool> setWorkspaceBusy;
         private string mode = "login", email = "", password = "", confirmation = "", message = "";
-        private bool working, remember;
+        private bool working, remember, showPassword, isErrorMessage;
         public event Action ClearPasswords;
         public bool Configured { get; }
         public bool PendingConfiguration => !Configured;
@@ -31,15 +31,92 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
             : PasswordAvailable ? "Recibe un enlace en tu correo para elegir una nueva contraseña en el navegador."
             : session?.Current?.HasGoogleProvider == true ? "Accedes con Google. Tu contraseña se administra en tu cuenta de Google."
             : "Esta cuenta no tiene una contraseña de Trazal. Utiliza tu proveedor de acceso.";
+        public bool IsLoginMode => mode == "login";
         public bool IsRegistration => mode == "register";
+        public bool IsResetMode => mode == "reset";
         public bool HasPassword => mode != "reset";
+        public bool ShowPassword
+        {
+            get => showPassword;
+            set
+            {
+                if (Set(ref showPassword, value))
+                {
+                    Notify(nameof(HidePassword));
+                    Notify(nameof(PasswordToggleLabel));
+                }
+            }
+        }
+        public bool HidePassword => !ShowPassword;
+        public string PasswordToggleLabel => ShowPassword ? "Ocultar" : "Mostrar";
         public bool IsWorking => working;
         public bool CanEdit => !working;
         public bool Remember { get => remember; set => Set(ref remember, value); }
-        public string Email { get => email; set { Set(ref email, value); RefreshCommands(); } }
-        public string Password { set { password = value ?? ""; RefreshCommands(); } }
-        public string Confirmation { set { confirmation = value ?? ""; RefreshCommands(); } }
-        public string Message { get => message; private set => Set(ref message, value); }
+        public string Email
+        {
+            get => email;
+            set
+            {
+                if (Set(ref email, value ?? ""))
+                    NotifyValidation();
+            }
+        }
+        public string Password
+        {
+            get => password;
+            set
+            {
+                if (Set(ref password, value ?? ""))
+                    NotifyValidation();
+            }
+        }
+        public string Confirmation
+        {
+            get => confirmation;
+            set
+            {
+                if (Set(ref confirmation, value ?? ""))
+                    NotifyValidation();
+            }
+        }
+        public string ValidationMessage
+        {
+            get
+            {
+                if (!Configured || working || SignedIn) return "";
+                if (string.IsNullOrWhiteSpace(email))
+                    return "Escribe tu correo electrónico para continuar.";
+                if (!Credentials.IsEmail(email))
+                    return "Escribe un correo electrónico válido (ej. nombre@empresa.com).";
+                if (!HasPassword) return "";
+                if (string.IsNullOrEmpty(password))
+                    return "Escribe tu contraseña para continuar.";
+                if (password.Length > 4096)
+                    return "La contraseña excede la longitud máxima permitida.";
+                if (IsRegistration)
+                {
+                    if (password.Length < 8)
+                        return "La contraseña debe tener al menos 8 caracteres (llevas " + password.Length + ").";
+                    if (string.IsNullOrEmpty(confirmation))
+                        return "Confirma tu contraseña para habilitar «Crear cuenta».";
+                    if (password != confirmation)
+                        return "Las contraseñas no coinciden.";
+                }
+                return "";
+            }
+        }
+        public bool HasValidationMessage => !string.IsNullOrEmpty(ValidationMessage);
+        public string Message
+        {
+            get => message;
+            private set
+            {
+                if (Set(ref message, value ?? ""))
+                    Notify(nameof(HasMessage));
+            }
+        }
+        public bool HasMessage => !string.IsNullOrEmpty(Message);
+        public bool IsErrorMessage { get => isErrorMessage; private set => Set(ref isErrorMessage, value); }
         public string Title => SignedIn ? "Mi cuenta" : IsRegistration ? "Crear una cuenta" : mode == "reset" ? "Recuperar acceso" : "Iniciar sesión";
         public string SubmitLabel => working ? "Un momento…" : IsRegistration ? "Crear cuenta" : mode == "reset" ? "Enviar enlace" : "Iniciar sesión";
         public string SessionStatus => session?.NeedsOnlineCheck == true ? "Sesión pendiente de comprobar en línea"
@@ -47,6 +124,7 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
         public ICommand LoginMode { get; }
         public ICommand RegisterMode { get; }
         public ICommand ResetMode { get; }
+        public ICommand TogglePasswordVisibility { get; }
         public ICommand Submit { get; }
         public ICommand SignOut { get; }
         public ICommand Verify { get; }
@@ -63,12 +141,14 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
             LoginMode = new ActionCommand(_ => Switch("login"), _ => !working);
             RegisterMode = new ActionCommand(_ => Switch("register"), _ => !working);
             ResetMode = new ActionCommand(_ => Switch("reset"), _ => !working);
+            TogglePasswordVisibility = new ActionCommand(_ => ShowPassword = !ShowPassword, _ => !working);
             Submit = new ActionCommand(async _ => await Run(SubmitAsync), _ => CanSubmit());
-            SignOut = new ActionCommand(async _ => await Run(async () => { await session.SignOutAsync(CancellationToken.None); changed(); }), _ => SignedIn && !working);
-            Verify = new ActionCommand(async _ => await Run(async () => { await session.SendVerificationAsync(CancellationToken.None); Message = "Enlace enviado. Revisa tu correo y la carpeta de spam."; }), _ => SignedIn && !working);
+            SignOut = new ActionCommand(async _ => await Run(async () => { await session.SignOutAsync(CancellationToken.None); ClearSecretFields(); changed(); }), _ => SignedIn && !working);
+            Verify = new ActionCommand(async _ => await Run(async () => { await session.SendVerificationAsync(CancellationToken.None); IsErrorMessage = false; Message = "Enlace enviado. Revisa tu correo y la carpeta de spam."; }), _ => SignedIn && !working);
             ChangePassword = new ActionCommand(async _ => await Run(async () =>
             {
                 await session.SendPasswordChangeLinkAsync(CancellationToken.None);
+                IsErrorMessage = false;
                 Message = "Solicitud enviada. Revisa tu correo y spam; completa el cambio desde el enlace. Después vuelve a iniciar sesión si se solicita. Tus obras locales se conservan.";
             }), _ => Configured && PasswordAvailable && !working);
             RefreshIdentity = new ActionCommand(async _ => await Run(async () =>
@@ -82,8 +162,9 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
                 using (googleCancellation = new CancellationTokenSource())
                 {
                     Notify(nameof(WaitingForGoogle)); RefreshCommands();
+                    IsErrorMessage = false;
                     Message = "Completa el acceso en tu navegador. Después volverás a tu espacio en Trazal.";
-                    try { await session.AuthenticateGoogleAsync(google, remember, googleCancellation.Token); changed(); }
+                    try { await session.AuthenticateGoogleAsync(google, remember, googleCancellation.Token); ClearSecretFields(); changed(); }
                     finally { googleCancellation = null; Notify(nameof(WaitingForGoogle)); }
                 }
             }), _ => GoogleConfigured && SignedOut && !working);
@@ -96,33 +177,52 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
 
         private void Switch(string next)
         {
-            mode = next; Message = ""; ClearSecretFields();
-            Notify(nameof(IsRegistration)); Notify(nameof(HasPassword)); Notify(nameof(Title)); Notify(nameof(SubmitLabel));
+            mode = next; IsErrorMessage = false; Message = ""; ClearSecretFields();
+            Notify(nameof(IsLoginMode)); Notify(nameof(IsRegistration)); Notify(nameof(IsResetMode));
+            Notify(nameof(HasPassword)); Notify(nameof(Title)); Notify(nameof(SubmitLabel));
+            NotifyValidation();
         }
         private async Task SubmitAsync()
         {
             if (!HasPassword)
             {
                 await session.ResetPasswordAsync(email, CancellationToken.None);
+                IsErrorMessage = false;
                 Message = "Si el correo tiene una cuenta, recibirás un enlace para restablecer la contraseña.";
                 return;
             }
             await session.AuthenticateAsync(email, password, IsRegistration, remember, CancellationToken.None);
+            ClearSecretFields();
             changed();
         }
         private async Task Run(Func<Task> action)
         {
             if (working) return;
-            working = true; Message = ""; UpdateWorking();
+            working = true; IsErrorMessage = false; Message = ""; UpdateWorking();
             try { await action(); }
-            catch (OperationCanceledException) { Message = "Acceso con Google cancelado. Puedes intentarlo de nuevo."; }
-            catch (IdentityException ex) { Message = ex.Message; }
-            catch (ArgumentException ex) { Message = ex.Message; }
-            catch (Exception) { Message = "No se pudo completar la operación. Tus obras siguen guardadas en este equipo."; }
-            finally { working = false; ClearSecretFields(); UpdateWorking(); Notify(nameof(SessionStatus)); Notify(nameof(PasswordAvailable)); Notify(nameof(PasswordHint)); }
+            catch (OperationCanceledException) { IsErrorMessage = true; Message = "Acceso con Google cancelado. Puedes intentarlo de nuevo."; }
+            catch (IdentityException ex) { IsErrorMessage = true; Message = ex.Message; }
+            catch (ArgumentException ex) { IsErrorMessage = true; Message = ex.Message; }
+            catch (Exception) { IsErrorMessage = true; Message = "No se pudo completar la operación. Tus obras siguen guardadas en este equipo."; }
+            finally { working = false; UpdateWorking(); Notify(nameof(SessionStatus)); Notify(nameof(PasswordAvailable)); Notify(nameof(PasswordHint)); NotifyValidation(); }
         }
-        private void ClearSecretFields() { password = ""; confirmation = ""; ClearPasswords?.Invoke(); RefreshCommands(); }
-        private void UpdateWorking() { setWorkspaceBusy?.Invoke(working); Notify(nameof(IsWorking)); Notify(nameof(CanEdit)); Notify(nameof(SubmitLabel)); RefreshCommands(); }
+        private void ClearSecretFields()
+        {
+            ShowPassword = false;
+            password = "";
+            confirmation = "";
+            Notify(nameof(Password));
+            Notify(nameof(Confirmation));
+            ClearPasswords?.Invoke();
+            NotifyValidation();
+        }
+        private void NotifyValidation()
+        {
+            Notify(nameof(ValidationMessage));
+            Notify(nameof(HasValidationMessage));
+            RefreshCommands();
+        }
+        private void UpdateWorking() { setWorkspaceBusy?.Invoke(working); Notify(nameof(IsWorking)); Notify(nameof(CanEdit)); Notify(nameof(SubmitLabel)); NotifyValidation(); }
         private static void RefreshCommands() => CommandManager.InvalidateRequerySuggested();
     }
 }
