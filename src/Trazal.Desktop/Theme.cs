@@ -28,6 +28,9 @@ namespace Trazal.Desktop
             Set("Hover", dark ? "#343B30" : "#F4F5EC");
             Set("AccentSoft", dark ? "#423B20" : "#FBEDAA");
             Set("Danger", dark ? "#F0B198" : "#A23B29");
+            Set("DangerSoft", dark ? "#3B241E" : "#FAEAE6");
+            Set("Success", dark ? "#A6D48F" : "#3B6929");
+            Set("SuccessSoft", dark ? "#243621" : "#E5F0DF");
             Set("Disabled", dark ? "#383D35" : "#E5E6E1");
         }
         private static void Set(string key, string hex) => Application.Current.Resources[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));

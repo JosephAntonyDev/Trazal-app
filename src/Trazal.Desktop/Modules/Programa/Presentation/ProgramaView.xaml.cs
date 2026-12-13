@@ -67,24 +67,38 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
                 grid.Columns.RemoveAt(fixedColumnCount);
         }
 
+        private static readonly Brush DayTextBrush = FreezeBrush(Color.FromRgb(40, 40, 32));
+
+        private static Brush FreezeBrush(Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            return brush;
+        }
+
         private static DataGridTemplateColumn BuildDayColumn(DateTime date, bool progress)
         {
             var column = new DataGridTemplateColumn
             {
                 Header = date.ToString("dd-MMM", CultureInfo.GetCultureInfo("es-MX")),
-                Width = new DataGridLength(62),
-                MinWidth = 62,
+                HeaderStyle = Application.Current?.TryFindResource("TimelineColumnHeader") as Style,
+                Width = new DataGridLength(68),
+                MinWidth = 68,
                 CanUserSort = false
             };
             var cell = new FrameworkElementFactory(typeof(Border));
-            cell.SetValue(Border.HeightProperty, 20.0);
+            cell.SetValue(Border.HeightProperty, 22.0);
             cell.SetValue(Border.MarginProperty, new Thickness(2, 1, 2, 1));
-            cell.SetValue(Border.CornerRadiusProperty, new CornerRadius(2));
+            cell.SetValue(Border.PaddingProperty, new Thickness(3, 0, 3, 0));
+            cell.SetValue(Border.CornerRadiusProperty, new CornerRadius(3));
             cell.SetBinding(Border.BackgroundProperty, new Binding(".") { Converter = new ProgramDayBrushConverter(date, progress) });
             cell.SetBinding(ToolTipService.ToolTipProperty, new Binding(".") { Converter = new ProgramDayToolTipConverter(date, progress) });
 
             var text = new FrameworkElementFactory(typeof(TextBlock));
-            text.SetValue(TextBlock.FontSizeProperty, 10.0);
+            text.SetValue(TextBlock.FontSizeProperty, 10.5);
+            text.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+            text.SetValue(TextBlock.ForegroundProperty, DayTextBrush);
+            text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
             text.SetValue(TextBlock.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
             text.SetBinding(TextBlock.TextProperty, new Binding(".") { Converter = new PlannedQuantityTextConverter(date, progress) });

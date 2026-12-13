@@ -52,13 +52,15 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 TimelineGrid.Columns.RemoveAt(fixedColumnCount);
 
             if (viewModel == null) return;
+            var headerStyle = Application.Current?.TryFindResource("TimelineColumnHeader") as Style;
             foreach (var day in viewModel.TimelineDays)
             {
                 var column = new DataGridTemplateColumn
                 {
                     Header = day.Header,
-                    Width = new DataGridLength(62),
-                    MinWidth = 62,
+                    HeaderStyle = headerStyle,
+                    Width = new DataGridLength(76),
+                    MinWidth = 76,
                     CanUserSort = false
                 };
                 var cell = new FrameworkElementFactory(typeof(Border));

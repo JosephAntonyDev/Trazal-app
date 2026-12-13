@@ -44,13 +44,20 @@
           <TextBlock Text="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" FontWeight="SemiBold"/>
         </DataTemplate>
       </ControlTemplate.Resources>
-      <Border x:Name="PART_Root" Width="332" Padding="16" CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+      <Border x:Name="PART_Root" Width="332" Padding="16" Margin="4,0,8,10" CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <Border.Effect>
+          <DropShadowEffect BlurRadius="14" ShadowDepth="4" Opacity="0.14" Color="#000000"/>
+        </Border.Effect>
         <StackPanel>
           <Grid Margin="0,0,0,10">
             <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions>
-            <Button x:Name="PART_PreviousButton" Style="{StaticResource CalendarCell}" Content="‹" FontSize="26" AutomationProperties.Name="Mes anterior"/>
+            <Button x:Name="PART_PreviousButton" Style="{StaticResource CalendarCell}" AutomationProperties.Name="Mes anterior">
+              <Path Data="M 5.5,0.5 L 1,5 L 5.5,9.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="7" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Button>
             <Button x:Name="PART_HeaderButton" Grid.Column="1" Style="{StaticResource CalendarCell}" FontSize="16" FontWeight="SemiBold" ToolTip="Elegir mes o año"/>
-            <Button x:Name="PART_NextButton" Grid.Column="2" Style="{StaticResource CalendarCell}" Content="›" FontSize="26" AutomationProperties.Name="Mes siguiente"/>
+            <Button x:Name="PART_NextButton" Grid.Column="2" Style="{StaticResource CalendarCell}" AutomationProperties.Name="Mes siguiente">
+              <Path Data="M 1,0.5 L 5.5,5 L 1,9.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="7" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Button>
           </Grid>
           <Grid>
             <Grid x:Name="PART_MonthView">
@@ -88,18 +95,21 @@
     <Setter Property="FontSize" Value="16"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="HorizontalContentAlignment" Value="Left"/>
-    <Setter Property="Padding" Value="14,0"/>
+    <Setter Property="Padding" Value="12,0"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePickerTextBox">
       <Grid Background="Transparent">
         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
-        <ContentControl x:Name="PART_Watermark" Content="Selecciona una fecha" Margin="14,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsHitTestVisible="False" Visibility="Collapsed"/>
+        <ContentControl x:Name="PART_Watermark" Content="Selecciona una fecha" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Opacity="0.72" IsHitTestVisible="False" Visibility="Collapsed"/>
       </Grid>
-      <ControlTemplate.Triggers><Trigger Property="Text" Value=""><Setter TargetName="PART_Watermark" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+      <ControlTemplate.Triggers>
+        <Trigger Property="Text" Value=""><Setter TargetName="PART_Watermark" Property="Visibility" Value="Visible"/></Trigger>
+        <Trigger Property="Text" Value="{x:Null}"><Setter TargetName="PART_Watermark" Property="Visibility" Value="Visible"/></Trigger>
+      </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="DatePicker">
-    <Setter Property="MinHeight" Value="48"/>
-    <Setter Property="MinWidth" Value="190"/>
+    <Setter Property="MinHeight" Value="46"/>
+    <Setter Property="MinWidth" Value="156"/>
     <Setter Property="FontSize" Value="16"/>
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     <Setter Property="Background" Value="{DynamicResource Surface}"/>
@@ -108,19 +118,34 @@
     <Setter Property="SelectedDateFormat" Value="Short"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePicker">
       <Grid x:Name="PART_Root">
-        <Border x:Name="Frame" CornerRadius="7" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
-          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="48"/></Grid.ColumnDefinitions>
+        <Border x:Name="Frame" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="38"/></Grid.ColumnDefinitions>
             <DatePickerTextBox x:Name="PART_TextBox" Style="{StaticResource DateInput}" VerticalAlignment="Stretch"/>
-            <Button x:Name="PART_Button" Grid.Column="1" Style="{StaticResource CalendarCell}" Margin="3" MinWidth="40" ToolTip="Abrir calendario" AutomationProperties.Name="Abrir calendario">
-              <Path Data="M3,5 L21,5 L21,22 L3,22 Z M3,10 L21,10 M7,2 L7,7 M17,2 L17,7 M7,14 L9,14 M12,14 L14,14 M7,18 L9,18 M12,18 L14,18" Stroke="{DynamicResource Ink}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="22" Height="23" Stretch="Uniform"/>
+            <Button x:Name="PART_Button" Grid.Column="1" Style="{StaticResource CalendarCell}" Margin="2" MinHeight="28" MinWidth="32" ToolTip="Abrir calendario" AutomationProperties.Name="Abrir calendario">
+              <Path x:Name="CalendarIcon" Data="M3,5 L21,5 L21,22 L3,22 Z M3,10 L21,10 M7,2 L7,7 M17,2 L17,7 M7,14 L9,14 M12,14 L14,14 M7,18 L9,18 M12,18 L14,18" Stroke="{DynamicResource Muted}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="18" Height="18" Stretch="Uniform"/>
             </Button>
           </Grid>
         </Border>
-        <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}" VerticalOffset="6" AllowsTransparency="True" StaysOpen="False" Focusable="False" IsOpen="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"/>
+        <Border x:Name="FocusRing" CornerRadius="6" BorderBrush="#A68E22" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False"/>
+        <Popup x:Name="PART_Popup" Placement="Bottom" PlacementTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}" HorizontalOffset="-4" VerticalOffset="4" AllowsTransparency="True" StaysOpen="False" Focusable="False" IsOpen="{Binding IsDropDownOpen,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}"/>
       </Grid>
       <ControlTemplate.Triggers>
-        <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Yellow}"/></Trigger>
-        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Frame" Property="Opacity" Value="0.5"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True">
+          <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource Muted}"/>
+          <Setter TargetName="CalendarIcon" Property="Stroke" Value="{DynamicResource Ink}"/>
+        </Trigger>
+        <Trigger Property="IsDropDownOpen" Value="True">
+          <Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="CalendarIcon" Property="Stroke" Value="{DynamicResource Ink}"/>
+        </Trigger>
+        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+          <Setter TargetName="FocusRing" Property="Visibility" Value="Visible"/>
+          <Setter TargetName="CalendarIcon" Property="Stroke" Value="{DynamicResource Ink}"/>
+        </Trigger>
+        <Trigger Property="IsEnabled" Value="False">
+          <Setter TargetName="Frame" Property="Background" Value="{DynamicResource Disabled}"/>
+          <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        </Trigger>
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>

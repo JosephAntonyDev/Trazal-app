@@ -105,6 +105,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         private DateTime? timelineStartDate;
         private DateTime? timelineEndDate;
         private string timelineMessage = "Selecciona una obra para ver su calendario diario.";
+        private string activeTab = "concepts";
 
         public ObservableCollection<AvanceConceptRow> ConceptRows { get; } = new ObservableCollection<AvanceConceptRow>();
         public ObservableCollection<AvanceHistoryRow> HistoryEntries { get; } = new ObservableCollection<AvanceHistoryRow>();
@@ -154,6 +155,12 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public bool IsFrozen => selectedWork != null && store.IsFrozen(selectedWork.Id);
 
         public string FreezeStatus => IsFrozen ? "🔒 Programa fijo" : "Borrador · sin fijar";
+        public string CaptureGuidance => !HasWork ? ""
+            : Empty ? ""
+            : !IsFrozen ? "Fija primero el programa de obra en la sección «Programa» para habilitar la captura de avances."
+            : ConceptRows.All(r => r.ExecutedQuantity >= r.TotalQuantity) ? "Todos los conceptos de esta obra ya completaron el 100 % contratado."
+            : "";
+        public bool HasCaptureGuidance => !string.IsNullOrEmpty(CaptureGuidance);
 
         public bool HasWork => selectedWork != null;
         public bool HasConcepts => ConceptRows.Count > 0;
@@ -161,23 +168,58 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public bool HasHistory => HistoryEntries.Count > 0;
         public bool EmptyHistory => HistoryEntries.Count == 0;
         public bool HasMultipleWorks => works.Count > 1;
+        public bool HasSingleWork => selectedWork != null && works.Count <= 1;
         public bool TimelineReady => HasWork && ConceptRows.Count > 0 && TimelineDays.Count > 0;
         public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
+
+        public bool IsConceptsTab => activeTab == "concepts";
+        public bool IsCalendarTab => activeTab == "calendar";
+        public bool IsHistoryTab => activeTab == "history";
+        public string ConceptsTabLabel => "Avance por concepto (" + ConceptRows.Count + ")";
+        public string CalendarTabLabel => "Calendario diario" + (TimelineDays.Count > 0 ? " (" + TimelineDays.Count + " días)" : "");
+        public string HistoryTabLabel => "Historial de mediciones (" + HistoryEntries.Count + ")";
+
+        private decimal TotalBudgetValue => ConceptRows.Sum(r => r.Concept.Amount);
+        private decimal TotalExecutedValue => ConceptRows.Sum(r => r.Concept.Quantity > 0 ? Budget.Round(r.Concept.Amount * r.ExecutedQuantity / r.Concept.Quantity) : 0m);
+        public string GlobalPercentDisplay => TotalBudgetValue > 0
+            ? Math.Min(100m, Math.Round(TotalExecutedValue / TotalBudgetValue * 100m, 1)).ToString("0.#", CultureInfo.GetCultureInfo("es-MX")) + " %"
+            : "0 %";
+        public double GlobalProgressBarWidth => TotalBudgetValue > 0
+            ? Math.Max(0d, Math.Min(160d, (double)(TotalExecutedValue / TotalBudgetValue) * 160d))
+            : 0d;
+        public string TotalExecutedDisplay => ShellViewModel.Money(TotalExecutedValue);
+        public string TotalBudgetNote => "de " + ShellViewModel.Money(TotalBudgetValue) + " presupuestados sin IVA";
+        public string CompletedConceptsDisplay => ConceptRows.Count(r => r.ExecutedQuantity >= r.TotalQuantity) + " de " + ConceptRows.Count;
 
         public ICommand CaptureCommand { get; }
         public ICommand EditWorkCommand { get; }
         public ICommand RefreshCommand { get; }
+        public ICommand ShowConceptsTab { get; }
+        public ICommand ShowCalendarTab { get; }
+        public ICommand ShowHistoryTab { get; }
 
         public AvanceRealViewModel(ShellViewModel shell, LocalStore store)
         {
             this.shell = shell;
             this.store = store;
 
-            CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null));
+            CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null), _ => IsFrozen && HasConcepts && ConceptRows.Any(r => r.ExecutedQuantity < r.TotalQuantity));
             EditWorkCommand = new ActionCommand(_ => { if (selectedWork != null) shell.EditWork(selectedWork); }, _ => selectedWork != null);
             RefreshCommand = new ActionCommand(_ => Reload());
+            ShowConceptsTab = new ActionCommand(_ => SetActiveTab("concepts"));
+            ShowCalendarTab = new ActionCommand(_ => SetActiveTab("calendar"));
+            ShowHistoryTab = new ActionCommand(_ => SetActiveTab("history"));
 
             Reload();
+        }
+
+        private void SetActiveTab(string tab)
+        {
+            if (activeTab == tab) return;
+            activeTab = tab;
+            Notify(nameof(IsConceptsTab));
+            Notify(nameof(IsCalendarTab));
+            Notify(nameof(IsHistoryTab));
         }
 
         public void Reload()
@@ -231,6 +273,18 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 Notify(nameof(EmptyHistory));
                 Notify(nameof(TimelineReady));
                 Notify(nameof(TimelineMessage));
+                Notify(nameof(HasSingleWork));
+                Notify(nameof(ConceptsTabLabel));
+                Notify(nameof(CalendarTabLabel));
+                Notify(nameof(HistoryTabLabel));
+                Notify(nameof(GlobalPercentDisplay));
+                Notify(nameof(GlobalProgressBarWidth));
+                Notify(nameof(TotalExecutedDisplay));
+                Notify(nameof(TotalBudgetNote));
+                Notify(nameof(CompletedConceptsDisplay));
+                Notify(nameof(CaptureGuidance));
+                Notify(nameof(HasCaptureGuidance));
+                CommandManager.InvalidateRequerySuggested();
                 return;
             }
 
@@ -250,7 +304,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                     ExecutedQuantity = actualQty,
                     ActualDates = actualDates,
                     RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(p => p.Date.Date)),
-                    Capture = new ActionCommand(_ => shell.CaptureAvance(this, c))
+                    Capture = new ActionCommand(_ => shell.CaptureAvance(this, c), _ => IsFrozen && actualQty < c.Quantity)
                 });
             }
 
@@ -270,6 +324,18 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             Notify(nameof(EmptyHistory));
             Notify(nameof(TimelineReady));
             Notify(nameof(TimelineMessage));
+            Notify(nameof(HasSingleWork));
+            Notify(nameof(ConceptsTabLabel));
+            Notify(nameof(CalendarTabLabel));
+            Notify(nameof(HistoryTabLabel));
+            Notify(nameof(GlobalPercentDisplay));
+            Notify(nameof(GlobalProgressBarWidth));
+            Notify(nameof(TotalExecutedDisplay));
+            Notify(nameof(TotalBudgetNote));
+            Notify(nameof(CompletedConceptsDisplay));
+            Notify(nameof(CaptureGuidance));
+            Notify(nameof(HasCaptureGuidance));
+            CommandManager.InvalidateRequerySuggested();
         }
 
         private void RebuildTimelineDays()

@@ -25,7 +25,7 @@ namespace Trazal.Desktop
         public string Code => Concept.Code;
         public string Description => Concept.Description;
         public string Unit => Concept.Unit;
-        public string PlannedPeriod => Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public string PlannedPeriod => Concept.PlannedStartDate.ToString("dd/MM/yy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Concept.PlannedEndDate.ToString("dd/MM/yy", CultureInfo.GetCultureInfo("es-MX"));
         public decimal Quantity => Concept.Quantity;
         public decimal Scheduled { get; set; }
         public decimal Planned { get; set; }
@@ -33,7 +33,7 @@ namespace Trazal.Desktop
         public decimal Percent => Quantity > 0 ? Actual / Quantity * 100 : 0;
         public decimal PlannedPercent => Quantity > 0 ? Planned / Quantity * 100 : 0;
         public string State => Actual == Quantity ? "Completado · 100 %" : Actual > Planned ? "Adelantado" : Actual < Planned ? "Atrasado" : "Conforme al programa";
-        public string Coverage => Scheduled == Quantity ? "Completo" : Scheduled > Quantity ? "Excede cantidad" : "Pendiente de distribuir";
+        public string Coverage => Scheduled == Quantity ? "Completo" : Scheduled > Quantity ? "Excede" : "Pendiente";
         public decimal PlannedQuantityOn(DateTime date) => PlanDays.Where(day => day.Date.Date == date.Date).Sum(day => day.Quantity);
 
         public TimelineCellState ProgressStateOn(DateTime date)
@@ -87,10 +87,26 @@ namespace Trazal.Desktop
         public bool WorkSelectorVisible => allowWorkSelection && works.Count > 1;
         public bool IsProgress { get; }
         public bool IsPlan => !IsProgress;
-        public bool Frozen { get => frozen; private set { if (Set(ref frozen, value)) { Notify(nameof(Editable)); Notify(nameof(State)); } } }
+        public bool Frozen
+        {
+            get => frozen;
+            private set
+            {
+                if (Set(ref frozen, value))
+                {
+                    Notify(nameof(Editable));
+                    Notify(nameof(State));
+                    Notify(nameof(CompactStatus));
+                    Notify(nameof(ActionGuidance));
+                    Notify(nameof(HasActionGuidance));
+                }
+            }
+        }
         public bool Editable => !Frozen && IsPlan;
         public string Title => IsProgress ? "Avance real" : "Programa de obra";
         public string State => Frozen ? "Programa fijado · línea base protegida" : "Borrador · completa la distribución de cada concepto";
+        public string CompactStatus => (Frozen ? "🔒 Programa fijado · " : "Borrador · ") +
+            (Rows == null ? "" : Rows.Count(row => row.Scheduled == row.Quantity) + " de " + Rows.Count + (Rows.Count == 1 ? " concepto completo" : " conceptos completos"));
         public DateTime? Cut
         {
             get => cut;
@@ -118,15 +134,64 @@ namespace Trazal.Desktop
                 if (Set(ref selected, value))
                 {
                     Notify(nameof(Days));
+                    Notify(nameof(DaysEmpty));
                     Notify(nameof(History));
+                    Notify(nameof(HistoryEmpty));
                     Notify(nameof(Detail));
+                    Notify(nameof(SelectedSubdetail));
+                    Notify(nameof(ActionGuidance));
+                    Notify(nameof(HasActionGuidance));
                     CommandManager.InvalidateRequerySuggested();
                 }
             }
         }
         public List<PlannedDay> Days => plan.Where(day => day.ConceptId == Selected?.Concept.Id).OrderBy(day => day.Date).ToList();
+        public bool DaysEmpty => Days.Count == 0;
         public List<ProgressEntry> History => progress.Where(entry => entry.ConceptId == Selected?.Concept.Id).OrderByDescending(entry => entry.Date).ToList();
-        public string Detail => Selected == null ? "Selecciona un concepto para ver su detalle." : Selected.Code + " · " + Selected.Quantity.ToString("0.####") + " " + Selected.Unit + " contratados";
+        public bool HistoryEmpty => History.Count == 0;
+        public string Detail => Selected == null ? "Selecciona un concepto en la tabla" : Selected.Code + " · " + Selected.Quantity.ToString("#,##0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + Selected.Unit + " contratados";
+        public string SelectedSubdetail
+        {
+            get
+            {
+                if (Selected == null) return "Haz clic en una fila de la tabla para consultar o ajustar su desglose diario.";
+                if (IsProgress)
+                    return "Ejecutado al corte: " + Selected.Actual.ToString("#,##0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + Selected.Unit + " (" + Selected.Percent.ToString("0.##", CultureInfo.GetCultureInfo("es-MX")) + " %)";
+                var remaining = Selected.Quantity - Selected.Scheduled;
+                return remaining == 0m
+                    ? "Distribución completa (" + Selected.Scheduled.ToString("#,##0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + Selected.Unit + ")"
+                    : "Distribuido: " + Selected.Scheduled.ToString("#,##0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + Selected.Unit + " · Pendiente: " + remaining.ToString("#,##0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + Selected.Unit;
+            }
+        }
+        public string ActionGuidance
+        {
+            get
+            {
+                if (Empty) return "";
+                if (Editable)
+                {
+                    if (Selected == null)
+                        return "Selecciona un concepto en la tabla para distribuir fechas o agregar días.";
+                    var pending = Rows.Count(row => row.Scheduled != row.Quantity);
+                    return pending > 0
+                        ? "Completa la distribución de " + pending + (pending == 1 ? " concepto pendiente" : " conceptos pendientes") + " para habilitar «Fijar programa»."
+                        : "";
+                }
+                if (IsProgress)
+                {
+                    if (!Frozen)
+                        return "Fija primero el programa de obra (en «Ver programa») para habilitar «Registrar avance».";
+                    if (!Cut.HasValue)
+                        return "Selecciona una fecha de corte para habilitar «Registrar avance».";
+                    if (Selected == null)
+                        return "Selecciona un concepto en la tabla para registrar su avance.";
+                    if (Selected.Actual >= Selected.Quantity)
+                        return "El concepto seleccionado ya alcanzó el 100 % contratado al corte.";
+                }
+                return "";
+            }
+        }
+        public bool HasActionGuidance => !string.IsNullOrEmpty(ActionGuidance);
         public string Summary => Rows == null ? "" : Rows.Count + (Rows.Count == 1 ? " concepto · " : " conceptos · ") + Rows.Count(row => row.Scheduled == row.Quantity) + " con programa completo";
         public string Totals
         {
@@ -241,7 +306,16 @@ namespace Trazal.Desktop
             Notify(nameof(Empty));
             Notify(nameof(TimelineUnavailable));
             Notify(nameof(Summary));
+            Notify(nameof(CompactStatus));
             Notify(nameof(Totals));
+            Notify(nameof(Days));
+            Notify(nameof(DaysEmpty));
+            Notify(nameof(History));
+            Notify(nameof(HistoryEmpty));
+            Notify(nameof(Detail));
+            Notify(nameof(SelectedSubdetail));
+            Notify(nameof(ActionGuidance));
+            Notify(nameof(HasActionGuidance));
             CommandManager.InvalidateRequerySuggested();
         }
     }
