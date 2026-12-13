@@ -20,9 +20,16 @@ namespace Trazal.Desktop
         }
         private void OpenBackupOptions()
         {
-            var e=new Editor{Title="Respaldos locales",SaveLabel="Continuar",Help="El respaldo incluye todas las obras, avances, gastos y el perfil. Guárdalo fuera de este equipo para protegerlo ante una falla del disco."};
-            e.Add("operation","¿Qué deseas hacer? *",choices:new[]{"Guardar una copia","Restaurar un respaldo"},placeholder:"Selecciona una opción");
-            e.Configure(()=>{if(e.Value("operation")=="")throw new ArgumentException("Selecciona una opción.");},()=>{Dialog=null;if(e.Value("operation")=="Guardar una copia")Backup.Execute(null);else RestoreBackup.Execute(null);},()=>Dialog=null,false);Dialog=e;
+            var e = new Editor
+            {
+                Section = "TRAZAL / RESPALDOS",
+                Title = "Respaldos locales",
+                SaveLabel = "Continuar",
+                Help = "El respaldo incluye todas las obras, avances, gastos y el perfil. Guárdalo fuera de este equipo para protegerlo ante una falla del disco."
+            };
+            e.Add("operation", "¿Qué deseas hacer? *", choices: new[] { "Guardar una copia", "Restaurar un respaldo" }, placeholder: "Selecciona una opción");
+            e.Configure(() => { if (e.Value("operation") == "") throw new ArgumentException("Selecciona una operación para continuar."); }, () => { Dialog = null; if (e.Value("operation") == "Guardar una copia") Backup.Execute(null); else RestoreBackup.Execute(null); }, () => Dialog = null, false);
+            Dialog = e;
         }
         public async Task ExportReport(Work work,DateTime cut,bool pdf)
         {
@@ -48,9 +55,16 @@ namespace Trazal.Desktop
             try
             {
                 pendingRestore?.Dispose();pendingRestore=await Task.Run(()=>store.PrepareRestore(picker.FileName));
-                var e=new Editor{Title="Restaurar respaldo",SaveLabel="Restaurar",Help="Reemplaza TODAS las obras, avances, gastos y el perfil local. No combina datos. Se guardará una copia automática del estado actual en la carpeta de datos de Trazal."};
-                e.Add("confirm",pendingRestore.SourceName+"\n"+pendingRestore.Summary+"\nPerfil: "+pendingRestore.Owner+"\n\nReemplazará TODAS las obras y el perfil. Se guardará una copia automática de tus datos actuales.\n\nConfirmación *",choices:new[]{"Reemplazar los datos actuales con este respaldo"},placeholder:"Revisa el contenido y confirma");
-                e.Configure(()=>{if(string.IsNullOrEmpty(e.Value("confirm")))throw new ArgumentException("Confirma el reemplazo.");},()=>{
+                var e = new Editor
+                {
+                    Section = "TRAZAL / RESTAURAR RESPALDO",
+                    Title = "Restaurar respaldo",
+                    SaveLabel = "Restaurar",
+                    SummaryText = pendingRestore.SourceName + "\n" + pendingRestore.Summary + "\nPerfil: " + pendingRestore.Owner + "\n\nReemplazará todas las obras y el perfil actual (se guardará una copia automática previa).",
+                    Help = "Reemplaza TODAS las obras, avances, gastos y el perfil local. No combina datos. Se guardará una copia automática del estado actual en la carpeta de datos de Trazal."
+                };
+                e.Add("confirm", "Confirmación *", choices: new[] { "Reemplazar los datos actuales con este respaldo" }, placeholder: "Revisa el resumen y confirma el reemplazo");
+                e.Configure(() => { if (string.IsNullOrEmpty(e.Value("confirm"))) throw new ArgumentException("Selecciona la confirmación para restaurar este respaldo."); }, () => {
                     var saved=store.Restore(pendingRestore);pendingRestore.Dispose();pendingRestore=null;
                     profile=store.GetProfile();Notify(nameof(Welcome));Notify(nameof(Initials));theme=store.GetSetting("theme","Sistema");Theme.Apply(theme);Notify(nameof(ThemeName));Dialog=null;OpenHome();Status="Restauración completa. Copia anterior: "+saved;
                 },()=>{pendingRestore?.Dispose();pendingRestore=null;Dialog=null;Status="Restauración cancelada. Tus datos siguen intactos.";},false);

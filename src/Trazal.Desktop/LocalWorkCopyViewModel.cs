@@ -35,8 +35,35 @@ namespace Trazal.Desktop
         public string Destination { get; }
         public bool Empty => Rows.Count == 0;
         public bool CanEdit => !working && !completed;
-        public bool Confirmed { get => confirmed; set { if (Set(ref confirmed, value)) CommandManager.InvalidateRequerySuggested(); } }
+        public bool Confirmed
+        {
+            get => confirmed;
+            set
+            {
+                if (Set(ref confirmed, value))
+                {
+                    Notify(nameof(BlockingReason));
+                    Notify(nameof(HasBlockingReason));
+                    CommandManager.InvalidateRequerySuggested();
+                }
+            }
+        }
         public string Summary => Rows.Count(r => r.Include) + " seleccionadas · " + Rows.Count(r => !r.Available) + " ya presentes";
+        public string BlockingReason
+        {
+            get
+            {
+                if (!CanEdit || Empty) return "";
+                if (!identityIsCurrent())
+                    return "Tu sesión cambió o requiere comprobación en línea. Vuelve a Mi cuenta.";
+                if (!Rows.Any(r => r.Available))
+                    return "Todas las obras de tu espacio local ya están presentes en esta cuenta.";
+                if (!Rows.Any(r => r.Include))
+                    return "Selecciona al menos una obra disponible para habilitar «Copiar seleccionadas».";
+                return Confirmed ? "" : "Marca la casilla de confirmación para habilitar «Copiar seleccionadas».";
+            }
+        }
+        public bool HasBlockingReason => !string.IsNullOrEmpty(BlockingReason);
         public string Result { get => result; private set { Set(ref result, value); Notify(nameof(HasResult)); } }
         public bool HasResult => Result.Length > 0;
         public string BackupPath { get => backupPath; private set { Set(ref backupPath, value); Notify(nameof(HasBackup)); } }
@@ -51,7 +78,7 @@ namespace Trazal.Desktop
             Destination = "Destino: " + email;
             var existing = new HashSet<string>(target.GetWorks().Select(w => w.Id));
             Rows = prepared.Works.Select(w => new LocalWorkCopyRow(w, !existing.Contains(w.Id))).ToList();
-            foreach (var row in Rows) row.PropertyChanged += (_, __) => { Notify(nameof(Summary)); CommandManager.InvalidateRequerySuggested(); };
+            foreach (var row in Rows) row.PropertyChanged += (_, __) => { Notify(nameof(Summary)); Notify(nameof(BlockingReason)); Notify(nameof(HasBlockingReason)); CommandManager.InvalidateRequerySuggested(); };
             Copy = new ActionCommand(async _ => await CopyAsync(), _ => CanCopy());
             SelectAll = new ActionCommand(_ => { foreach (var row in Rows) row.Include = true; }, _ => CanEdit && Rows.Any(r => r.Available));
             Clear = new ActionCommand(_ => { foreach (var row in Rows) row.Include = false; }, _ => CanEdit && Rows.Any(r => r.Include));
@@ -62,7 +89,7 @@ namespace Trazal.Desktop
         {
             if (!CanCopy()) return;
             var selected = Rows.Where(r => r.Include).Select(r => r.Work.Id).ToArray();
-            working = true; setBusy(true); Notify(nameof(CanEdit)); CommandManager.InvalidateRequerySuggested();
+            working = true; setBusy(true); Notify(nameof(CanEdit)); Notify(nameof(BlockingReason)); Notify(nameof(HasBlockingReason)); CommandManager.InvalidateRequerySuggested();
             Result = "Preparando respaldo y copiando las obras seleccionadas…";
             try
             {
@@ -73,7 +100,7 @@ namespace Trazal.Desktop
                 Result = copied.Copied + " obras copiadas · " + copied.Skipped + " ya presentes. Las originales siguen en tu espacio local. Puedes abrir tus obras ahora; para enviarlas a la nube, usa Sincronización.";
             }
             catch (Exception) { Result = "No se pudo completar la copia. No se agregaron obras parcialmente y los originales siguen intactos. Puedes volver a intentarlo."; }
-            finally { working = false; setBusy(false); Notify(nameof(CanEdit)); CommandManager.InvalidateRequerySuggested(); }
+            finally { working = false; setBusy(false); Notify(nameof(CanEdit)); Notify(nameof(BlockingReason)); Notify(nameof(HasBlockingReason)); CommandManager.InvalidateRequerySuggested(); }
         }
         public void Dispose() { prepared.Dispose(); }
     }

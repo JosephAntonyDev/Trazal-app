@@ -38,22 +38,43 @@ namespace Trazal.Desktop
         private readonly Work work;
         private List<CatalogSheet> sheets=new List<CatalogSheet>();
         private CatalogSheet sheet;
-        private string fileName="Selecciona un archivo .xlsx o .xls",error="",header="1",first="2",last="";
+        private string fileName="Selecciona un archivo .xlsx o .xls",error="",header="1",first="2",last="",rowInputWarning="";
         private bool nextRow,busy,reviewed;
         public string Title=>work.Title;
         public string FileName{get=>fileName;private set=>Set(ref fileName,value);}
-        public string Error{get=>error;private set=>Set(ref error,value);}
+        public string Error{get=>error;private set{if(Set(ref error,value)){Notify(nameof(HasError));NotifyBlocking();}}}
+        public bool HasError=>!string.IsNullOrEmpty(Error);
+        public string RowInputWarning{get=>rowInputWarning;set{if(Set(ref rowInputWarning,value??""))Notify(nameof(HasRowInputWarning));}}
+        public bool HasRowInputWarning=>!string.IsNullOrEmpty(RowInputWarning);
         public List<CatalogSheet> Sheets=>sheets;
-        public CatalogSheet Sheet{get=>sheet;set{if(Set(ref sheet,value)){Detect();}}}
+        public CatalogSheet Sheet{get=>sheet;set{if(Set(ref sheet,value)){Notify(nameof(SheetRangeHelp));Notify(nameof(HasSheetRangeHelp));Detect();NotifyBlocking();}}}
+        public string SheetRangeHelp=>Sheet==null?"":"Hoja con "+Sheet.Rows.Count+(Sheet.Rows.Count==1?" fila disponible.":" filas disponibles.");
+        public bool HasSheetRangeHelp=>!string.IsNullOrEmpty(SheetRangeHelp);
         public ObservableCollection<ImportColumn> Columns{get;}=new ObservableCollection<ImportColumn>();
         public ObservableCollection<ImportRow> Rows{get;}=new ObservableCollection<ImportRow>();
         public string Header{get=>header;set{if(Set(ref header,value)){SetColumns();InvalidatePreview();}}}
         public string First{get=>first;set{if(Set(ref first,value))InvalidatePreview();}}
         public string Last{get=>last;set{if(Set(ref last,value))InvalidatePreview();}}
         public bool PriceNextRow{get=>nextRow;set{if(Set(ref nextRow,value))InvalidatePreview();}}
-        public bool Reviewed{get=>reviewed;set{Set(ref reviewed,value);CommandManager.InvalidateRequerySuggested();}}
+        public bool Reviewed{get=>reviewed;set{if(Set(ref reviewed,value)){NotifyBlocking();CommandManager.InvalidateRequerySuggested();}}}
         public bool Ready=>!busy;
         public string Summary=>Rows.Count==0 ? "Prepara la vista previa para revisar las filas." : Rows.Count(r=>r.Include)+" seleccionadas · "+Rows.Count(r=>!r.Include)+" omitidas · "+Rows.Count(r=>r.Include&&r.Error!="")+" con errores · Subtotal válido: "+ShellViewModel.Money(Rows.Where(r=>r.Include&&r.Error=="").Sum(r=>r.Concept.Amount));
+        public string PreviewBlockingReason=>busy?"":PreviewValidationError();
+        public bool HasPreviewBlockingReason=>!string.IsNullOrEmpty(PreviewBlockingReason);
+        public string ImportBlockingReason
+        {
+            get
+            {
+                if(busy||HasError)return "";
+                if(Rows.Count==0)return Sheet!=null&&!HasPreviewBlockingReason?"Pulsa «Preparar vista previa» para revisar las filas antes de importar.":"";
+                var selectedCount=Rows.Count(r=>r.Include);
+                if(selectedCount==0)return "Marca al menos una fila en la columna «Incluir» para habilitar «Importar selección».";
+                var invalidCount=Rows.Count(r=>r.Include&&!string.IsNullOrEmpty(r.Error));
+                if(invalidCount>0)return (invalidCount==1?"Hay 1 fila seleccionada con error. ":"Hay "+invalidCount+" filas seleccionadas con errores. ")+"Desmárcalas en «Incluir» o corrige el archivo Excel.";
+                return Reviewed?"":"Marca la casilla de confirmación para habilitar «Importar selección».";
+            }
+        }
+        public bool HasImportBlockingReason=>!string.IsNullOrEmpty(ImportBlockingReason);
         public ICommand Choose{get;}
         public ICommand Preview{get;}
         public ICommand Import{get;}
@@ -62,19 +83,39 @@ namespace Trazal.Desktop
         {
             this.shell=shell;this.store=store;this.work=work;
             Choose=new ActionCommand(async _=>await ChooseFile(),_=>!busy);
-            Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&Sheet!=null);
+            Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&string.IsNullOrEmpty(PreviewValidationError()));
             Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&Rows.Any(r=>r.Include)&&Rows.All(r=>!r.Include||r.Error==""));
             Back=new ActionCommand(_=>shell.OpenWork(work),_=>!busy);
+        }
+        private string PreviewValidationError()
+        {
+            if(Sheet==null)return "Elige un archivo Excel (.xlsx o .xls) para habilitar «Preparar vista previa».";
+            if(Sheet.Rows.Count==0)return "La hoja seleccionada no contiene filas para importar.";
+            int h,from,to;
+            if(!int.TryParse(Header,out h)||h<1||h>Sheet.Rows.Count)return "La fila del encabezado debe estar entre 1 y "+Sheet.Rows.Count+".";
+            if(!int.TryParse(First,out from)||from<1||from>Sheet.Rows.Count)return "La primera fila de datos debe estar entre 1 y "+Sheet.Rows.Count+".";
+            if(!int.TryParse(Last,out to)||to<from||to>Sheet.Rows.Count)return "La última fila debe estar entre "+from+" y "+Sheet.Rows.Count+".";
+            var cols=Columns.Select(c=>c.Index).ToArray();
+            if(cols.Length!=5||cols.Any(c=>c<0))return "Asigna las cinco columnas obligatorias del catálogo.";
+            if(cols.Distinct().Count()!=5)return "Cada campo obligatorio debe usar una columna distinta de Excel.";
+            return "";
+        }
+        private void NotifyBlocking()
+        {
+            Notify(nameof(PreviewBlockingReason));
+            Notify(nameof(HasPreviewBlockingReason));
+            Notify(nameof(ImportBlockingReason));
+            Notify(nameof(HasImportBlockingReason));
         }
         private async Task ChooseFile()
         {
             var picker=new OpenFileDialog{Title="Seleccionar catálogo de conceptos",Filter="Libro de Excel (*.xlsx;*.xls)|*.xlsx;*.xls",CheckFileExists=true};
             if(picker.ShowDialog()!=true)return;
             InvalidatePreview();
-            busy=true;Notify(nameof(Ready));CommandManager.InvalidateRequerySuggested();Error="Leyendo archivo…";
+            busy=true;Notify(nameof(Ready));NotifyBlocking();CommandManager.InvalidateRequerySuggested();Error="Leyendo archivo…";
             try{var loaded=await Task.Run(()=>ExcelCatalog.Read(picker.FileName));sheets=loaded;Notify(nameof(Sheets));FileName=Path.GetFileName(picker.FileName);Sheet=sheets.FirstOrDefault();Error="";}
             catch(Exception ex){Error="No se pudo leer el archivo: "+ex.Message;}
-            finally{busy=false;Notify(nameof(Ready));CommandManager.InvalidateRequerySuggested();}
+            finally{busy=false;Notify(nameof(Ready));NotifyBlocking();CommandManager.InvalidateRequerySuggested();}
         }
         // Also used by integration tests: same workflow as the file picker.
         public void LoadSheets(List<CatalogSheet> source){sheets=source;Notify(nameof(Sheets));Sheet=sheets.FirstOrDefault();}
@@ -101,7 +142,7 @@ namespace Trazal.Desktop
             }
         }
         private static string Letter(int i){var s="";for(i++;i>0;i=(i-1)/26)s=(char)('A'+(i-1)%26)+s;return s;}
-        private void InvalidatePreview(){Rows.Clear();Reviewed=false;Error="";Notify(nameof(Summary));}
+        private void InvalidatePreview(){Rows.Clear();Reviewed=false;Error="";Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();}
         public void BuildPreview()
         {
             InvalidatePreview();
@@ -119,11 +160,11 @@ namespace Trazal.Desktop
                     row.Include=!string.IsNullOrWhiteSpace(row.Code);
                     try{row.Concept=ExcelCatalog.Parse(Sheet,i,cols,PriceNextRow,work.Id);row.Concept.PlannedStartDate=work.StartDate;row.Concept.PlannedEndDate=work.EndDate;if(existing.Contains(row.Code))row.Error="La clave ya existe en esta obra.";}
                     catch(ArgumentException ex){row.Error=ex.Message;}
-                    row.PropertyChanged+=(_,__)=>{Reviewed=false;Notify(nameof(Summary));};Rows.Add(row);
+                    row.PropertyChanged+=(_,__)=>{Reviewed=false;Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();};Rows.Add(row);
                 }
                 foreach(var group in Rows.Where(r=>!string.IsNullOrWhiteSpace(r.Code)).GroupBy(r=>r.Code,StringComparer.OrdinalIgnoreCase).Where(g=>g.Count()>1))
                     foreach(var row in group)row.Error="Clave repetida en el archivo. Corrige el Excel antes de importar.";
-                Notify(nameof(Summary));CommandManager.InvalidateRequerySuggested();
+                Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();
             }
             catch(Exception ex){Error=ex.Message;}
         }

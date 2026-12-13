@@ -13,6 +13,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
         private readonly LocalStore store;
         private DateTime? cutDate = DateTime.Today;
         private Work selectedWork;
+        private decimal selectedWorkBudget;
 
         public ObservableCollection<Expense> Items { get; } = new ObservableCollection<Expense>();
         public string[] WorkTitles { get; private set; } = new string[0];
@@ -38,11 +39,25 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
                 if (Set(ref cutDate, value)) RefreshData();
             }
         }
-        public string SubtotalDisplay => ShellViewModel.Money(Items.Sum(expense => expense.Amount));
+        public decimal SubtotalValue => Items.Sum(expense => expense.Amount);
+        public string SubtotalDisplay => ShellViewModel.Money(SubtotalValue);
         public string TaxDisplay => ShellViewModel.Money(Items.Sum(expense => expense.Tax));
         public string TotalDisplay => ShellViewModel.Money(Items.Sum(expense => expense.Total));
+        public string CountDisplay => Items.Count + (Items.Count == 1 ? " gasto registrado al corte" : " gastos registrados al corte");
+        public bool IsOverBudget => selectedWorkBudget > 0 && SubtotalValue > selectedWorkBudget;
+        public string BudgetShareDisplay
+        {
+            get
+            {
+                if (selectedWork == null) return "Selecciona una obra";
+                if (selectedWorkBudget <= 0) return "Sin presupuesto base capturado";
+                var pct = Math.Round(SubtotalValue / selectedWorkBudget * 100m, 1);
+                return pct.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("es-MX")) + " % del presupuesto sin IVA (" + ShellViewModel.Money(selectedWorkBudget) + ")";
+            }
+        }
         public bool Empty => Items.Count == 0;
         public bool HasMultipleWorks => WorkTitles.Length > 1;
+        public bool HasSingleWork => selectedWork != null && WorkTitles.Length <= 1;
         public ICommand ExpensesCommand { get; }
 
         public FlujoViewModel(ShellViewModel shell, LocalStore store)
@@ -62,6 +77,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             WorkTitles = works.Select(work => work.Title).ToArray();
             Notify(nameof(WorkTitles));
             Notify(nameof(HasMultipleWorks));
+            Notify(nameof(HasSingleWork));
 
             if (selectedWork == null || !works.Any(work => work.Id == selectedWork.Id))
                 selectedWork = works.FirstOrDefault();
@@ -74,8 +90,10 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
         private void RefreshData()
         {
             Items.Clear();
+            selectedWorkBudget = 0m;
             if (selectedWork != null)
             {
+                selectedWorkBudget = Budget.Calculate(store.GetConcepts(selectedWork.Id), selectedWork.Vat).Subtotal;
                 var cut = cutDate ?? DateTime.Today;
                 foreach (var expense in store.GetExpenses(selectedWork.Id)
                     .Where(expense => expense.Date.Date <= cut.Date)
@@ -84,9 +102,14 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
                     Items.Add(expense);
             }
 
+            Notify(nameof(SubtotalValue));
             Notify(nameof(SubtotalDisplay));
             Notify(nameof(TaxDisplay));
             Notify(nameof(TotalDisplay));
+            Notify(nameof(CountDisplay));
+            Notify(nameof(IsOverBudget));
+            Notify(nameof(BudgetShareDisplay));
+            Notify(nameof(HasSingleWork));
             Notify(nameof(Empty));
         }
     }

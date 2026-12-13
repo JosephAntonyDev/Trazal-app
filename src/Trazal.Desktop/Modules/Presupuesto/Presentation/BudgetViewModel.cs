@@ -23,9 +23,11 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public HashSet<DateTime> RecordedProgressDates { get; set; } = new HashSet<DateTime>();
         public string Code => Concept.Code;
         public string Description => Concept.Description;
-        public string Quantity => Concept.Quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX"));
+        public string Quantity => Concept.Quantity.ToString("#,##0.####", CultureInfo.GetCultureInfo("es-MX"));
         public string Unit => Concept.Unit;
-        public string UnitPrice => Concept.UnitPrice.ToString("C4", CultureInfo.GetCultureInfo("es-MX"));
+        public string UnitPrice => Concept.UnitPrice == Math.Round(Concept.UnitPrice, 2)
+            ? Concept.UnitPrice.ToString("C2", CultureInfo.GetCultureInfo("es-MX"))
+            : Concept.UnitPrice.ToString("C4", CultureInfo.GetCultureInfo("es-MX"));
         public string Amount => ShellViewModel.Money(Concept.Amount);
         public string PlannedPeriod => Concept.PlannedStartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Concept.PlannedEndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
         public string WorkTitle => Work.Title;
@@ -47,6 +49,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         private string workFilter = "Todas las obras";
         private List<BudgetConcept> allItems = new List<BudgetConcept>();
         private string timelineMessage = "";
+        private bool showTimeline;
 
         public ObservableCollection<BudgetConcept> Items { get; } = new ObservableCollection<BudgetConcept>();
         public List<BudgetDateColumn> TimelineDays { get; private set; } = new List<BudgetDateColumn>();
@@ -68,7 +71,17 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public string Search { get => search; set { if (Set(ref search, value)) Filter(); } }
         public string Count => Items.Count + (Items.Count == 1 ? " concepto" : " conceptos");
         public bool Empty => Items.Count == 0;
+        public bool ShowTimeline
+        {
+            get => showTimeline;
+            set
+            {
+                if (Set(ref showTimeline, value))
+                    Notify(nameof(ShowTimelineUnavailable));
+            }
+        }
         public bool CalendarUnavailable => Items.Count > 0 && TimelineDays.Count == 0;
+        public bool ShowTimelineUnavailable => ShowTimeline && CalendarUnavailable;
         public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
         public string TotalImporte => ShellViewModel.Money(Items.Sum(c => c.Concept.Amount));
         public ICommand Add { get; }
@@ -119,6 +132,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
                 TimelineDays = new List<BudgetDateColumn>();
                 Notify(nameof(TimelineDays));
                 Notify(nameof(CalendarUnavailable));
+                Notify(nameof(ShowTimelineUnavailable));
                 TimelineMessage = "Agrega conceptos para mostrar el calendario de avance.";
                 return;
             }
@@ -131,6 +145,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
                 TimelineDays = new List<BudgetDateColumn>();
                 Notify(nameof(TimelineDays));
                 Notify(nameof(CalendarUnavailable));
+                Notify(nameof(ShowTimelineUnavailable));
                 TimelineMessage = "El calendario combinado supera 10 años. Filtra por una sola obra para ver sus fechas.";
                 return;
             }
@@ -140,6 +155,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
                 .ToList();
             Notify(nameof(TimelineDays));
             Notify(nameof(CalendarUnavailable));
+            Notify(nameof(ShowTimelineUnavailable));
             TimelineMessage = "";
         }
 
@@ -159,6 +175,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
             Notify(nameof(Empty));
             Notify(nameof(TotalImporte));
             Notify(nameof(CalendarUnavailable));
+            Notify(nameof(ShowTimelineUnavailable));
         }
     }
 }

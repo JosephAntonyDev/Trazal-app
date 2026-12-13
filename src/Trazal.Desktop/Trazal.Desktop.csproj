@@ -83,6 +83,7 @@
     <Compile Include="LocalWorkCopyViewModel.cs" />
     <Compile Include="Theme.cs" />
     <Compile Include="ResponsivePanel.cs" />
+    <Compile Include="FormInput.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <None Include="App.config" />
     <None Include="app.manifest" />
