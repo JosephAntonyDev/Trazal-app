@@ -101,7 +101,7 @@
             <WrapPanel>
               <TextBlock Text="Curva S y desempeño" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
               <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Cómo leer la Curva S">
-                <Button.ToolTip><TextBlock Text="Compara acumulados sin IVA. Azul: programa original (PV). Gris: último avance de cada concepto valorado a precio unitario (EV). Rojo: gastos registrados (AC). Las líneas escalonadas conservan los cortes medidos. La línea vertical marca la fecha de corte."/></Button.ToolTip>
+                <Button.ToolTip><TextBlock Text="Compara acumulados sin IVA. Azul: programa original (PV). Gris: último avance de cada concepto valorado a precio unitario (EV). Rojo: gastos registrados (AC). Las curvas muestran los acumulados medidos al corte. La línea vertical marca la fecha de corte."/></Button.ToolTip>
               </Button>
             </WrapPanel>
           </StackPanel>
@@ -127,160 +127,162 @@
           </DockPanel>
         </Border>
 
-        <vm:SplitPanel PrimaryRatio="0.63" Breakpoint="880" Gap="16">
+        <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,14">
           <StackPanel>
-            <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="165" Gap="12">
-              <Border Style="{StaticResource Card}" Padding="14,12">
-                <StackPanel>
-                  <Border Background="#4197C9" Height="3" CornerRadius="1.5" Margin="0,0,0,8"/>
-                  <TextBlock Text="Programa · PV" Foreground="{DynamicResource Muted}" FontSize="13"/>
-                  <TextBlock Text="{Binding PlannedDisplay}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
-                  <TextBlock Text="{Binding PlannedNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </Border>
-              <Border Style="{StaticResource Card}" Padding="14,12">
-                <StackPanel>
-                  <Border Background="#8C9399" Height="3" CornerRadius="1.5" Margin="0,0,0,8"/>
-                  <TextBlock Text="Ejecutado · EV" Foreground="{DynamicResource Muted}" FontSize="13"/>
-                  <TextBlock Text="{Binding EarnedDisplay}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
-                  <TextBlock Text="{Binding EarnedNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </Border>
-              <Border Style="{StaticResource Card}" Padding="14,12">
-                <StackPanel>
-                  <Border Background="#DE6354" Height="3" CornerRadius="1.5" Margin="0,0,0,8"/>
-                  <TextBlock Text="Gastos · AC" Foreground="{DynamicResource Muted}" FontSize="13"/>
-                  <TextBlock Text="{Binding SpentDisplay}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
-                  <TextBlock Text="{Binding SpentNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-              </Border>
-            </vm:ResponsivePanel>
-
-            <Border Style="{StaticResource Card}" Padding="18,15" Margin="0,12,0,0">
+            <DockPanel Margin="0,0,0,12">
+              <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+                <TextBlock Text="━ Programa · PV" Foreground="#4197C9" FontSize="13" FontWeight="SemiBold" Margin="0,0,16,2" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
+                <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" FontSize="13" FontWeight="SemiBold" Margin="0,0,16,2" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
+                <TextBlock Text="┈ Gastos · AC" Foreground="#DE6354" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"/>
+              </WrapPanel>
               <StackPanel>
-                <TextBlock Text="{Binding Reading}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBlock Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,10"/>
-                <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="255" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
-                <WrapPanel HorizontalAlignment="Center" Margin="0,6,0,0">
-                  <TextBlock Text="━ Programa · PV" Foreground="#4197C9" FontSize="13" Margin="0,0,20,2" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
-                  <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,20,2" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
-                  <TextBlock Text="┈ Gastos · AC" Foreground="#DE6354" FontSize="13" Margin="0,0,0,2" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"/>
-                </WrapPanel>
-                <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <TextBlock Text="{Binding Reading}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2"/>
+                <TextBlock Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="13"/>
               </StackPanel>
-            </Border>
-          </StackPanel>
+            </DockPanel>
 
-          <StackPanel>
-            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,11">
-              <StackPanel>
-                <DockPanel>
-                  <Border DockPanel.Dock="Right" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <Border.Style>
-                      <Style TargetType="Border">
-                        <Setter Property="Background" Value="{DynamicResource Tint}"/>
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding SpiAlert}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoft}"/></DataTrigger>
-                          <DataTrigger Binding="{Binding SpiPositive}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessSoft}"/></DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Border.Style>
-                    <TextBlock Text="{Binding SpiBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                          <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding SpiAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
-                            <DataTrigger Binding="{Binding SpiPositive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
-                  </Border>
-                  <WrapPanel VerticalAlignment="Center">
-                    <TextBlock Text="Tiempo vs. programa · SPI" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
-                    <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda SPI">
-                      <Button.ToolTip><TextBlock Text="EV / PV. Mayor que 1: adelantado; menor que 1: atrasado; 1: conforme al programa. Requiere línea base y avance real al corte."/></Button.ToolTip>
-                    </Button>
-                  </WrapPanel>
-                </DockPanel>
-                <DockPanel Margin="0,8,0,0">
-                  <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                    <TextBlock Text="Desviación (SV)" FontSize="12" Foreground="{DynamicResource Muted}" TextAlignment="Right"/>
-                    <TextBlock Text="{Binding ScheduleVariance}" FontSize="15" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="NoWrap"/>
-                  </StackPanel>
-                  <TextBlock Text="{Binding Spi}" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
-                </DockPanel>
-              </StackPanel>
-            </Border>
+            <vm:SplitPanel PrimaryRatio="0.77" Breakpoint="780" Gap="16" StretchHeight="True">
+              <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="305" VerticalAlignment="Center" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
 
-            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,11">
-              <StackPanel>
-                <DockPanel>
-                  <Border DockPanel.Dock="Right" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Margin="8,0,0,0">
-                    <Border.Style>
-                      <Style TargetType="Border">
-                        <Setter Property="Background" Value="{DynamicResource Tint}"/>
-                        <Style.Triggers>
-                          <DataTrigger Binding="{Binding CpiAlert}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoft}"/></DataTrigger>
-                          <DataTrigger Binding="{Binding CpiPositive}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessSoft}"/></DataTrigger>
-                        </Style.Triggers>
-                      </Style>
-                    </Border.Style>
-                    <TextBlock Text="{Binding CpiBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap">
-                      <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                          <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
-                          <Style.Triggers>
-                            <DataTrigger Binding="{Binding CpiAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
-                            <DataTrigger Binding="{Binding CpiPositive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
-                          </Style.Triggers>
-                        </Style>
-                      </TextBlock.Style>
-                    </TextBlock>
-                  </Border>
-                  <WrapPanel VerticalAlignment="Center">
-                    <TextBlock Text="Costo vs. avance · CPI" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
-                    <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda CPI">
-                      <Button.ToolTip><TextBlock Text="EV / AC. Menor que 1: el gasto registrado supera el valor ganado. Es orientativo: las compras de materiales pueden ser anticipadas. Usa importes sin IVA."/></Button.ToolTip>
-                    </Button>
-                  </WrapPanel>
-                </DockPanel>
-                <DockPanel Margin="0,8,0,0">
-                  <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                    <TextBlock Text="Variación (CV)" FontSize="12" Foreground="{DynamicResource Muted}" TextAlignment="Right"/>
-                    <TextBlock Text="{Binding CostVariance}" FontSize="15" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="NoWrap"/>
-                  </StackPanel>
-                  <TextBlock Text="{Binding Cpi}" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
-                </DockPanel>
-              </StackPanel>
-            </Border>
-
-            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,11">
-              <StackPanel>
-                <TextBlock Text="Proyección de costo · orientativa" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
-                <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="135" Gap="12">
+              <Border Background="{DynamicResource Tint}" CornerRadius="8" Padding="14,12" VerticalAlignment="Center">
+                <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="150" Gap="12">
                   <StackPanel>
-                    <TextBlock Text="Costo final · EAC" Foreground="{DynamicResource Muted}" FontSize="12"/>
-                    <TextBlock Text="{Binding EstimateAtCompletion}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Border Background="#4197C9" Width="10" Height="3" CornerRadius="1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                      <TextBlock Text="Programa · PV" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding PlannedDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,1"/>
+                    <TextBlock Text="{Binding PlannedNote}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                   <StackPanel>
-                    <TextBlock Text="Por ejercer · ETC" Foreground="{DynamicResource Muted}" FontSize="12"/>
-                    <TextBlock Text="{Binding EstimateToComplete}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Border Background="#8C9399" Width="10" Height="3" CornerRadius="1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                      <TextBlock Text="Ejecutado · EV" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding EarnedDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,1"/>
+                    <TextBlock Text="{Binding EarnedNote}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <Border Background="#DE6354" Width="10" Height="3" CornerRadius="1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                      <TextBlock Text="Gastos · AC" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SpentDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,1"/>
+                    <TextBlock Text="{Binding SpentNote}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                   </StackPanel>
                 </vm:ResponsivePanel>
-              </StackPanel>
-            </Border>
+              </Border>
+            </vm:SplitPanel>
 
-            <Border Style="{StaticResource Card}" Padding="16,12">
-              <StackPanel>
-                <TextBlock Text="Término estimado por ritmo actual (SPI)" FontWeight="SemiBold" FontSize="14"/>
-                <TextBlock Text="{Binding EstimatedFinish}" FontSize="21" FontWeight="SemiBold" Margin="0,6,0,3" TextWrapping="NoWrap"/>
-                <TextBlock Text="Proyección orientativa según la duración base de la obra." Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
-              </StackPanel>
-            </Border>
+            <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
           </StackPanel>
-        </vm:SplitPanel>
+        </Border>
+
+        <TextBlock Text="INDICADORES Y PROYECCIÓN AL CORTE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,2,0,8"/>
+
+        <vm:ResponsivePanel ColumnsLimit="4" MinimumItemWidth="215" Gap="12">
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+            <StackPanel>
+              <DockPanel>
+                <Border DockPanel.Dock="Right" CornerRadius="5" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{DynamicResource Tint}"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding SpiAlert}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoft}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding SpiPositive}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessSoft}"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <TextBlock Text="{Binding SpiBadge}" FontSize="11" FontWeight="SemiBold" TextWrapping="NoWrap">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SpiAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                          <DataTrigger Binding="{Binding SpiPositive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Border>
+                <WrapPanel VerticalAlignment="Center">
+                  <TextBlock Text="Tiempo · SPI" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                  <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda SPI">
+                    <Button.ToolTip><TextBlock Text="EV / PV. Mayor que 1: adelantado; menor que 1: atrasado; 1: conforme al programa. Requiere línea base y avance real al corte."/></Button.ToolTip>
+                  </Button>
+                </WrapPanel>
+              </DockPanel>
+              <TextBlock Text="{Binding Spi}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                <Run Text="Desviación (SV): "/>
+                <Run Text="{Binding ScheduleVariance, Mode=OneWay}" Foreground="{DynamicResource Ink}"/>
+              </TextBlock>
+            </StackPanel>
+          </Border>
+
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+            <StackPanel>
+              <DockPanel>
+                <Border DockPanel.Dock="Right" CornerRadius="5" Padding="7,2" VerticalAlignment="Center" Margin="6,0,0,0">
+                  <Border.Style>
+                    <Style TargetType="Border">
+                      <Setter Property="Background" Value="{DynamicResource Tint}"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding CpiAlert}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoft}"/></DataTrigger>
+                        <DataTrigger Binding="{Binding CpiPositive}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessSoft}"/></DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Border.Style>
+                  <TextBlock Text="{Binding CpiBadge}" FontSize="11" FontWeight="SemiBold" TextWrapping="NoWrap">
+                    <TextBlock.Style>
+                      <Style TargetType="TextBlock">
+                        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding CpiAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                          <DataTrigger Binding="{Binding CpiPositive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </TextBlock.Style>
+                  </TextBlock>
+                </Border>
+                <WrapPanel VerticalAlignment="Center">
+                  <TextBlock Text="Costo · CPI" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                  <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda CPI">
+                    <Button.ToolTip><TextBlock Text="EV / AC. Menor que 1: el gasto registrado supera el valor ganado. Es orientativo: las compras de materiales pueden ser anticipadas. Usa importes sin IVA."/></Button.ToolTip>
+                  </Button>
+                </WrapPanel>
+              </DockPanel>
+              <TextBlock Text="{Binding Cpi}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                <Run Text="Variación (CV): "/>
+                <Run Text="{Binding CostVariance, Mode=OneWay}" Foreground="{DynamicResource Ink}"/>
+              </TextBlock>
+            </StackPanel>
+          </Border>
+
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+            <StackPanel>
+              <TextBlock Text="Proyección de costo" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
+              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                <Run Text="Costo final (EAC): "/>
+                <Run Text="{Binding EstimateAtCompletion, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+              </TextBlock>
+              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+                <Run Text="Por ejercer (ETC): "/>
+                <Run Text="{Binding EstimateToComplete, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
+              </TextBlock>
+            </StackPanel>
+          </Border>
+
+          <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
+            <StackPanel>
+              <TextBlock Text="Término estimado (SPI)" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13"/>
+              <TextBlock Text="{Binding EstimatedFinish}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="Orientativo según ritmo actual." Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </Border>
+        </vm:ResponsivePanel>
 
         <Expander Header="Detalle diario acumulado por fecha" Foreground="{DynamicResource Ink}" Margin="0,14,0,0" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}">
           <DataGrid ItemsSource="{Binding Snapshot.Points}" MaxHeight="340" Margin="0,12,0,0" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Detalle accesible de la Curva S">
