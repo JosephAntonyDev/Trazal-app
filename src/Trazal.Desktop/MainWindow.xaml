@@ -33,43 +33,70 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:SyncViewModel}">
-      <Grid Margin="28,24">
+      <Grid Margin="32,22,32,26">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-        <StackPanel>
-          <WrapPanel><TextBlock Text="Sincronización" Style="{StaticResource Heading}" VerticalAlignment="Center"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda de sincronización"><Button.ToolTip><TextBlock Text="Comprobar conexión valida tu cuenta y el acceso a la base de datos, sin transferir obras. Sincronizar envía las obras del espacio activo y descarga sus cambios remotos. Si hay cambios en ambos equipos, se conserva cada copia y se marca el conflicto. Una copia en la nube puede no incluir tus últimas ediciones locales."/></Button.ToolTip></Button></WrapPanel>
-          <TextBlock Text="Trabaja sin conexión. Conserva el control de tus obras." Foreground="{DynamicResource Muted}" Margin="0,10,0,20"/>
+        <StackPanel Margin="0,0,0,14">
+          <WrapPanel>
+            <TextBlock Text="Sincronización" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
+            <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda de sincronización">
+              <Button.ToolTip><TextBlock Text="Comprobar conexión valida tu cuenta y el acceso a la base de datos, sin transferir obras. Sincronizar envía las obras del espacio activo y descarga sus cambios remotos. Si hay cambios en ambos equipos, se conserva cada copia y se marca el conflicto. Una copia en la nube puede no incluir tus últimas ediciones locales."/></Button.ToolTip>
+            </Button>
+          </WrapPanel>
+          <TextBlock Text="Trabaja sin conexión. Conserva el control de tus obras." Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,4,0,0"/>
         </StackPanel>
-        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="20" Margin="0,0,0,18">
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="20,16" Margin="0,0,0,16">
           <StackPanel>
-            <TextBlock Text="{Binding Connection}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding Guidance}" Foreground="{DynamicResource Muted}" Margin="0,8,0,16" TextWrapping="Wrap"/>
-            <WrapPanel>
-              <Button Content="Ir a Mi cuenta" Command="{Binding Account}" Visibility="{Binding NeedsAccount,Converter={StaticResource BoolVisibility}}" Margin="0,0,12,8"/>
-              <Button Content="Comprobar conexión" Command="{Binding CheckConnection}" Margin="0,0,12,8"/>
-              <Button Content="Copiar obras locales" Command="{Binding DataContext.CopyLocalWorks,RelativeSource={RelativeSource AncestorType=Window}}" Visibility="{Binding DataContext.CanOfferLocalCopy,RelativeSource={RelativeSource AncestorType=Window},Converter={StaticResource BoolVisibility}}" Margin="0,0,12,8"/>
-              <Button Style="{StaticResource Primary}" Command="{Binding Run}" Margin="0,0,0,8" AutomationProperties.Name="Sincronizar mis obras">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <Path Style="{StaticResource IconPath}" Data="{StaticResource IconSync}" Margin="0,0,8,0" />
-                  <TextBlock Text="Sincronizar mis obras" VerticalAlignment="Center" />
-                </StackPanel>
-              </Button>
-            </WrapPanel>
-            <Border Background="{DynamicResource Tint}" CornerRadius="8" Padding="14" Margin="0,10,0,0" Visibility="{Binding HasResult,Converter={StaticResource BoolVisibility}}">
+            <vm:SplitPanel PrimaryRatio="0.44" Breakpoint="860" Gap="14" StretchHeight="True">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding Connection}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding Guidance}" Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,4,0,0" TextWrapping="Wrap"/>
+              </StackPanel>
+              <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Left">
+                <Button Content="Ir a Mi cuenta" Command="{Binding Account}" Visibility="{Binding NeedsAccount,Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
+                <Button Content="Comprobar conexión" Command="{Binding CheckConnection}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
+                <Button Content="Copiar obras locales" Command="{Binding DataContext.CopyLocalWorks,RelativeSource={RelativeSource AncestorType=Window}}" Visibility="{Binding DataContext.CanOfferLocalCopy,RelativeSource={RelativeSource AncestorType=Window},Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
+                <Button Style="{StaticResource Primary}" Command="{Binding Run}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Sincronizar mis obras">
+                  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource IconSync}" Margin="0,0,8,0" />
+                    <TextBlock Text="Sincronizar mis obras" VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </WrapPanel>
+            </vm:SplitPanel>
+            <Border Background="{DynamicResource Tint}" CornerRadius="8" Padding="14,10" Margin="0,12,0,0" Visibility="{Binding HasResult,Converter={StaticResource BoolVisibility}}">
               <TextBlock Text="{Binding Result}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </Border>
           </StackPanel>
         </Border>
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
           <Grid>
-          <TextBlock Text="Todavía no hay obras en este espacio. Puedes crear una o sincronizar para descargar las de tu cuenta." Margin="22" TextWrapping="Wrap" VerticalAlignment="Center" Visibility="{Binding IsEmpty,Converter={StaticResource BoolVisibility}}"/>
-          <DataGrid ItemsSource="{Binding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Estado de sincronización de las obras">
-            <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}"><Style.Triggers><DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></DataGrid.Style>
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="Obra" Binding="{Binding Title}" Width="*" MinWidth="200" ElementStyle="{StaticResource GridTextWrap}"/>
-              <DataGridTextColumn Header="Estado" Binding="{Binding State}" Width="230" MinWidth="210" ElementStyle="{StaticResource GridTextEllipsis}"/>
-              <DataGridTextColumn Header="Detalle" Binding="{Binding Detail}" Width="*" MinWidth="200" ElementStyle="{StaticResource GridTextEllipsis}"/>
-            </DataGrid.Columns>
-          </DataGrid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Background="{DynamicResource Tint}" Padding="18,11">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="Las obras se sincronizan de forma independiente" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <TextBlock Text="Estado por obra" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+            </Border>
+            <Grid Grid.Row="1">
+              <StackPanel Visibility="{Binding IsEmpty,Converter={StaticResource BoolVisibility}}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="28,36" MaxWidth="460">
+                <Border Style="{StaticResource EmptyIconBadge}">
+                  <Path Data="{StaticResource IconSync}" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="Sin obras en este espacio" FontSize="18" FontWeight="SemiBold" TextAlignment="Center"/>
+                <TextBlock Text="Todavía no hay obras aquí. Puedes crear una o sincronizar para descargar las de tu cuenta." Foreground="{DynamicResource Muted}" FontSize="14" TextAlignment="Center" Margin="0,8,0,0"/>
+              </StackPanel>
+              <DataGrid ItemsSource="{Binding Rows}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Estado de sincronización de las obras">
+                <DataGrid.Style><Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}"><Style.Triggers><DataTrigger Binding="{Binding IsEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></DataGrid.Style>
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Obra" Binding="{Binding Title}" Width="1.2*" MinWidth="200" ElementStyle="{StaticResource GridTextWrap}"/>
+                  <DataGridTextColumn Header="Estado" Binding="{Binding State}" Width="220" MinWidth="190" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                  <DataGridTextColumn Header="Detalle" Binding="{Binding Detail}" Width="1.4*" MinWidth="220" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
           </Grid>
         </Border>
       </Grid>
@@ -767,51 +794,69 @@
       </Grid>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ProfileViewModel}">
-      <StackPanel Margin="32,28">
-        <WrapPanel Margin="0,0,0,8">
-          <TextBlock Text="Mi perfil" Style="{StaticResource Heading}" VerticalAlignment="Center" />
-          <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del perfil">
-            <Button.ToolTip>
-              <TextBlock Text="Tus datos se guardan en este equipo. Este perfil no es una cuenta en línea ni una licencia. En esta vista previa se incluye en el respaldo local completo." />
-            </Button.ToolTip>
+      <StackPanel Margin="32,22,32,26">
+        <DockPanel Margin="0,0,0,16">
+          <Button DockPanel.Dock="Right" Command="{Binding DataContext.ShowAccount,RelativeSource={RelativeSource AncestorType=Window}}" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="Mi cuenta · acceso y sesión">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Path Style="{StaticResource IconPath}" Data="{StaticResource IconAccount}" Margin="0,0,8,0" />
+              <TextBlock Text="Mi cuenta · acceso y sesión" VerticalAlignment="Center" />
+            </StackPanel>
           </Button>
-        </WrapPanel>
-        <TextBlock Text="Administra tus datos personales y de contacto." Foreground="{DynamicResource Muted}" Margin="0,0,0,20" />
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="880"/></Grid.ColumnDefinitions>
-          <Border Style="{StaticResource Card}" Padding="0">
           <StackPanel>
-            <Border Background="{DynamicResource Tint}" Padding="26" CornerRadius="12,12,0,0">
-              <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Text="Perfil local" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" />
-                <Border DockPanel.Dock="Left" Width="62" Height="62" CornerRadius="31" Background="{StaticResource Yellow}" Margin="0,0,20,0">
-                  <TextBlock Text="{Binding Profile.Initials}" FontSize="25" Foreground="{StaticResource InkOnYellow}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                </Border>
-                <StackPanel VerticalAlignment="Center">
-                  <TextBlock Text="{Binding Profile.FullName}" FontSize="25" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="Tu espacio en Trazal" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" />
+            <WrapPanel>
+              <TextBlock Text="Mi perfil" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center" />
+              <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del perfil">
+                <Button.ToolTip>
+                  <TextBlock Text="Tus datos se guardan en este equipo. Este perfil no es una cuenta en línea ni una licencia. En esta vista previa se incluye en el respaldo local completo." />
+                </Button.ToolTip>
+              </Button>
+            </WrapPanel>
+            <TextBlock Text="Administra tus datos personales y de contacto." Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,4,0,0" />
+          </StackPanel>
+        </DockPanel>
+
+        <vm:SplitPanel PrimaryRatio="0.30" Breakpoint="860" Gap="18">
+          <Border Style="{StaticResource Card}" Padding="0" VerticalAlignment="Top">
+            <StackPanel>
+              <Border Background="{DynamicResource Tint}" Padding="22,24" CornerRadius="12,12,0,0">
+                <StackPanel HorizontalAlignment="Center">
+                  <Border Width="68" Height="68" CornerRadius="34" Background="{StaticResource Yellow}" HorizontalAlignment="Center" Margin="0,0,0,12">
+                    <TextBlock Text="{Binding Profile.Initials}" FontSize="26" Foreground="{StaticResource InkOnYellow}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                  </Border>
+                  <TextBlock Text="{Binding Profile.FullName}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
+                  <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="9,3" HorizontalAlignment="Center" Margin="0,8,0,0">
+                    <TextBlock Text="Perfil local" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" />
+                  </Border>
                 </StackPanel>
+              </Border>
+              <StackPanel Margin="20,18">
+                <TextBlock Text="Tu espacio en Trazal" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6" />
+                <TextBlock Text="Tus datos personales se guardan en este equipo y se incluyen automáticamente al generar respaldos locales (.trazal)." Foreground="{DynamicResource Muted}" FontSize="13" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <Border Style="{StaticResource Card}" Padding="24,20">
+            <StackPanel DataContext="{Binding Editor}">
+              <DockPanel Margin="0,0,0,18">
+                <TextBlock DockPanel.Dock="Right" Text="* Campos obligatorios" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                <TextBlock Text="Datos personales y de contacto" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
               </DockPanel>
-            </Border>
-            <StackPanel DataContext="{Binding Editor}" Margin="26">
-              <Button Content="Mi cuenta · acceso y sesión" Command="{Binding DataContext.ShowAccount,RelativeSource={RelativeSource AncestorType=Window}}" HorizontalAlignment="Right" Margin="0,0,0,20"/>
-              <TextBlock Text="* Campos obligatorios" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,24" />
               <ItemsControl ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemsPanel>
                   <ItemsPanelTemplate>
-                    <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="280" Gap="22" />
+                    <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="240" Gap="18" />
                   </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
               </ItemsControl>
               <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,4,0,12" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite" />
-              <WrapPanel HorizontalAlignment="Right">
-                <Button Content="Volver a mis obras" Command="{Binding Cancel}" Margin="0,0,12,8" />
-                <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" Margin="0,0,0,8" />
+              <WrapPanel HorizontalAlignment="Right" Margin="0,6,0,0">
+                <Button Content="Volver a mis obras" Command="{Binding Cancel}" Margin="0,0,12,0" />
+                <Button Content="{Binding SaveLabel}" Command="{Binding Save}" Style="{StaticResource Primary}" />
               </WrapPanel>
             </StackPanel>
-          </StackPanel>
           </Border>
-        </Grid>
+        </vm:SplitPanel>
       </StackPanel>
     </DataTemplate>
     <DataTemplate xmlns:budget="clr-namespace:Trazal.Desktop.Modules.Presupuesto.Presentation" DataType="{x:Type budget:BudgetViewModel}"><budget:BudgetView/></DataTemplate>
