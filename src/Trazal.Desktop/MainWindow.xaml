@@ -106,7 +106,7 @@
               </StackPanel>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
                 <TextBlock Text="Corte:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-                <DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="148" MinHeight="38" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/>
+                <DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="158" MinHeight="38" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/>
               </StackPanel>
             </WrapPanel>
           </DockPanel>
@@ -333,12 +333,8 @@
             </TextBox.Style>
           </TextBox>
           <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChoice,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" />
-          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" SelectedDateFormat="Short" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" MinHeight="46" FontSize="16" Foreground="{DynamicResource Ink}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona una fecha en el calendario usando el ícono de la derecha.">
-            <DatePicker.Resources>
-              <Style TargetType="DatePickerTextBox"><Setter Property="IsReadOnly" Value="True"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Surface}"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
-            </DatePicker.Resources>
-          </DatePicker>
-          <TextBlock Text="{Binding Placeholder}" Foreground="{DynamicResource Muted}" Margin="13,0,38,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Focusable="False">
+          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona una fecha en el calendario usando el ícono de la derecha." />
+          <TextBlock Text="{Binding Placeholder}" Foreground="{DynamicResource Muted}" Opacity="0.72" Margin="13,0,36,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Focusable="False">
             <TextBlock.Style>
               <Style TargetType="TextBlock">
                 <Setter Property="Visibility" Value="Collapsed" />
@@ -423,7 +419,7 @@
           <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="260" Gap="16">
             <StackPanel>
               <TextBlock Text="Buscar obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
-              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" vm:FormInput.Placeholder="Escribe título, tipo o alcance…" MinHeight="40" Padding="12,8" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
+              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" Style="{StaticResource SearchTextBox}" vm:FormInput.Placeholder="Buscar obra por título, tipo o alcance…" MinHeight="40" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
             </StackPanel>
             <StackPanel>
               <TextBlock Text="Tipo de obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
@@ -559,8 +555,9 @@
           <StackPanel>
             <vm:SplitPanel PrimaryRatio="0.64" Breakpoint="680" Gap="10">
               <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}"
+                       Style="{StaticResource SearchTextBox}"
                        vm:FormInput.Placeholder="Buscar por descripción, factura, proveedor o material…"
-                       MinHeight="38" Padding="10,7" AutomationProperties.Name="Buscar gasto"/>
+                       MinHeight="38" AutomationProperties.Name="Buscar gasto"/>
               <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"
                         MinHeight="38" AutomationProperties.Name="Filtrar gastos por categoría"/>
             </vm:SplitPanel>
@@ -576,15 +573,34 @@
           </StackPanel>
         </Border>
 
-        <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"><Grid><DataGrid ItemsSource="{Binding Items}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Gastos de la obra"><DataGrid.Columns>
-          <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="112" MinWidth="106" ElementStyle="{StaticResource GridTextEllipsis}"/>
-          <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="185" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
-          <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}"/>
-          <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
-          <DataGridTextColumn Header="IVA" Binding="{Binding Tax,StringFormat={}{0:C2}}" Width="118" MinWidth="108" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
-          <DataGridTextColumn Header="Total con IVA" Binding="{Binding Total,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-          <DataGridTemplateColumn Width="88" MinWidth="84"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Editar" Style="{StaticResource GridActionButton}" Command="{Binding DataContext.Edit,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-        </DataGrid.Columns></DataGrid><TextBlock Text="No hay gastos que coincidan con este filtro. Registra el primero o cambia la categoría." Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}"/></Grid></Border>
+        <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+          <Grid>
+            <DataGrid ItemsSource="{Binding Items}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Gastos de la obra">
+              <DataGrid.Style>
+                <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding Empty}" Value="True">
+                      <Setter Property="Visibility" Value="Collapsed"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGrid.Style>
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="112" MinWidth="106" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="185" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
+                <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}"/>
+                <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+                <DataGridTextColumn Header="IVA" Binding="{Binding Tax,StringFormat={}{0:C2}}" Width="118" MinWidth="108" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
+                <DataGridTextColumn Header="Total con IVA" Binding="{Binding Total,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                <DataGridTemplateColumn Width="88" MinWidth="84"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Editar" Style="{StaticResource GridActionButton}" Command="{Binding DataContext.Edit,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+              </DataGrid.Columns>
+            </DataGrid>
+            <StackPanel Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="28,40" MaxWidth="460">
+              <TextBlock Text="Sin gastos registrados" FontSize="18" FontWeight="SemiBold" TextAlignment="Center"/>
+              <TextBlock Text="No hay gastos que coincidan con este filtro. Registra el primero o cambia la categoría." Foreground="{DynamicResource Muted}" FontSize="14" TextAlignment="Center" Margin="0,8,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Border>
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:WorkViewModel}">
@@ -645,6 +661,15 @@
             </Border>
             <Grid Grid.Row="1">
               <DataGrid ItemsSource="{Binding Concepts}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Conceptos de la obra">
+                <DataGrid.Style>
+                  <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding Empty}" Value="True">
+                        <Setter Property="Visibility" Value="Collapsed" />
+                      </DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DataGrid.Style>
                 <DataGrid.Columns>
                   <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="115" MinWidth="110" ElementStyle="{StaticResource GridTextEllipsis}" />
                   <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}" />

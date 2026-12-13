@@ -29,8 +29,9 @@
           <StackPanel>
             <TextBlock Text="Buscar concepto o clave" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=180}"
-                     vm:FormInput.Placeholder="Escribe clave o descripción del concepto…"
-                     MinHeight="40" Padding="12,8"
+                     Style="{StaticResource SearchTextBox}"
+                     vm:FormInput.Placeholder="Buscar por clave o descripción del concepto…"
+                     MinHeight="40"
                      AutomationProperties.Name="Buscar concepto o clave" />
           </StackPanel>
           <StackPanel>

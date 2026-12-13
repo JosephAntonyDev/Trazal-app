@@ -126,7 +126,7 @@
               <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
             <Border x:Name="Box" Width="20" Height="20" CornerRadius="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" VerticalAlignment="Center">
-              <Path x:Name="Mark" Data="M4,10 L8,14 L16,5" Stroke="{StaticResource InkOnYellow}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Visibility="Collapsed" />
+              <Path x:Name="Mark" Data="M3.5,8.5 L7,12 L13.5,4.5" Stroke="{StaticResource InkOnYellow}" StrokeThickness="2.1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
             </Border>
             <ContentPresenter Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" RecognizesAccessKey="True" />
           </Grid>
@@ -139,7 +139,6 @@
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
               <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Ink}" />
-              <Setter TargetName="Box" Property="BorderThickness" Value="2" />
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Box" Property="Background" Value="{StaticResource Yellow}" />
@@ -171,13 +170,15 @@
                   <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="HeaderBorder" Background="{DynamicResource Tint}" CornerRadius="9" Padding="16,12">
                       <DockPanel>
-                        <TextBlock x:Name="Arrow" DockPanel.Dock="Left" Text="▸" FontSize="15" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                        <Grid DockPanel.Dock="Left" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,10,0">
+                          <Path x:Name="Arrow" Data="M 4.5,2.5 L 9.5,7 L 4.5,11.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
                         <ContentPresenter Content="{Binding Header, RelativeSource={RelativeSource AncestorType=Expander}}" VerticalAlignment="Center" TextElement.FontWeight="SemiBold" TextElement.Foreground="{DynamicResource Ink}" />
                       </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
                       <Trigger Property="IsChecked" Value="True">
-                        <Setter TargetName="Arrow" Property="Text" Value="▾" />
+                        <Setter TargetName="Arrow" Property="Data" Value="M 2.5,4.5 L 7,9.5 L 11.5,4.5" />
                         <Setter TargetName="HeaderBorder" Property="CornerRadius" Value="9,9,0,0" />
                       </Trigger>
                       <Trigger Property="IsMouseOver" Value="True">
@@ -198,18 +199,6 @@
         </ControlTemplate>
       </Setter.Value>
     </Setter>
-  </Style>
-  <Style TargetType="DatePicker">
-    <Setter Property="MinHeight" Value="44"/>
-    <Setter Property="FontSize" Value="16"/>
-    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-    <Setter Property="Background" Value="{DynamicResource Surface}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
-  </Style>
-  <Style TargetType="DatePickerTextBox">
-    <Setter Property="IsReadOnly" Value="True"/>
-    <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
-    <Setter Property="Background" Value="{DynamicResource Surface}"/>
   </Style>
   <Style x:Key="MutedText" TargetType="TextBlock">
     <Setter Property="Foreground" Value="{DynamicResource Muted}" />
@@ -248,16 +237,18 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="Button">
-          <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
-            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True" />
-          </Border>
+          <Grid>
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="7" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True" />
+            </Border>
+            <Border x:Name="FocusRing" CornerRadius="7" BorderBrush="{DynamicResource Ink}" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
               <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Muted}" />
             </Trigger>
             <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Ink}" />
-              <Setter TargetName="Chrome" Property="BorderThickness" Value="2" />
+              <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="IsPressed" Value="True">
               <Setter TargetName="Chrome" Property="Opacity" Value="0.8" />
@@ -345,6 +336,7 @@
   <Style TargetType="TextBox">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />
     <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
     <Setter Property="Padding" Value="12,10" />
@@ -353,23 +345,177 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="TextBox">
-          <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
-            <Grid>
-              <ScrollViewer x:Name="PART_ContentHost" />
-              <TextBlock x:Name="Watermark" Text="{Binding (local:FormInput.Placeholder), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource Muted}" Margin="13,10,13,10" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Visibility="Collapsed" />
-            </Grid>
-          </Border>
+          <Grid>
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+              <Grid>
+                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch" />
+                <TextBlock x:Name="Watermark"
+                           Foreground="{DynamicResource Muted}"
+                           Opacity="0.72"
+                           Margin="{TemplateBinding Padding}"
+                           Padding="2,0,0,0"
+                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis"
+                           IsHitTestVisible="False"
+                           Visibility="Collapsed">
+                  <TextBlock.Text>
+                    <Binding Path="(local:FormInput.Placeholder)" RelativeSource="{RelativeSource TemplatedParent}" />
+                  </TextBlock.Text>
+                </TextBlock>
+              </Grid>
+            </Border>
+            <Border x:Name="FocusRing" CornerRadius="6" BorderBrush="#A68E22" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
+          </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="Text" Value="">
               <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
             </Trigger>
+            <Trigger Property="Text" Value="{x:Null}">
+              <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Muted}" />
+            </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-              <Setter TargetName="Chrome" Property="BorderBrush" Value="#A68E22" />
-              <Setter TargetName="Chrome" Property="BorderThickness" Value="2" />
+              <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="local:FormInput.HasWarning" Value="True">
-              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Danger}" />
-              <Setter TargetName="Chrome" Property="BorderThickness" Value="2" />
+              <Setter TargetName="FocusRing" Property="BorderBrush" Value="{DynamicResource Danger}" />
+              <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Disabled}" />
+              <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="SearchTextBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Padding" Value="8,7" />
+    <Setter Property="local:FormInput.Placeholder" Value="Buscar…" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="TextBox">
+          <Grid>
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid Grid.Column="0" Width="16" Height="16" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                  <Path x:Name="SearchIcon"
+                        Data="M 10.8,10.8 L 14.5,14.5 M 12,6.75 A 5.25,5.25 0 1 1 1.5,6.75 A 5.25,5.25 0 1 1 12,6.75 Z"
+                        Stroke="{DynamicResource Muted}"
+                        StrokeThickness="1.7"
+                        StrokeStartLineCap="Round"
+                        StrokeEndLineCap="Round"
+                        Stretch="Uniform" />
+                </Grid>
+                <Grid Grid.Column="1">
+                  <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch" />
+                  <TextBlock x:Name="Watermark"
+                             Foreground="{DynamicResource Muted}"
+                             Opacity="0.72"
+                             Margin="{TemplateBinding Padding}"
+                             Padding="2,0,0,0"
+                             VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                             TextWrapping="NoWrap"
+                             TextTrimming="CharacterEllipsis"
+                             IsHitTestVisible="False"
+                             Visibility="Collapsed">
+                    <TextBlock.Text>
+                      <Binding Path="(local:FormInput.Placeholder)" RelativeSource="{RelativeSource TemplatedParent}" />
+                    </TextBlock.Text>
+                  </TextBlock>
+                </Grid>
+                <Button x:Name="ClearButton"
+                        Grid.Column="2"
+                        Focusable="False"
+                        IsTabStop="False"
+                        Cursor="Hand"
+                        Width="26"
+                        Height="26"
+                        Margin="0,0,6,0"
+                        VerticalAlignment="Center"
+                        ToolTip="Limpiar búsqueda"
+                        AutomationProperties.Name="Limpiar búsqueda"
+                        local:FormInput.ClearTarget="{Binding RelativeSource={RelativeSource TemplatedParent}}"
+                        Visibility="Visible">
+                  <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                      <Border x:Name="ClearBg" Background="Transparent" CornerRadius="13">
+                        <Path x:Name="ClearGlyph" Data="M 1,1 L 8,8 M 8,1 L 1,8" Stroke="{DynamicResource Muted}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="9" Height="9" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="ClearBg" Property="Background" Value="{DynamicResource Hover}" />
+                          <Setter TargetName="ClearGlyph" Property="Stroke" Value="{DynamicResource Ink}" />
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Button.Template>
+                </Button>
+              </Grid>
+            </Border>
+            <Border x:Name="FocusRing" CornerRadius="6" BorderBrush="#A68E22" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="Text" Value="">
+              <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
+              <Setter TargetName="ClearButton" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="Text" Value="{x:Null}">
+              <Setter TargetName="Watermark" Property="Visibility" Value="Visible" />
+              <Setter TargetName="ClearButton" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Muted}" />
+              <Setter TargetName="SearchIcon" Property="Stroke" Value="{DynamicResource Ink}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+              <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
+              <Setter TargetName="SearchIcon" Property="Stroke" Value="{DynamicResource Ink}" />
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False">
+              <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Disabled}" />
+              <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+              <Setter TargetName="ClearButton" Property="Visibility" Value="Collapsed" />
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style TargetType="PasswordBox">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="Padding" Value="12,10" />
+    <Setter Property="MinHeight" Value="46" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="CaretBrush" Value="{DynamicResource Ink}" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="PasswordBox">
+          <Grid>
+            <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
+              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch" />
+            </Border>
+            <Border x:Name="FocusRing" CornerRadius="6" BorderBrush="#A68E22" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
+          </Grid>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+              <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Muted}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocusWithin" Value="True">
+              <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
             </Trigger>
             <Trigger Property="IsEnabled" Value="False">
               <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Disabled}" />
@@ -382,15 +528,20 @@
   </Style>
   <Style TargetType="ComboBoxItem">
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
-    <Setter Property="Background" Value="{DynamicResource Surface}" />
-    <Setter Property="Padding" Value="12,9" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Padding" Value="10,8" />
+    <Setter Property="Cursor" Value="Hand" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ComboBoxItem">
-          <Border x:Name="Item" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-            <ContentPresenter />
+          <Border x:Name="Item" Background="{TemplateBinding Background}" CornerRadius="4" Margin="4,1.5" Padding="{TemplateBinding Padding}">
+            <ContentPresenter VerticalAlignment="Center" />
           </Border>
           <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True">
+              <Setter Property="FontWeight" Value="SemiBold" />
+              <Setter TargetName="Item" Property="Background" Value="{DynamicResource Tint}" />
+            </Trigger>
             <Trigger Property="IsHighlighted" Value="True">
               <Setter TargetName="Item" Property="Background" Value="{DynamicResource AccentSoft}" />
             </Trigger>
@@ -408,28 +559,45 @@
       <Setter.Value>
         <ControlTemplate TargetType="ComboBox">
           <Grid>
-            <ToggleButton x:Name="Toggle" Focusable="False" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+            <ToggleButton x:Name="Toggle" Focusable="False" Cursor="Hand" IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
               <ToggleButton.Template>
                 <ControlTemplate TargetType="ToggleButton">
-                  <Border x:Name="Border" CornerRadius="6" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Surface}">
-                    <TextBlock Text="⌄" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0" Foreground="{DynamicResource Ink}" />
-                  </Border>
+                  <Grid>
+                    <Border x:Name="Border" CornerRadius="6" BorderBrush="{DynamicResource Line}" BorderThickness="1" Background="{DynamicResource Surface}">
+                      <Grid HorizontalAlignment="Right" VerticalAlignment="Center" Width="16" Height="16" Margin="0,0,12,0">
+                        <Path x:Name="Chevron"
+                              Data="M 3,5.5 L 8,10.5 L 13,5.5"
+                              Stroke="{DynamicResource Muted}"
+                              StrokeThickness="1.75"
+                              StrokeStartLineCap="Round"
+                              StrokeEndLineCap="Round"
+                              StrokeLineJoin="Round" />
+                      </Grid>
+                    </Border>
+                    <Border x:Name="FocusRing" CornerRadius="6" BorderBrush="#A68E22" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
+                  </Grid>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
                       <Setter TargetName="Border" Property="BorderBrush" Value="{DynamicResource Muted}" />
+                      <Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource Ink}" />
+                    </Trigger>
+                    <Trigger Property="IsChecked" Value="True">
+                      <Setter TargetName="Chevron" Property="Data" Value="M 3,10.5 L 8,5.5 L 13,10.5" />
+                      <Setter TargetName="Chevron" Property="Stroke" Value="{DynamicResource Ink}" />
+                      <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
                     </Trigger>
                     <DataTrigger Binding="{Binding IsKeyboardFocusWithin, RelativeSource={RelativeSource AncestorType=ComboBox}}" Value="True">
-                      <Setter TargetName="Border" Property="BorderBrush" Value="#A68E22" />
-                      <Setter TargetName="Border" Property="BorderThickness" Value="2" />
+                      <Setter TargetName="FocusRing" Property="Visibility" Value="Visible" />
                     </DataTrigger>
                     <Trigger Property="IsEnabled" Value="False">
                       <Setter TargetName="Border" Property="Background" Value="{DynamicResource Disabled}" />
+                      <Setter Property="Cursor" Value="Arrow" />
                     </Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
               </ToggleButton.Template>
             </ToggleButton>
-            <ContentPresenter x:Name="ContentSite" Margin="12,9,38,9" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Left" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}">
+            <ContentPresenter x:Name="ContentSite" Margin="12,0,36,0" IsHitTestVisible="False" VerticalAlignment="Center" HorizontalAlignment="Left" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}" ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}">
               <ContentPresenter.Resources>
                 <Style TargetType="TextBlock">
                   <Setter Property="TextWrapping" Value="NoWrap" />
@@ -437,8 +605,11 @@
                 </Style>
               </ContentPresenter.Resources>
             </ContentPresenter>
-            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False">
-              <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="560" MaxHeight="320">
+            <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" HorizontalOffset="-4" VerticalOffset="4" AllowsTransparency="True" Focusable="False">
+              <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="0,4" Margin="4,0,8,10" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="560" MaxHeight="320">
+                <Border.Effect>
+                  <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.12" Color="#000000" />
+                </Border.Effect>
                 <ScrollViewer>
                   <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                 </ScrollViewer>
