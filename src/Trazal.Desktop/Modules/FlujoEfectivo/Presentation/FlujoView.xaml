@@ -4,8 +4,13 @@
              xmlns:vm="clr-namespace:Trazal.Desktop">
   <StackPanel Margin="32,22,32,32">
     <DockPanel Margin="0,0,0,14">
-      <Button DockPanel.Dock="Right" Content="Administrar gastos" Style="{StaticResource Primary}"
-              Command="{Binding ExpensesCommand}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource Primary}"
+              Command="{Binding ExpensesCommand}" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="Administrar gastos">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Path Style="{StaticResource IconPath}" Data="{StaticResource IconReceipt}" Margin="0,0,8,0" />
+          <TextBlock Text="Administrar gastos" VerticalAlignment="Center" />
+        </StackPanel>
+      </Button>
       <StackPanel>
         <TextBlock Text="CONTROL DE COSTOS AL CORTE" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
         <TextBlock Text="Gastos al corte" Style="{StaticResource Heading}" Margin="0"/>
@@ -101,9 +106,12 @@
         </DataGrid>
         <Border Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}"
                 Background="{DynamicResource Tint}" CornerRadius="8" Margin="14"
-                Padding="18" MinHeight="90">
+                Padding="24" MinHeight="120">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-            <TextBlock Text="Sin gastos al corte" FontWeight="SemiBold" TextAlignment="Center"/>
+            <Border Style="{StaticResource EmptyIconBadge}">
+              <Path Data="{StaticResource IconReceipt}" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="Sin gastos al corte" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
             <TextBlock Text="No hay gastos registrados en o antes de la fecha seleccionada."
                        Foreground="{DynamicResource Muted}" FontSize="13"
                        TextAlignment="Center" Margin="0,5,0,0"/>
