@@ -36,8 +36,12 @@ namespace Trazal.Desktop
         private void Navigation_Click(object sender, RoutedEventArgs e)
         {
             var button = (Button)sender;
+            if (button.ContextMenu == null) return;
             button.ContextMenu.PlacementTarget = button;
+            button.ContextMenu.DataContext = button.DataContext;
             button.ContextMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            button.ContextMenu.HorizontalOffset = -6;
+            button.ContextMenu.VerticalOffset = 4;
             button.ContextMenu.IsOpen = true;
         }
         private void OnChanged(object sender, PropertyChangedEventArgs e)
