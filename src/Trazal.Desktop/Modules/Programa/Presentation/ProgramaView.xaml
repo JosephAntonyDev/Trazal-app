@@ -25,12 +25,27 @@
       <StackPanel>
         <DockPanel>
           <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-            <Button Content="＋ Agregar concepto" Command="{Binding AddConcept}"
-                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
-            <Button Content="Fijar programa" Command="{Binding Freeze}"
-                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2"/>
-            <Button Content="＋ Registrar avance" Command="{Binding Record}"
-                    Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2"/>
+            <Button Command="{Binding AddConcept}"
+                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Agregar concepto">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="0,0,7,0" />
+                <TextBlock Text="Agregar concepto" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding Freeze}"
+                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Fijar programa">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconLock}" Width="15" Height="15" Margin="0,0,8,0" />
+                <TextBlock Text="Fijar programa" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding Record}"
+                    Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Registrar avance">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="0,0,7,0" />
+                <TextBlock Text="Registrar avance" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
           </WrapPanel>
 
           <WrapPanel VerticalAlignment="Center">

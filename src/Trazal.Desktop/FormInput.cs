@@ -55,6 +55,33 @@ namespace Trazal.Desktop
         public static string GetPlaceholder(DependencyObject obj) => (string)obj.GetValue(PlaceholderProperty);
         public static void SetPlaceholder(DependencyObject obj, string value) => obj.SetValue(PlaceholderProperty, value ?? "");
 
+        public static readonly DependencyProperty ClearTargetProperty = DependencyProperty.RegisterAttached(
+            "ClearTarget",
+            typeof(TextBox),
+            typeof(FormInput),
+            new PropertyMetadata(null, OnClearTargetChanged));
+
+        public static TextBox GetClearTarget(DependencyObject obj) => (TextBox)obj.GetValue(ClearTargetProperty);
+        public static void SetClearTarget(DependencyObject obj, TextBox value) => obj.SetValue(ClearTargetProperty, value);
+
+        private static void OnClearTargetChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            var button = d as Button;
+            if (button == null) return;
+            button.Click -= OnClearButtonClick;
+            if (e.NewValue is TextBox)
+                button.Click += OnClearButtonClick;
+        }
+
+        private static void OnClearButtonClick(object sender, RoutedEventArgs e)
+        {
+            var button = sender as Button;
+            var target = button != null ? GetClearTarget(button) : null;
+            if (target == null) return;
+            target.Clear();
+            target.Focus();
+        }
+
         private static void OnWarningChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
             => SetHasWarning(d, !string.IsNullOrEmpty(e.NewValue as string));
 
