@@ -71,72 +71,209 @@
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:PerformanceViewModel}">
       <StackPanel Margin="28,20,28,24">
-        <Button Content="← Volver al presupuesto" Command="{Binding Back}" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="-10,0,0,8" Visibility="{Binding HasWork,Converter={StaticResource BoolVisibility}}"/>
-        <WrapPanel Margin="0,0,0,8">
-          <TextBlock Text="Obra" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,10,6"/>
-          <ComboBox ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork,Mode=TwoWay}" DisplayMemberPath="Title" MinWidth="240" MaxWidth="520" Margin="0,0,0,6" AutomationProperties.Name="Seleccionar obra para Curva S"/>
-        </WrapPanel>
-        <WrapPanel Margin="0,6,0,4">
-          <TextBlock Text="Curva S y desempeño" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
-          <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Cómo leer la Curva S">
-            <Button.ToolTip><TextBlock Text="Compara acumulados sin IVA. Azul: programa original. Gris: último avance de cada concepto, valorado al precio del presupuesto. Rojo: gastos registrados. Las líneas escalonadas conservan los cortes medidos; no inventan avance entre fechas. La línea vertical marca el corte. El programa futuro sigue visible."/></Button.ToolTip>
-          </Button>
-        </WrapPanel>
-        <TextBlock Text="{Binding Baseline}" Foreground="{DynamicResource Muted}"/>
-        <WrapPanel Margin="0,18,0,10">
-          <StackPanel Orientation="Horizontal" Margin="0,0,18,8"><TextBlock Text="Corte" VerticalAlignment="Center" Margin="0,0,10,0"/><DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="185" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/></StackPanel>
-          <Button Content="Exportar PDF" Command="{Binding Pdf}" Style="{StaticResource Primary}" Margin="0,0,10,8"/>
-          <Button Content="Exportar Excel" Command="{Binding Excel}" Margin="0,0,0,8"/>
-        </WrapPanel>
-        <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="210" Gap="14">
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"><StackPanel><TextBlock Text="Programa · PV" Foreground="{DynamicResource Muted}"/><TextBlock Text="{Binding Planned}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/><Border Background="#4197C9" Height="3" Margin="0,14,0,0"/></StackPanel></Border>
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"><StackPanel><TextBlock Text="Ejecutado · EV" Foreground="{DynamicResource Muted}"/><TextBlock Text="{Binding Earned}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/><Border Background="#8C9399" Height="3" Margin="0,14,0,0"/></StackPanel></Border>
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"><StackPanel><TextBlock Text="Gastos · AC" Foreground="{DynamicResource Muted}"/><TextBlock Text="{Binding Spent}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,8,0,0"/><Border Background="#DE6354" Height="3" Margin="0,14,0,0"/></StackPanel></Border>
-        </vm:ResponsivePanel>
-        <Border Style="{StaticResource Card}" Padding="18" Margin="0,16,0,16">
+        <DockPanel Margin="0,0,0,12">
+          <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+            <Button Content="Exportar PDF" Command="{Binding Pdf}" Style="{StaticResource Primary}" Margin="0,2,10,2"/>
+            <Button Content="Exportar Excel" Command="{Binding Excel}" Margin="0,2,0,2"/>
+          </WrapPanel>
           <StackPanel>
-            <TextBlock Text="{Binding Reading}" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,16"/>
-            <TextBlock Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,8"/>
-            <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="300" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
-            <WrapPanel HorizontalAlignment="Center" Margin="0,4,0,0">
-              <TextBlock Text="━ Programa · PV" Foreground="#4197C9" Margin="0,0,24,4" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
-              <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" Margin="0,0,24,4" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
-              <TextBlock Text="┈ Gastos · AC" Foreground="#DE6354" Margin="0,0,0,4" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"/>
+            <WrapPanel Margin="0,0,0,4">
+              <Button Content="← Presupuesto de la obra" Command="{Binding Back}" Style="{StaticResource Quiet}" Padding="0,2" MinHeight="26" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,12,0" Visibility="{Binding HasWork,Converter={StaticResource BoolVisibility}}"/>
+              <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="9,3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Baseline}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
+              </Border>
             </WrapPanel>
-            <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" Margin="0,10,0,0"/>
+            <WrapPanel>
+              <TextBlock Text="Curva S y desempeño" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
+              <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Cómo leer la Curva S">
+                <Button.ToolTip><TextBlock Text="Compara acumulados sin IVA. Azul: programa original (PV). Gris: último avance de cada concepto valorado a precio unitario (EV). Rojo: gastos registrados (AC). Las líneas escalonadas conservan los cortes medidos. La línea vertical marca la fecha de corte."/></Button.ToolTip>
+              </Button>
+            </WrapPanel>
           </StackPanel>
+        </DockPanel>
+
+        <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,14">
+          <DockPanel>
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+              <Button Content="Programa" Command="{Binding Program}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
+              <Button Content="Avances" Command="{Binding Progress}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
+              <Button Content="Gastos" Command="{Binding Expenses}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,0,2"/>
+            </WrapPanel>
+            <WrapPanel VerticalAlignment="Center">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
+                <TextBlock Text="Obra:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
+                <ComboBox ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork,Mode=TwoWay}" DisplayMemberPath="Title" MinWidth="175" MaxWidth="245" MinHeight="38" AutomationProperties.Name="Seleccionar obra para Curva S"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
+                <TextBlock Text="Corte:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
+                <DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="148" MinHeight="38" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/>
+              </StackPanel>
+            </WrapPanel>
+          </DockPanel>
         </Border>
-        <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="260" Gap="14">
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"><StackPanel>
-            <WrapPanel><TextBlock Text="Desempeño de programa · SPI" FontWeight="SemiBold" VerticalAlignment="Center"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda SPI"><Button.ToolTip><TextBlock Text="EV / PV. Mayor que 1: adelantado; menor que 1: atrasado; 1: conforme al programa. Requiere línea base y avance real al corte."/></Button.ToolTip></Button></WrapPanel>
-            <TextBlock Text="{Binding Spi}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,4"/>
-            <TextBlock Text="Variación de programa · SV" FontWeight="SemiBold" Margin="0,8,0,0"/><TextBlock Text="{Binding ScheduleVariance}" Foreground="{DynamicResource Muted}"/>
-            <TextBlock Text="{Binding Percent}" Foreground="{DynamicResource Muted}" Margin="0,6,0,0"/>
-          </StackPanel></Border>
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasCostComparison,Converter={StaticResource BoolVisibility}}"><StackPanel>
-            <WrapPanel><TextBlock Text="Relación avance / costo · CPI" FontWeight="SemiBold" VerticalAlignment="Center"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda CPI"><Button.ToolTip><TextBlock Text="EV / AC. Menor que 1: el costo real supera el valor ganado. Es orientativo: el precio presupuestado puede incluir utilidad y las compras pueden ser anticipadas. No equivale a utilidad contable ni inventario consumido. Usa gastos sin IVA."/></Button.ToolTip></Button></WrapPanel>
-            <TextBlock Text="{Binding Cpi}" FontSize="28" FontWeight="SemiBold" Margin="0,8,0,4"/>
-            <TextBlock Text="Variación de costo · CV" FontWeight="SemiBold" Margin="0,8,0,0"/><TextBlock Text="{Binding CostVariance}" Foreground="{DynamicResource Muted}"/>
-          </StackPanel></Border>
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasCostComparison,Converter={StaticResource BoolVisibility}}"><StackPanel>
-            <TextBlock Text="Proyección de costo · orientativa" FontWeight="SemiBold"/>
-            <TextBlock Text="Costo final estimado · EAC" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"/><TextBlock Text="{Binding EstimateAtCompletion}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-            <TextBlock Text="Costo restante estimado · ETC" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"/><TextBlock Text="{Binding EstimateToComplete}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-          </StackPanel></Border>
-          <Border Style="{StaticResource Card}" Padding="18" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"><StackPanel>
-            <TextBlock Text="Término estimado por SPI" FontWeight="SemiBold"/>
-            <TextBlock Text="{Binding EstimatedFinish}" FontSize="24" FontWeight="SemiBold" Margin="0,8,0,4"/>
-            <TextBlock Text="Proyección orientativa con la duración base; no considera restricciones externas." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
-          </StackPanel></Border>
-        </vm:ResponsivePanel>
-        <WrapPanel Margin="0,18,0,12"><Button Content="Ver programa" Command="{Binding Program}" Margin="0,0,10,8"/><Button Content="Registrar avance" Command="{Binding Progress}" Margin="0,0,10,8"/><Button Content="Revisar gastos" Command="{Binding Expenses}" Margin="0,0,0,8"/></WrapPanel>
-        <Expander Header="Detalle diario por fecha" Foreground="{DynamicResource Ink}" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}">
-          <DataGrid ItemsSource="{Binding Snapshot.Points}" MaxHeight="370" Margin="0,12,0,0" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Detalle accesible de la Curva S">
+
+        <vm:SplitPanel PrimaryRatio="0.63" Breakpoint="880" Gap="16">
+          <StackPanel>
+            <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="165" Gap="12">
+              <Border Style="{StaticResource Card}" Padding="14,12">
+                <StackPanel>
+                  <Border Background="#4197C9" Height="3" CornerRadius="1.5" Margin="0,0,0,8"/>
+                  <TextBlock Text="Programa · PV" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                  <TextBlock Text="{Binding PlannedDisplay}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
+                  <TextBlock Text="{Binding PlannedNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Padding="14,12">
+                <StackPanel>
+                  <Border Background="#8C9399" Height="3" CornerRadius="1.5" Margin="0,0,0,8"/>
+                  <TextBlock Text="Ejecutado · EV" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                  <TextBlock Text="{Binding EarnedDisplay}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
+                  <TextBlock Text="{Binding EarnedNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Padding="14,12">
+                <StackPanel>
+                  <Border Background="#DE6354" Height="3" CornerRadius="1.5" Margin="0,0,0,8"/>
+                  <TextBlock Text="Gastos · AC" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                  <TextBlock Text="{Binding SpentDisplay}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,2"/>
+                  <TextBlock Text="{Binding SpentNote}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Border>
+            </vm:ResponsivePanel>
+
+            <Border Style="{StaticResource Card}" Padding="18,15" Margin="0,12,0,0">
+              <StackPanel>
+                <TextBlock Text="{Binding Reading}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBlock Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,0,10"/>
+                <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="255" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
+                <WrapPanel HorizontalAlignment="Center" Margin="0,6,0,0">
+                  <TextBlock Text="━ Programa · PV" Foreground="#4197C9" FontSize="13" Margin="0,0,20,2" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
+                  <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,0,20,2" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
+                  <TextBlock Text="┈ Gastos · AC" Foreground="#DE6354" FontSize="13" Margin="0,0,0,2" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"/>
+                </WrapPanel>
+                <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <StackPanel>
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,11">
+              <StackPanel>
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource Tint}"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding SpiAlert}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoft}"/></DataTrigger>
+                          <DataTrigger Binding="{Binding SpiPositive}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessSoft}"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding SpiBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding SpiAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding SpiPositive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Border>
+                  <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="Tiempo vs. programa · SPI" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda SPI">
+                      <Button.ToolTip><TextBlock Text="EV / PV. Mayor que 1: adelantado; menor que 1: atrasado; 1: conforme al programa. Requiere línea base y avance real al corte."/></Button.ToolTip>
+                    </Button>
+                  </WrapPanel>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
+                  <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                    <TextBlock Text="Desviación (SV)" FontSize="12" Foreground="{DynamicResource Muted}" TextAlignment="Right"/>
+                    <TextBlock Text="{Binding ScheduleVariance}" FontSize="15" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="NoWrap"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding Spi}" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,11">
+              <StackPanel>
+                <DockPanel>
+                  <Border DockPanel.Dock="Right" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Margin="8,0,0,0">
+                    <Border.Style>
+                      <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource Tint}"/>
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding CpiAlert}" Value="True"><Setter Property="Background" Value="{DynamicResource DangerSoft}"/></DataTrigger>
+                          <DataTrigger Binding="{Binding CpiPositive}" Value="True"><Setter Property="Background" Value="{DynamicResource SuccessSoft}"/></DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </Border.Style>
+                    <TextBlock Text="{Binding CpiBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap">
+                      <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                          <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding CpiAlert}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Danger}"/></DataTrigger>
+                            <DataTrigger Binding="{Binding CpiPositive}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </TextBlock.Style>
+                    </TextBlock>
+                  </Border>
+                  <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="Costo vs. avance · CPI" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                    <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda CPI">
+                      <Button.ToolTip><TextBlock Text="EV / AC. Menor que 1: el gasto registrado supera el valor ganado. Es orientativo: las compras de materiales pueden ser anticipadas. Usa importes sin IVA."/></Button.ToolTip>
+                    </Button>
+                  </WrapPanel>
+                </DockPanel>
+                <DockPanel Margin="0,8,0,0">
+                  <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Bottom">
+                    <TextBlock Text="Variación (CV)" FontSize="12" Foreground="{DynamicResource Muted}" TextAlignment="Right"/>
+                    <TextBlock Text="{Binding CostVariance}" FontSize="15" FontWeight="SemiBold" TextAlignment="Right" TextWrapping="NoWrap"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding Cpi}" FontSize="25" FontWeight="SemiBold" VerticalAlignment="Bottom" TextWrapping="NoWrap"/>
+                </DockPanel>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,11">
+              <StackPanel>
+                <TextBlock Text="Proyección de costo · orientativa" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
+                <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="135" Gap="12">
+                  <StackPanel>
+                    <TextBlock Text="Costo final · EAC" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                    <TextBlock Text="{Binding EstimateAtCompletion}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                  </StackPanel>
+                  <StackPanel>
+                    <TextBlock Text="Por ejercer · ETC" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                    <TextBlock Text="{Binding EstimateToComplete}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </vm:ResponsivePanel>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Padding="16,12">
+              <StackPanel>
+                <TextBlock Text="Término estimado por ritmo actual (SPI)" FontWeight="SemiBold" FontSize="14"/>
+                <TextBlock Text="{Binding EstimatedFinish}" FontSize="21" FontWeight="SemiBold" Margin="0,6,0,3" TextWrapping="NoWrap"/>
+                <TextBlock Text="Proyección orientativa según la duración base de la obra." Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </vm:SplitPanel>
+
+        <Expander Header="Detalle diario acumulado por fecha" Foreground="{DynamicResource Ink}" Margin="0,14,0,0" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}">
+          <DataGrid ItemsSource="{Binding Snapshot.Points}" MaxHeight="340" Margin="0,12,0,0" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Detalle accesible de la Curva S">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat=dd/MM/yyyy}" Width="140" MinWidth="130" ElementStyle="{StaticResource GridTextEllipsis}"/>
-              <DataGridTextColumn Header="Programa" Binding="{Binding Planned,StringFormat={}{0:C2}}" Width="*" MinWidth="150" ElementStyle="{StaticResource GridTextEllipsis}"/>
-              <DataGridTextColumn Header="Ejecutado" Binding="{Binding Earned,StringFormat={}{0:C2}}" Width="*" MinWidth="150" ElementStyle="{StaticResource GridTextEllipsis}"/>
-              <DataGridTextColumn Header="Gastos" Binding="{Binding Spent,StringFormat={}{0:C2}}" Width="*" MinWidth="150" ElementStyle="{StaticResource GridTextEllipsis}"/>
+              <DataGridTextColumn Header="Programa (PV)" Binding="{Binding Planned,StringFormat={}{0:C2}}" Width="*" MinWidth="150" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+              <DataGridTextColumn Header="Ejecutado (EV)" Binding="{Binding Earned,StringFormat={}{0:C2}}" Width="*" MinWidth="150" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+              <DataGridTextColumn Header="Gastos (AC)" Binding="{Binding Spent,StringFormat={}{0:C2}}" Width="*" MinWidth="150" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
             </DataGrid.Columns>
           </DataGrid>
         </Expander>
@@ -254,12 +391,12 @@
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
           <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Vista previa del catálogo" ScrollViewer.HorizontalScrollBarVisibility="Auto"><DataGrid.Columns>
             <DataGridTemplateColumn Header="Incluir" Width="80" MinWidth="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Include,UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" AutomationProperties.Name="Incluir fila"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-            <DataGridTextColumn Header="Fila" Binding="{Binding Row}" Width="70" MinWidth="68" ElementStyle="{StaticResource GridTextEllipsis}"/>
+            <DataGridTextColumn Header="Fila" Binding="{Binding Row}" Width="72" MinWidth="68" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
             <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="120" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" MinWidth="240" ElementStyle="{StaticResource GridTextWrap}"/>
             <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="92" MinWidth="90" ElementStyle="{StaticResource GridTextEllipsis}"/>
-            <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity}" Width="125" MinWidth="120" ElementStyle="{StaticResource GridTextEllipsis}"/>
-            <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="125" MinWidth="120" ElementStyle="{StaticResource GridTextEllipsis}"/>
+            <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity}" Width="125" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+            <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="125" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
             <DataGridTextColumn Header="Revisión" Binding="{Binding Error}" Width="320" MinWidth="280" ElementStyle="{StaticResource GridTextWrap}"/>
           </DataGrid.Columns></DataGrid>
         </Border>
@@ -273,29 +410,29 @@
     </DataTemplate>
     <DataTemplate xmlns:pgm="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation" DataType="{x:Type vm:ProgramViewModel}"><pgm:ProgramaView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:HomeViewModel}">
-      <StackPanel Margin="32,28,32,24">
-        <DockPanel Margin="0,0,0,26">
+      <StackPanel Margin="32,24,32,24">
+        <DockPanel Margin="0,0,0,18">
           <Button DockPanel.Dock="Right" Content="＋  Crear obra" Style="{StaticResource Primary}" Command="{Binding Create}" VerticalAlignment="Center" Margin="20,0,0,0" />
           <StackPanel>
-            <TextBlock Text="TU ESPACIO DE TRABAJO" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,0,0,9" />
-            <TextBlock Text="Cada obra, bajo control." Style="{StaticResource Heading}" />
-            <TextBlock Text="Tus proyectos y sus presupuestos, en un solo lugar." Style="{StaticResource MutedText}" />
+            <TextBlock Text="TU ESPACIO DE TRABAJO" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
+            <TextBlock Text="Cada obra, bajo control." Style="{StaticResource Heading}" Margin="0,0,0,2" />
+            <TextBlock Text="Tus proyectos, presupuestos, programas y costos en un solo lugar." Style="{StaticResource MutedText}" FontSize="14" />
           </StackPanel>
         </DockPanel>
-        <Border Style="{StaticResource Card}" Padding="22" Margin="0,0,0,26">
-          <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="260" Gap="18">
+        <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,18">
+          <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="260" Gap="16">
             <StackPanel>
-              <TextBlock Text="Buscar obra" FontSize="14" Margin="0,0,0,8" />
-              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" vm:FormInput.Placeholder="Escribe título, tipo o alcance…" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
+              <TextBlock Text="Buscar obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" vm:FormInput.Placeholder="Escribe título, tipo o alcance…" MinHeight="40" Padding="12,8" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
             </StackPanel>
             <StackPanel>
-              <TextBlock Text="Tipo de obra" FontSize="14" Margin="0,0,0,8" />
-              <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding Type}" AutomationProperties.Name="Filtrar tipo de obra" />
+              <TextBlock Text="Tipo de obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+              <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding Type}" MinHeight="40" AutomationProperties.Name="Filtrar tipo de obra" />
             </StackPanel>
           </vm:ResponsivePanel>
         </Border>
-        <DockPanel Margin="0,0,0,18">
-          <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+        <DockPanel Margin="0,0,0,14">
+          <TextBlock DockPanel.Dock="Right" Text="{Binding PortfolioSummary}" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
           <TextBlock Text="Mis obras" Style="{StaticResource SectionTitle}" />
         </DockPanel>
         <Border Style="{StaticResource Card}" Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" Padding="32,46">
@@ -311,22 +448,49 @@
         <ItemsControl ItemsSource="{Binding Items}" HorizontalContentAlignment="Stretch">
           <ItemsControl.ItemsPanel>
             <ItemsPanelTemplate>
-              <vm:ResponsivePanel ColumnsLimit="4" MinimumItemWidth="290" Gap="22" />
+              <vm:ResponsivePanel ColumnsLimit="4" MinimumItemWidth="300" Gap="20" />
             </ItemsPanelTemplate>
           </ItemsControl.ItemsPanel>
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <Button Command="{Binding Open}" Margin="0" Padding="24" HorizontalContentAlignment="Stretch">
+              <Button Command="{Binding Open}" Margin="0" Padding="22,20" HorizontalContentAlignment="Stretch">
                 <StackPanel>
-                  <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding Title}" FontSize="23" FontWeight="SemiBold" Margin="0,20,0,8" MaxHeight="66" LineHeight="31" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" Height="42" LineHeight="21" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
-                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,18,0,0" Margin="0,18,0,0">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Margin="8,0,0,0">
+                      <Border.Style>
+                        <Style TargetType="Border">
+                          <Setter Property="Background" Value="{DynamicResource Tint}"/>
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsFrozen}" Value="True">
+                              <Setter Property="Background" Value="{DynamicResource SuccessSoft}"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </Border.Style>
+                      <TextBlock Text="{Binding StatusBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap">
+                        <TextBlock.Style>
+                          <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                            <Style.Triggers>
+                              <DataTrigger Binding="{Binding IsFrozen}" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource Success}"/>
+                              </DataTrigger>
+                            </Style.Triggers>
+                          </Style>
+                        </TextBlock.Style>
+                      </TextBlock>
+                    </Border>
+                    <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                  </DockPanel>
+                  <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" Margin="0,14,0,6" MaxHeight="60" LineHeight="28" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14" Height="40" LineHeight="20" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Period}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                  <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,14,0,0">
                     <DockPanel>
-                      <TextBlock DockPanel.Dock="Right" Text="↗" FontSize="24" Margin="8,0,0,0" />
+                      <TextBlock DockPanel.Dock="Right" Text="↗" FontSize="22" VerticalAlignment="Center" Margin="8,0,0,0" />
                       <StackPanel>
                         <TextBlock Text="{Binding Amount}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Count}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" />
+                        <TextBlock Text="{Binding Count}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" />
                       </StackPanel>
                     </DockPanel>
                   </Border>
@@ -339,105 +503,188 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ExpensesViewModel}">
-      <Grid Margin="32,24">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="180"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Margin="0,0,0,18"><Button DockPanel.Dock="Right" Content="Volver al presupuesto" Command="{Binding Budget}" VerticalAlignment="Top" Margin="12,0,0,0"/><StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/><TextBlock Text="Gastos de la obra" Style="{StaticResource Heading}"/></StackPanel></DockPanel>
-        <WrapPanel Grid.Row="1" Margin="0,0,0,10"><ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Width="300" Margin="0,0,12,8" AutomationProperties.Name="Filtrar gastos por categoría"/><Button Content="＋ Registrar gasto" Command="{Binding Add}" Style="{StaticResource Primary}" Margin="0,0,0,8"/></WrapPanel>
-        <ScrollViewer Grid.Row="2" MaxHeight="176" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,12">
-          <ItemsControl ItemsSource="{Binding Groups}">
-            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-            <ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,10,8"><StackPanel><TextBlock Text="{Binding Category}" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/><TextBlock Text="{Binding Subtotal}" FontSize="18" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,2,0,0"/></StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </ScrollViewer>
-        <Border Grid.Row="3" Style="{StaticResource Card}" Padding="0" ClipToBounds="True"><Grid><DataGrid ItemsSource="{Binding Items}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Gastos de la obra"><DataGrid.Columns>
-          <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="120" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}"/>
-          <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="185" MinWidth="170" ElementStyle="{StaticResource GridTextEllipsis}"/>
-          <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" MinWidth="220" ElementStyle="{StaticResource GridTextWrap}"/>
-          <DataGridTextColumn Header="Sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="130" MinWidth="125" ElementStyle="{StaticResource GridTextEllipsis}"/>
-          <DataGridTextColumn Header="IVA" Binding="{Binding Tax,StringFormat={}{0:C2}}" Width="125" MinWidth="120" ElementStyle="{StaticResource GridTextEllipsis}"/>
-          <DataGridTextColumn Header="Total" Binding="{Binding Total,StringFormat={}{0:C2}}" Width="135" MinWidth="130" ElementStyle="{StaticResource GridTextEllipsis}"/>
-          <DataGridTemplateColumn Width="94" MinWidth="90"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Editar" Style="{StaticResource GridActionButton}" Command="{Binding DataContext.Edit,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
-        </DataGrid.Columns></DataGrid><TextBlock Text="No hay gastos en esta categoría. Registra el primero." Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}"/></Grid></Border>
-        <Border Grid.Row="4" Style="{StaticResource Card}" Margin="0,16,0,0" Padding="18"><vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="200" Gap="14"><StackPanel><TextBlock Text="Filtrado · sin IVA" Foreground="{DynamicResource Muted}" FontSize="14"/><TextBlock Text="{Binding Subtotal}" FontSize="22" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/></StackPanel><StackPanel><TextBlock Text="IVA registrado" Foreground="{DynamicResource Muted}" FontSize="14"/><TextBlock Text="{Binding Tax}" FontSize="22" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/></StackPanel><StackPanel><TextBlock Text="Total filtrado" Foreground="{DynamicResource Muted}" FontSize="14"/><TextBlock Text="{Binding Total}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/></StackPanel></vm:ResponsivePanel></Border>
-      </Grid>
+      <StackPanel Margin="28,18,28,26">
+        <DockPanel Margin="0,0,0,12">
+          <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+            <Button Content="Volver al presupuesto" Command="{Binding Budget}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
+            <Button Content="＋ Registrar gasto" Command="{Binding Add}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2"/>
+          </WrapPanel>
+          <StackPanel>
+            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
+            <TextBlock Text="Gastos de la obra" Style="{StaticResource Heading}" Margin="0"/>
+          </StackPanel>
+        </DockPanel>
+
+        <vm:SplitPanel PrimaryRatio="0.48" Breakpoint="780" Gap="12" Margin="0,0,0,10">
+          <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="16,11">
+            <StackPanel>
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding BudgetReference}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsOverBudget}" Value="True">
+                          <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+                          <Setter Property="FontWeight" Value="SemiBold"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Text="{Binding SubtotalTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+              </DockPanel>
+              <TextBlock Text="{Binding Subtotal}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource Card}" Padding="16,11">
+            <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="120" Gap="12">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="IVA registrado" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock Text="{Binding Tax}" FontSize="18" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Total con IVA" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock Text="{Binding Total}" FontSize="19" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
+              </StackPanel>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Movimientos" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock Text="{Binding CountSummary}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
+              </StackPanel>
+            </vm:ResponsivePanel>
+          </Border>
+        </vm:SplitPanel>
+
+        <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,12">
+          <StackPanel>
+            <vm:SplitPanel PrimaryRatio="0.64" Breakpoint="680" Gap="10">
+              <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}"
+                       vm:FormInput.Placeholder="Buscar por descripción, factura, proveedor o material…"
+                       MinHeight="38" Padding="10,7" AutomationProperties.Name="Buscar gasto"/>
+              <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"
+                        MinHeight="38" AutomationProperties.Name="Filtrar gastos por categoría"/>
+            </vm:SplitPanel>
+            <ItemsControl ItemsSource="{Binding CategoryPills}" Margin="0,8,0,0"
+                          Visibility="{Binding HasAnyExpenses,Converter={StaticResource BoolVisibility}}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Content="{Binding PillLabel}" Command="{Binding Select}" Style="{StaticResource FilterChip}" Tag="{Binding IsSelected}" Margin="0,0,6,6"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True"><Grid><DataGrid ItemsSource="{Binding Items}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Gastos de la obra"><DataGrid.Columns>
+          <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="112" MinWidth="106" ElementStyle="{StaticResource GridTextEllipsis}"/>
+          <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="185" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
+          <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}"/>
+          <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+          <DataGridTextColumn Header="IVA" Binding="{Binding Tax,StringFormat={}{0:C2}}" Width="118" MinWidth="108" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
+          <DataGridTextColumn Header="Total con IVA" Binding="{Binding Total,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+          <DataGridTemplateColumn Width="88" MinWidth="84"><DataGridTemplateColumn.CellTemplate><DataTemplate><Button Content="Editar" Style="{StaticResource GridActionButton}" Command="{Binding DataContext.Edit,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
+        </DataGrid.Columns></DataGrid><TextBlock Text="No hay gastos que coincidan con este filtro. Registra el primero o cambia la categoría." Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24" Foreground="{DynamicResource Muted}"/></Grid></Border>
+      </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:WorkViewModel}">
-      <Grid Margin="32,24">
+      <Grid Margin="32,22,32,26">
         <Grid.RowDefinitions>
           <RowDefinition Height="Auto" />
           <RowDefinition Height="Auto" />
-          <RowDefinition Height="*" MinHeight="180" />
+          <RowDefinition Height="*" MinHeight="190" />
           <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Margin="0,0,0,16">
+        <DockPanel Margin="0,0,0,12">
+          <Button DockPanel.Dock="Right" Content="Editar obra" Command="{Binding Edit}" VerticalAlignment="Top" Margin="16,0,0,0"/>
           <StackPanel>
-            <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="13" />
-            <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0,8,0,8" TextTrimming="CharacterEllipsis" MaxHeight="92" />
-            <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" />
+            <WrapPanel Margin="0,0,0,4">
+              <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+              <TextBlock Text="{Binding PeriodDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,0,12,0" />
+              <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="9,3" VerticalAlignment="Center">
+                <TextBlock Text="{Binding BaselineBadge}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
+              </Border>
+            </WrapPanel>
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0,2,0,4" TextTrimming="CharacterEllipsis" MaxHeight="92" />
+            <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14" />
           </StackPanel>
-        </StackPanel>
-        <StackPanel Grid.Row="1" Margin="0,0,0,12">
-          <WrapPanel Margin="0,0,0,12">
-            <Button Content="Editar obra" Command="{Binding Edit}" Margin="0,0,10,8"/>
-            <Button Content="Gastos de la obra" Command="{Binding Expenses}" Margin="0,0,10,8"/>
-            <Button Content="＋ Agregar concepto" Style="{StaticResource Primary}" Command="{Binding Add}" Margin="0,0,10,8"/>
-            <Button Content="Importar Excel" Command="{Binding Import}" Margin="0,0,10,8"/>
-            <Button Content="Programa de obra" Command="{Binding Program}" Margin="0,0,10,8"/>
-            <Button Content="Avance real" Command="{Binding Progress}" Margin="0,0,10,8"/>
-            <Button Content="Curva S y reportes" Command="{Binding Performance}" Margin="0,0,0,8"/>
-          </WrapPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="9" Padding="8,6" Margin="0,0,0,14">
           <WrapPanel>
-            <TextBlock Text="Catálogo y presupuesto" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
-            <Button Style="{StaticResource Help}" AutomationProperties.Name="Ayuda del presupuesto" Click="Help_Click">
-              <Button.ToolTip>
-                <TextBlock Text="Captura cantidades y precios unitarios sin IVA o importa el catálogo de Excel. Cada obra conserva sus propios precios. Al fijar el programa se protege este catálogo. El análisis detallado de precios se incorporará después." />
-              </Button.ToolTip>
-            </Button>
+            <Button Content="Presupuesto" Style="{StaticResource ModuleTab}" Tag="True" Margin="0,2,8,2"/>
+            <Button Content="Programa de obra" Command="{Binding Program}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
+            <Button Content="Avance real" Command="{Binding Progress}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
+            <Button Content="Gastos de la obra" Command="{Binding Expenses}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
+            <Button Content="Curva S y reportes" Command="{Binding Performance}" Style="{StaticResource ModuleTab}" Margin="0,2,0,2"/>
           </WrapPanel>
-          <TextBlock Text="Línea base fijada · catálogo protegido" Visibility="{Binding Frozen,Converter={StaticResource BoolVisibility}}" Foreground="{DynamicResource Muted}" Margin="0,8,0,0"/>
-        </StackPanel>
+        </Border>
+
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
           <Grid>
-            <DataGrid ItemsSource="{Binding Concepts}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Conceptos de la obra">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="115" MinWidth="110" ElementStyle="{StaticResource GridTextEllipsis}" />
-                <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="200" ElementStyle="{StaticResource GridTextWrap}" />
-                <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="90" MinWidth="85" ElementStyle="{StaticResource GridTextEllipsis}" />
-                <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity,StringFormat={}{0:N4}}" Width="120" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}" />
-                <DataGridTextColumn Header="P. unitario" Binding="{Binding UnitPrice,StringFormat={}{0:C2}}" Width="130" MinWidth="125" ElementStyle="{StaticResource GridTextEllipsis}" />
-                <DataGridTextColumn Header="Importe" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="140" MinWidth="135" ElementStyle="{StaticResource GridTextEllipsis}" />
-                <DataGridTemplateColumn Width="96" MinWidth="90">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <Button Content="Editar" Style="{StaticResource GridActionButton}" Command="{Binding DataContext.EditConcept,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-            <StackPanel Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30,60,30,20" MaxWidth="440">
-              <TextBlock Text="Construye el presupuesto de tu obra." FontSize="22" FontWeight="SemiBold" TextAlignment="Center" />
-              <TextBlock Text="Agrega conceptos para construir el presupuesto de esta obra." Foreground="{DynamicResource Muted}" TextAlignment="Center" Margin="0,12,0,0" />
-            </StackPanel>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Border Background="{DynamicResource Tint}" Padding="18,11">
+              <DockPanel>
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+                  <Button Content="Importar Excel" Command="{Binding Import}" MinHeight="38" Padding="14,7" FontSize="14" Margin="0,2,10,2"/>
+                  <Button Content="＋ Agregar concepto" Style="{StaticResource Primary}" Command="{Binding Add}" MinHeight="38" Padding="14,7" FontSize="14" Margin="0,2,0,2"/>
+                </WrapPanel>
+                <WrapPanel VerticalAlignment="Center">
+                  <TextBlock Text="Catálogo de conceptos" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  <Button Style="{StaticResource FieldHelp}" AutomationProperties.Name="Ayuda del presupuesto" Click="Help_Click">
+                    <Button.ToolTip>
+                      <TextBlock Text="Captura cantidades y precios unitarios sin IVA o importa el catálogo de Excel. Cada obra conserva sus propios precios. Al fijar el programa se protege este catálogo." />
+                    </Button.ToolTip>
+                  </Button>
+                  <TextBlock Text="{Binding ConceptCountDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                </WrapPanel>
+              </DockPanel>
+            </Border>
+            <Grid Grid.Row="1">
+              <DataGrid ItemsSource="{Binding Concepts}" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Conceptos de la obra">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="115" MinWidth="110" ElementStyle="{StaticResource GridTextEllipsis}" />
+                  <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}" />
+                  <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="88" MinWidth="82" ElementStyle="{StaticResource GridTextEllipsis}" />
+                  <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="120" MinWidth="112" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}" />
+                  <DataGridTextColumn Header="P. unitario" Binding="{Binding UnitPrice,StringFormat={}{0:C2}}" Width="135" MinWidth="125" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}" />
+                  <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="150" MinWidth="140" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}" />
+                  <DataGridTemplateColumn Width="94" MinWidth="90">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <Button Content="Editar" Style="{StaticResource GridActionButton}" Command="{Binding DataContext.EditConcept,RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+              <StackPanel Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="30,40,30,20" MaxWidth="440">
+                <TextBlock Text="Construye el presupuesto de tu obra." FontSize="20" FontWeight="SemiBold" TextAlignment="Center" />
+                <TextBlock Text="Usa «＋ Agregar concepto» o «Importar Excel» arriba a la derecha para cargar las partidas." Foreground="{DynamicResource Muted}" TextAlignment="Center" Margin="0,10,0,0" />
+              </StackPanel>
+            </Grid>
           </Grid>
         </Border>
-        <vm:ResponsivePanel Grid.Row="3" ColumnsLimit="3" MinimumItemWidth="215" Gap="14" Margin="0,16,0,0">
-          <Border Style="{StaticResource Card}" Padding="20">
+        <vm:ResponsivePanel Grid.Row="3" ColumnsLimit="3" MinimumItemWidth="215" Gap="14" Margin="0,14,0,0">
+          <Border Style="{StaticResource Card}" Padding="18,14">
             <StackPanel>
-              <TextBlock Text="Subtotal sin IVA" Foreground="{DynamicResource Muted}" />
-              <TextBlock Text="{Binding Subtotal}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
+              <TextBlock Text="Subtotal sin IVA" Foreground="{DynamicResource Muted}" FontSize="13" />
+              <TextBlock Text="{Binding Subtotal}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Padding="20">
+          <Border Style="{StaticResource Card}" Padding="18,14">
             <StackPanel>
-              <TextBlock Text="{Binding TaxLabel}" Foreground="{DynamicResource Muted}" />
-              <TextBlock Text="{Binding Tax}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
+              <TextBlock Text="{Binding TaxLabel}" Foreground="{DynamicResource Muted}" FontSize="13" />
+              <TextBlock Text="{Binding Tax}" FontSize="22" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="20">
+          <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,14">
             <StackPanel>
-              <TextBlock Text="Total de la obra" />
-              <TextBlock Text="{Binding Total}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,9,0,0" />
+              <TextBlock Text="Total de la obra (con IVA)" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock Text="{Binding Total}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" />
             </StackPanel>
           </Border>
         </vm:ResponsivePanel>
@@ -453,8 +700,10 @@
             </Button.ToolTip>
           </Button>
         </WrapPanel>
-        <TextBlock Text="Administra tus datos personales y de contacto." Foreground="{DynamicResource Muted}" Margin="0,0,0,26" />
-        <Border Style="{StaticResource Card}" Padding="0">
+        <TextBlock Text="Administra tus datos personales y de contacto." Foreground="{DynamicResource Muted}" Margin="0,0,0,20" />
+        <Grid>
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="880"/></Grid.ColumnDefinitions>
+          <Border Style="{StaticResource Card}" Padding="0">
           <StackPanel>
             <Border Background="{DynamicResource Tint}" Padding="26" CornerRadius="12,12,0,0">
               <DockPanel>
@@ -485,7 +734,8 @@
               </WrapPanel>
             </StackPanel>
           </StackPanel>
-        </Border>
+          </Border>
+        </Grid>
       </StackPanel>
     </DataTemplate>
     <DataTemplate xmlns:budget="clr-namespace:Trazal.Desktop.Modules.Presupuesto.Presentation" DataType="{x:Type budget:BudgetViewModel}"><budget:BudgetView/></DataTemplate>
@@ -559,22 +809,18 @@
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
-                <TextBlock Text="ESPACIO DE TRABAJO" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,0,0,12" />
+                <TextBlock Text="GESTIÓN DE OBRAS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="8,0,0,8" />
                 <Button Content="Mis obras" Command="{Binding Home}" Style="{StaticResource NavigationItem}" Tag="{Binding IsWorksSection}" />
                 <Button Content="Presupuesto" Command="{Binding ShowBudget}" Style="{StaticResource NavigationItem}" Tag="{Binding IsBudgetSection}" Margin="0,3,0,0" />
                 <Button Content="Programa" Command="{Binding ShowPrograma}" Style="{StaticResource NavigationItem}" Tag="{Binding IsProgramaSection}" Margin="0,3,0,0" />
                 <Button Content="Avance real" Command="{Binding ShowAvanceReal}" Style="{StaticResource NavigationItem}" Tag="{Binding IsAvanceRealSection}" Margin="0,3,0,0" />
                 <Button Content="Gastos al corte" Command="{Binding ShowFlujoEfectivo}" Style="{StaticResource NavigationItem}" Tag="{Binding IsFlujoRealSection}" Margin="0,3,0,0" />
                 <Button Content="Curva S" Command="{Binding ShowPerformance}" Style="{StaticResource NavigationItem}" Tag="{Binding IsPerformanceSection}" Margin="0,3,0,0" />
-                <Button Content="Mi perfil" Command="{Binding ShowProfile}" Style="{StaticResource NavigationItem}" Tag="{Binding IsProfileSection}" Margin="0,3,0,0" />
-                <Button Content="Sincronización" Command="{Binding ShowSync}" Style="{StaticResource NavigationItem}" Tag="{Binding IsSyncSection}" Margin="0,3,0,0" />
+                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="8,12,8,10" />
+                <TextBlock Text="CUENTA Y EQUIPO" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="8,0,0,8" />
+                <Button Content="Sincronización" Command="{Binding ShowSync}" Style="{StaticResource NavigationItem}" Tag="{Binding IsSyncSection}" />
                 <Button Content="Mi cuenta" Command="{Binding ShowAccount}" Style="{StaticResource NavigationItem}" Tag="{Binding IsAccountSection}" Margin="0,3,0,0" />
-                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="8,16,8,0" Padding="0,14,0,0">
-                  <StackPanel>
-                    <TextBlock Text="DENTRO DE CADA OBRA" FontSize="11" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Programa, avances, gastos y reportes" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,8,0,0" />
-                  </StackPanel>
-                </Border>
+                <Button Content="Mi perfil" Command="{Binding ShowProfile}" Style="{StaticResource NavigationItem}" Tag="{Binding IsProfileSection}" Margin="0,3,0,0" />
               </StackPanel>
             </ScrollViewer>
           </DockPanel>

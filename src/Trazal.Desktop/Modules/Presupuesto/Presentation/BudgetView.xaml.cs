@@ -42,7 +42,8 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
 
         private void OnViewModelPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(BudgetViewModel.TimelineDays))
+            if (e.PropertyName == nameof(BudgetViewModel.TimelineDays) ||
+                e.PropertyName == nameof(BudgetViewModel.ShowTimeline))
                 RebuildTimelineColumns();
         }
 
@@ -52,7 +53,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
             while (ConceptGrid.Columns.Count > fixedColumnCount)
                 ConceptGrid.Columns.RemoveAt(fixedColumnCount);
 
-            if (viewModel == null) return;
+            if (viewModel == null || !viewModel.ShowTimeline) return;
             var headerStyle = Application.Current?.TryFindResource("TimelineColumnHeader") as Style;
             foreach (var day in viewModel.TimelineDays)
             {

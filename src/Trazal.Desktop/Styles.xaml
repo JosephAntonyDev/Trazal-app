@@ -8,6 +8,9 @@
   <SolidColorBrush x:Key="Hover" Color="#F4F5EC" />
   <SolidColorBrush x:Key="AccentSoft" Color="#FBEDAA" />
   <SolidColorBrush x:Key="Danger" Color="#A23B29" />
+  <SolidColorBrush x:Key="DangerSoft" Color="#FAEAE6" />
+  <SolidColorBrush x:Key="Success" Color="#3B6929" />
+  <SolidColorBrush x:Key="SuccessSoft" Color="#E5F0DF" />
   <SolidColorBrush x:Key="Disabled" Color="#E5E6E1" />
   <SolidColorBrush x:Key="Yellow" Color="#F4D843" />
   <SolidColorBrush x:Key="InkOnYellow" Color="#282820" />
@@ -311,6 +314,34 @@
       </DataTrigger>
     </Style.Triggers>
   </Style>
+  <Style x:Key="FilterChip" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Padding" Value="11,5" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        <Setter Property="BorderBrush" Value="#C8B13A" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="ModuleTab" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+    <Setter Property="Padding" Value="16,9" />
+    <Setter Property="MinHeight" Value="42" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="Background" Value="{DynamicResource Surface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Style.Triggers>
+      <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="True">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+        <Setter Property="BorderBrush" Value="#C8B13A" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
   <Style TargetType="TextBox">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -441,6 +472,16 @@
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
+  <Style x:Key="GridNumber" TargetType="TextBlock" BasedOn="{StaticResource GridTextEllipsis}">
+    <Setter Property="TextAlignment" Value="Right" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+  <Style x:Key="GridNumberStrong" TargetType="TextBlock" BasedOn="{StaticResource GridNumber}">
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style x:Key="GridNumberMuted" TargetType="TextBlock" BasedOn="{StaticResource GridNumber}">
+    <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+  </Style>
   <Style x:Key="GridTextWrap" TargetType="TextBlock">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
@@ -475,6 +516,9 @@
     <Setter Property="Padding" Value="12,8" />
     <Setter Property="FontWeight" Value="SemiBold" />
     <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style x:Key="RightColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+    <Setter Property="HorizontalContentAlignment" Value="Right" />
   </Style>
   <Style x:Key="TimelineColumnHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
     <Setter Property="Padding" Value="4,8" />

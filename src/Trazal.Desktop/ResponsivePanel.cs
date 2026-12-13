@@ -16,10 +16,9 @@ namespace Trazal.Desktop
             var viewport = values.Length > 2 && values[2] is double vh && vh > 0 ? vh : 0d;
 
             double minHeight;
-            if (page is WorkViewModel) minHeight = narrow ? 760d : 580d;
+            if (page is WorkViewModel) minHeight = narrow ? 780d : 620d;
             else if (page is BudgetViewModel) minHeight = narrow ? 740d : 580d;
             else if (page is ImportViewModel) minHeight = narrow ? 900d : 760d;
-            else if (page is ExpensesViewModel) minHeight = narrow ? 700d : 560d;
             else if (page is SyncViewModel) minHeight = narrow ? 600d : 480d;
             else return double.NaN;
 
@@ -89,6 +88,91 @@ namespace Trazal.Desktop
                 top += height + Gap;
             }
             return finalSize;
+        }
+    }
+
+    // Two-column desktop split (e.g. Chart + Diagnostics or Master + Detail) that stacks cleanly below Breakpoint.
+    public sealed class SplitPanel : Panel
+    {
+        public double PrimaryRatio { get; set; } = 0.62;
+        public double Breakpoint { get; set; } = 880;
+        public double Gap { get; set; } = 18;
+        public bool StretchHeight { get; set; }
+
+        private List<UIElement> VisibleChildren()
+        {
+            var list = new List<UIElement>(InternalChildren.Count);
+            for (int i = 0; i < InternalChildren.Count; i++)
+            {
+                var child = InternalChildren[i];
+                if (child != null && child.Visibility != Visibility.Collapsed)
+                    list.Add(child);
+            }
+            return list;
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var children = VisibleChildren();
+            if (children.Count == 0) return new Size(0, 0);
+
+            double width = double.IsInfinity(availableSize.Width) ? Breakpoint : availableSize.Width;
+            if (children.Count < 2 || width < Breakpoint)
+            {
+                double stackedHeight = 0;
+                for (int i = 0; i < children.Count; i++)
+                {
+                    children[i].Measure(new Size(width, double.PositiveInfinity));
+                    stackedHeight += children[i].DesiredSize.Height + (i > 0 ? Gap : 0);
+                }
+                return new Size(double.IsInfinity(availableSize.Width) ? 0 : width, stackedHeight);
+            }
+
+            double leftWidth = Math.Max(0, Math.Floor((width - Gap) * PrimaryRatio));
+            double rightWidth = Math.Max(0, width - Gap - leftWidth);
+            children[0].Measure(new Size(leftWidth, double.PositiveInfinity));
+            children[1].Measure(new Size(rightWidth, double.PositiveInfinity));
+            double height = Math.Max(children[0].DesiredSize.Height, children[1].DesiredSize.Height);
+            for (int i = 2; i < children.Count; i++)
+            {
+                children[i].Measure(new Size(width, double.PositiveInfinity));
+                height += Gap + children[i].DesiredSize.Height;
+            }
+            return new Size(width, height);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var children = VisibleChildren();
+            if (children.Count == 0) return new Size(finalSize.Width, 0);
+
+            if (children.Count < 2 || finalSize.Width < Breakpoint)
+            {
+                double y = 0;
+                for (int i = 0; i < children.Count; i++)
+                {
+                    double h = children[i].DesiredSize.Height;
+                    children[i].Arrange(new Rect(0, y, finalSize.Width, h));
+                    y += h + Gap;
+                }
+                return new Size(finalSize.Width, Math.Max(0, y - Gap));
+            }
+
+            double leftWidth = Math.Max(0, Math.Floor((finalSize.Width - Gap) * PrimaryRatio));
+            double rightWidth = Math.Max(0, finalSize.Width - Gap - leftWidth);
+            double topHeight = Math.Max(children[0].DesiredSize.Height, children[1].DesiredSize.Height);
+            children[0].Arrange(new Rect(0, 0, leftWidth, StretchHeight ? topHeight : children[0].DesiredSize.Height));
+            children[1].Arrange(new Rect(leftWidth + Gap, 0, rightWidth, StretchHeight ? topHeight : children[1].DesiredSize.Height));
+
+            double nextY = topHeight;
+            for (int i = 2; i < children.Count; i++)
+            {
+                nextY += Gap;
+                double h = children[i].DesiredSize.Height;
+                children[i].Arrange(new Rect(0, nextY, finalSize.Width, h));
+                nextY += h;
+            }
+            return new Size(finalSize.Width, nextY);
         }
     }
 }

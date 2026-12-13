@@ -178,9 +178,12 @@ namespace Trazal.Desktop
     public sealed class WorkCard
     {
         public Work Work { get; set; }
+        public bool IsFrozen { get; set; }
         public string Title => Work.Title;
         public string Type => Work.Type;
         public string Scope => string.IsNullOrWhiteSpace(Work.Scope) ? "Alcance por definir" : Work.Scope;
+        public string Period => Work.StartDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Work.EndDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public string StatusBadge => IsFrozen ? "Programa fijo" : "Borrador";
         public string Amount => ShellViewModel.Money(Work.Subtotal);
         public string Count => Work.ConceptCount + (Work.ConceptCount == 1 ? " concepto" : " conceptos");
         public ICommand Open { get; set; }
@@ -189,6 +192,7 @@ namespace Trazal.Desktop
     {
         private readonly ShellViewModel shell;
         private readonly List<Work> works;
+        private readonly HashSet<string> frozenWorkIds;
         private string search = "", type = "Todos los tipos";
         public ObservableCollection<WorkCard> Items { get; } = new ObservableCollection<WorkCard>();
         public string[] Types => new[] { "Todos los tipos" }.Concat(Work.Types).ToArray();
@@ -199,8 +203,16 @@ namespace Trazal.Desktop
         public string EmptyTitle => works.Count == 0 ? "Tu próxima obra empieza aquí." : "No encontramos esa obra.";
         public string EmptyDescription => works.Count == 0 ? "Crea una obra y construye su presupuesto, concepto por concepto." : "Prueba con otro nombre, alcance o tipo de obra.";
         public string Total => ShellViewModel.Money(works.Sum(w => w.Subtotal));
+        public string FilteredTotal => ShellViewModel.Money(Items.Sum(i => i.Work.Subtotal));
+        public string PortfolioSummary => Items.Count + (Items.Count == 1 ? " obra · " : " obras · ") + FilteredTotal + " sin IVA";
         public ICommand Create => shell.CreateWork;
-        public HomeViewModel(ShellViewModel shell, List<Work> works) { this.shell = shell; this.works = works; Filter(); }
+        public HomeViewModel(ShellViewModel shell, List<Work> works, HashSet<string> frozenWorkIds = null)
+        {
+            this.shell = shell;
+            this.works = works;
+            this.frozenWorkIds = frozenWorkIds ?? new HashSet<string>();
+            Filter();
+        }
         private void Filter()
         {
             Items.Clear();
@@ -209,9 +221,10 @@ namespace Trazal.Desktop
                 Items.Add(new WorkCard
                 {
                     Work = w,
+                    IsFrozen = frozenWorkIds.Contains(w.Id),
                     Open = new ActionCommand(_ => shell.OpenWork(w))
                 });
-            Notify(nameof(Empty)); Notify(nameof(Count)); Notify(nameof(EmptyTitle)); Notify(nameof(EmptyDescription));
+            Notify(nameof(Empty)); Notify(nameof(Count)); Notify(nameof(FilteredTotal)); Notify(nameof(PortfolioSummary)); Notify(nameof(EmptyTitle)); Notify(nameof(EmptyDescription));
         }
     }
     public sealed class WorkViewModel
@@ -226,6 +239,9 @@ namespace Trazal.Desktop
         public string Tax => Totals.Tax.HasValue ? ShellViewModel.Money(Totals.Tax.Value) : "Por definir";
         public string Total => Totals.Total.HasValue ? ShellViewModel.Money(Totals.Total.Value) : "IVA pendiente";
         public string TaxLabel => Work.Vat.HasValue ? "IVA · " + Work.Vat.Value.ToString("0.##") + " %" : "IVA";
+        public string PeriodDisplay => Work.StartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Work.EndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public string BaselineBadge => Frozen ? "🔒 Línea base fijada · catálogo protegido" : "Borrador · catálogo editable";
+        public string ConceptCountDisplay => Concepts.Count + (Concepts.Count == 1 ? " concepto registrado" : " conceptos registrados");
         public bool Empty => Concepts.Count == 0;
         public ICommand Expenses { get; }
         public ICommand Import { get; }
@@ -321,7 +337,13 @@ namespace Trazal.Desktop
             OpenHome();
         }
         private void Safe(Action action) { try { action(); } catch (Exception ex) { Status = "No se completó la operación: " + ex.Message; } }
-        public void OpenHome() { Page = new HomeViewModel(this, store.GetWorks()); Location = "Mis obras"; }
+        public void OpenHome()
+        {
+            var works = store.GetWorks();
+            var frozenIds = new HashSet<string>(works.Where(w => store.IsFrozen(w.Id)).Select(w => w.Id));
+            Page = new HomeViewModel(this, works, frozenIds);
+            Location = "Mis obras";
+        }
         public void OpenWork(Work w) { Safe(() => { Page = new WorkViewModel(this, w, store.GetConcepts(w.Id), store.IsFrozen(w.Id)); Location = "Mi obra / Presupuesto"; }); }
         internal bool CanDeleteWork(string workId) => store.CanDeleteWork(workId);
         public void DeleteWork(Work work)
@@ -503,7 +525,12 @@ namespace Trazal.Desktop
             }, () => Dialog = null, existing != null);
             Dialog = e;
         }
-        public void OpenExpenses(Work work) => Safe(() => { Page = new ExpensesViewModel(this, work, store.GetExpenses(work.Id)); Location = "Mi obra / Gastos"; });
+        public void OpenExpenses(Work work) => Safe(() =>
+        {
+            var budgetSubtotal = Budget.Calculate(store.GetConcepts(work.Id), work.Vat).Subtotal;
+            Page = new ExpensesViewModel(this, work, store.GetExpenses(work.Id), budgetSubtotal);
+            Location = "Mi obra / Gastos";
+        });
         public void EditExpense(Work work, Expense existing)
         {
             var e = new Editor

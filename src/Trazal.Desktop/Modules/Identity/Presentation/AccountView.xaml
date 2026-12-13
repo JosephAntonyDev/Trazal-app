@@ -16,10 +16,13 @@
    <Button Content="← Volver a mis obras" Command="{Binding Back}" Style="{StaticResource Quiet}" HorizontalAlignment="Left" Margin="-10,0,0,12"/>
    <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}"/>
    <TextBlock Text="Tu cuenta para conectar tus equipos. Tus obras siguen disponibles sin internet." Foreground="{DynamicResource Muted}" Margin="0,4,0,22"/>
-   <Border Style="{StaticResource Card}" Background="{DynamicResource Tint}" Padding="18" Margin="0,0,0,18" Visibility="{Binding PendingConfiguration,Converter={StaticResource BoolVisibility}}">
-    <TextBlock Text="{Binding ConfigurationMessage}"/>
-   </Border>
-   <Border Style="{StaticResource Card}" HorizontalAlignment="Stretch" MaxWidth="960">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="680"/></Grid.ColumnDefinitions>
+    <StackPanel>
+     <Border Style="{StaticResource Card}" Background="{DynamicResource Tint}" Padding="18" Margin="0,0,0,18" Visibility="{Binding PendingConfiguration,Converter={StaticResource BoolVisibility}}">
+      <TextBlock Text="{Binding ConfigurationMessage}"/>
+     </Border>
+     <Border Style="{StaticResource Card}">
     <StackPanel>
      <StackPanel Visibility="{Binding SignedOut,Converter={StaticResource BoolVisibility}}" IsEnabled="{Binding CanEdit}">
       <WrapPanel Margin="0,0,0,20">
@@ -85,8 +88,10 @@
        </Style>
       </TextBlock.Style>
      </TextBlock>
-     <Button Content="Cancelar acceso con Google" Command="{Binding CancelGoogle}" Visibility="{Binding WaitingForGoogle,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+      <Button Content="Cancelar acceso con Google" Command="{Binding CancelGoogle}" Visibility="{Binding WaitingForGoogle,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+     </StackPanel>
+    </Border>
     </StackPanel>
-   </Border>
+   </Grid>
  </StackPanel>
 </UserControl>

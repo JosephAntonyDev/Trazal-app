@@ -53,8 +53,28 @@ namespace Trazal.Desktop
         public string Planned => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Planned);
         public string Earned => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Earned);
         public string Spent => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Spent);
+        public string PlannedDisplay => HasProgram ? Planned : "Sin línea base";
+        public string PlannedNote => HasProgram ? "Planeado al corte" : "Fija el programa";
+        public string EarnedDisplay => HasEarnedComparison ? Earned : "Sin avances";
+        public string EarnedNote => HasEarnedComparison ? Percent : "Registra avances";
+        public string SpentDisplay => HasExpenses ? Spent : ShellViewModel.Money(0m);
+        public string SpentNote => HasExpenses ? "Gastos sin IVA" : "Sin gastos al corte";
         public string Spi => !Frozen ? "Sin línea base" : HasEarnedComparison ? Ratio(Snapshot.Spi) : "No disponible";
         public string Cpi => !Frozen ? "Sin línea base" : HasCostComparison ? Ratio(Snapshot.Cpi) : "No disponible";
+        public string SpiBadge => !Frozen ? "Borrador"
+            : !HasEarnedComparison || !Snapshot.Spi.HasValue ? "Pendiente"
+            : Snapshot.Spi.Value < 0.995m ? "Atrasado"
+            : Snapshot.Spi.Value > 1.005m ? "Adelantado"
+            : "En tiempo";
+        public bool SpiAlert => HasEarnedComparison && Snapshot.Spi.HasValue && Snapshot.Spi.Value < 0.995m;
+        public bool SpiPositive => HasEarnedComparison && Snapshot.Spi.HasValue && Snapshot.Spi.Value >= 0.995m;
+        public string CpiBadge => !Frozen ? "Borrador"
+            : !HasCostComparison || !Snapshot.Cpi.HasValue ? "Pendiente"
+            : Snapshot.Cpi.Value < 0.995m ? "Gasto supera avance"
+            : Snapshot.Cpi.Value > 1.005m ? "Dentro de costo"
+            : "Conforme a costo";
+        public bool CpiAlert => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value < 0.995m;
+        public bool CpiPositive => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value >= 0.995m;
         public string ScheduleVariance => HasEarnedComparison ? ShellViewModel.Money(Snapshot.Earned - Snapshot.Planned) : "No disponible";
         public string CostVariance => HasCostComparison ? ShellViewModel.Money(Snapshot.Earned - Snapshot.Spent) : "No disponible";
         public string EstimateAtCompletion => EstimateAtCompletionValue.HasValue ? ShellViewModel.Money(EstimateAtCompletionValue.Value) : "No disponible";
@@ -147,7 +167,9 @@ namespace Trazal.Desktop
             foreach (var name in new[]
             {
                 "Snapshot", "HasProgram", "HasProgress", "HasExpenses", "HasEarnedComparison", "HasCostComparison",
-                "Planned", "Earned", "Spent", "Spi", "Cpi", "ScheduleVariance", "CostVariance",
+                "Planned", "Earned", "Spent", "PlannedDisplay", "PlannedNote", "EarnedDisplay", "EarnedNote", "SpentDisplay", "SpentNote",
+                "Spi", "Cpi", "SpiBadge", "SpiAlert", "SpiPositive", "CpiBadge", "CpiAlert", "CpiPositive",
+                "ScheduleVariance", "CostVariance",
                 "EstimateAtCompletion", "EstimateToComplete", "EstimatedFinish", "Reading", "SeriesGuidance", "Percent"
             })
                 Notify(name);
