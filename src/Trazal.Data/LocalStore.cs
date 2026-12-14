@@ -20,14 +20,18 @@ namespace Trazal.Data
             using (var db = Open())
             {
                 var version = Convert.ToInt32(Scalar(db, "PRAGMA user_version"));
-                if (version > 5) throw new InvalidOperationException("Estos datos requieren una versión más reciente de Trazal.");
-                if (migrationBackup && version > 0 && version < 5) Backup(FilePath + ".v" + version + "-" + Guid.NewGuid().ToString("N") + ".trazal");
+                if (version > 6) throw new InvalidOperationException("Estos datos requieren una versión más reciente de Trazal.");
+                if (migrationBackup && version > 0 && version < 6) Backup(FilePath + ".v" + version + "-" + Guid.NewGuid().ToString("N") + ".trazal");
                 using (var tx = db.BeginTransaction())
                 {
                     Execute(db, @"CREATE TABLE IF NOT EXISTS works(id TEXT PRIMARY KEY,title TEXT NOT NULL,type TEXT NOT NULL,scope TEXT NOT NULL,vat TEXT,created TEXT NOT NULL,start_date TEXT NOT NULL DEFAULT '',end_date TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS concepts(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),code TEXT NOT NULL COLLATE NOCASE,description TEXT NOT NULL,unit TEXT NOT NULL,quantity TEXT NOT NULL,price TEXT NOT NULL,planned_start_date TEXT NOT NULL DEFAULT '',planned_end_date TEXT NOT NULL DEFAULT '',UNIQUE(work_id,code));
 CREATE INDEX IF NOT EXISTS ix_concepts_work ON concepts(work_id);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS financial_works(work_id TEXT PRIMARY KEY REFERENCES works(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS planned_amounts(concept_id TEXT NOT NULL REFERENCES concepts(id) ON DELETE CASCADE,date TEXT NOT NULL,amount TEXT NOT NULL,PRIMARY KEY(concept_id,date));
+CREATE TABLE IF NOT EXISTS incomes(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id) ON DELETE CASCADE,date TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,amount TEXT NOT NULL,vat TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ix_incomes_work_date ON incomes(work_id,date);
 CREATE TABLE IF NOT EXISTS expenses(id TEXT PRIMARY KEY,work_id TEXT NOT NULL REFERENCES works(id),date TEXT NOT NULL,category TEXT NOT NULL,description TEXT NOT NULL,amount TEXT NOT NULL,vat TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ix_expenses_work_date ON expenses(work_id,date);
 CREATE TABLE IF NOT EXISTS planned_days(concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,PRIMARY KEY(concept_id,date));
@@ -35,7 +39,7 @@ CREATE TABLE IF NOT EXISTS baselines(work_id TEXT PRIMARY KEY REFERENCES works(i
 CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,note TEXT NOT NULL,UNIQUE(concept_id,date));", tx);
                     Execute(db, SyncSchema, tx);
                     MigrateV5(db, tx, version);
-                    Execute(db, "PRAGMA user_version=5;", tx);
+                    Execute(db, "PRAGMA user_version=6;", tx);
                     tx.Commit();
                 }
             }
@@ -206,7 +210,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                     throw new InvalidOperationException("La obra ya no está disponible.");
                 if (HasCloudRecord(db, tx, workId))
                     throw new InvalidOperationException("No se puede eliminar una obra sincronizada o pendiente de sincronización. La API actual no permite borrar su copia remota.");
-                Execute(db, "DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM works WHERE id=@p0;", tx, workId);
+                Execute(db, "DELETE FROM planned_amounts WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM incomes WHERE work_id=@p0;DELETE FROM financial_works WHERE work_id=@p0;DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM works WHERE id=@p0;", tx, workId);
                 tx.Commit();
             }
         }
@@ -232,6 +236,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, c.Id);
                 if (owner != null && Convert.ToString(owner) != c.WorkId) throw new InvalidOperationException("No se puede mover un concepto a otra obra.");
                 var existingDays = ReadPlan(db, tx, c.WorkId).Where(d => d.ConceptId == c.Id).ToList();
+                Scheduling.ValidateAmounts(c, ReadAmounts(db, tx, c.WorkId).Where(a => a.ConceptId == c.Id).ToList(), false);
                 if (existingDays.Count > 0) Scheduling.ValidateDays(c, existingDays, false);
                 try
                 {
@@ -243,23 +248,35 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 { throw new ArgumentException("La clave ya existe o la obra no está disponible. Revisa el concepto.", e); }
             }
         }
-        public List<Expense> GetExpenses(string workId)
+        public List<Expense> GetExpenses(string workId) => ReadMovements<Expense>(workId);
+        public List<Income> GetIncomes(string workId) => ReadMovements<Income>(workId);
+
+        private List<T> ReadMovements<T>(string workId) where T : Movement, new()
         {
-            var list = new List<Expense>();
-            using (var db = Open()) using (var cmd = Command(db, "SELECT id,date,category,description,amount,vat FROM expenses WHERE work_id=@p0 ORDER BY date DESC,rowid DESC", null, workId))
+            var table = typeof(T) == typeof(Income) ? "incomes" : "expenses";
+            var list = new List<T>();
+            using (var db = Open()) using (var cmd = Command(db, "SELECT id,date,category,description,amount,vat FROM " + table + " WHERE work_id=@p0 ORDER BY date DESC,rowid DESC", null, workId))
             using (var r = cmd.ExecuteReader()) while (r.Read())
-                list.Add(new Expense { Id=r.GetString(0), WorkId=workId, Date=DateTime.ParseExact(r.GetString(1), "yyyy-MM-dd", Inv), Category=r.GetString(2), Description=r.GetString(3), Amount=decimal.Parse(r.GetString(4),Inv), Vat=decimal.Parse(r.GetString(5),Inv) });
+                list.Add(new T { Id=r.GetString(0), WorkId=workId, Date=DateTime.ParseExact(r.GetString(1), "yyyy-MM-dd", Inv), Category=r.GetString(2), Description=r.GetString(3), Amount=decimal.Parse(r.GetString(4),Inv), Vat=decimal.Parse(r.GetString(5),Inv) });
             return list;
         }
-        public void SaveExpense(Expense e)
+        public void SaveExpense(Expense e) => SaveMovement(e);
+        public void SaveIncome(Income income) => SaveMovement(income);
+
+        private static void MarkFinancial(SQLiteConnection db, SQLiteTransaction tx, string workId)
+            => Execute(db, "INSERT OR IGNORE INTO financial_works(work_id) VALUES(@p0)", tx, workId);
+
+        private void SaveMovement(Movement e)
         {
+            var table = e is Income ? "incomes" : "expenses";
             e.Validate();
             using (var db=Open()) using (var tx=db.BeginTransaction())
             {
-                var owner=Scalar(db,"SELECT work_id FROM expenses WHERE id=@p0",tx,e.Id);
-                if(owner!=null && Convert.ToString(owner)!=e.WorkId) throw new InvalidOperationException("El gasto pertenece a otra obra.");
-                var rows=Execute(db,"UPDATE expenses SET date=@p2,category=@p3,description=@p4,amount=@p5,vat=@p6 WHERE id=@p0 AND work_id=@p1",tx,e.Id,e.WorkId,e.Date.ToString("yyyy-MM-dd",Inv),e.Category,e.Description.Trim(),Number(e.Amount),Number(e.Vat));
-                if(rows==0) Execute(db,"INSERT INTO expenses(id,work_id,date,category,description,amount,vat) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)",tx,e.Id,e.WorkId,e.Date.ToString("yyyy-MM-dd",Inv),e.Category,e.Description.Trim(),Number(e.Amount),Number(e.Vat));
+                var owner=Scalar(db,"SELECT work_id FROM " + table + " WHERE id=@p0",tx,e.Id);
+                if(owner!=null && Convert.ToString(owner)!=e.WorkId) throw new InvalidOperationException("El movimiento pertenece a otra obra.");
+                if (e is Income || !Expense.IsLegacy(e.Category)) MarkFinancial(db, tx, e.WorkId);
+                var rows=Execute(db,"UPDATE " + table + " SET date=@p2,category=@p3,description=@p4,amount=@p5,vat=@p6 WHERE id=@p0 AND work_id=@p1",tx,e.Id,e.WorkId,e.Date.ToString("yyyy-MM-dd",Inv),e.Category,e.Description.Trim(),Number(e.Amount),Number(e.Vat));
+                if(rows==0) Execute(db,"INSERT INTO " + table + "(id,work_id,date,category,description,amount,vat) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)",tx,e.Id,e.WorkId,e.Date.ToString("yyyy-MM-dd",Inv),e.Category,e.Description.Trim(),Number(e.Amount),Number(e.Vat));
                 tx.Commit();
             }
         }

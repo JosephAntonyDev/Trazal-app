@@ -30,13 +30,12 @@ namespace Trazal.Core
     {
         // Values are swept by event date; a work range adds a daily carry-forward point without daily money-rounding drift.
         public static PerformanceSnapshot Calculate(IList<Concept> concepts, IList<PlannedDay> plan,
-            IList<ProgressEntry> progress, IList<Expense> expenses, DateTime cut, DateTime? workStart = null, DateTime? workEnd = null)
+            IList<ProgressEntry> progress, IList<Expense> expenses, DateTime cut, DateTime? workStart = null, DateTime? workEnd = null, IList<PlannedAmount> money = null)
         {
             cut = cut.Date;
             var catalog = concepts.ToDictionary(c => c.Id);
-            var planned = concepts.ToDictionary(c => c.Id, _ => 0m);
             var actual = concepts.ToDictionary(c => c.Id, _ => 0m);
-            var days = plan.ToLookup(p => p.Date.Date);
+            var days = Scheduling.EffectiveAmounts(concepts, plan, money ?? new PlannedAmount[0]).ToLookup(p => p.Date.Date);
             var measurements = progress.Where(p => p.Date.Date <= cut).ToLookup(p => p.Date.Date);
             var costs = expenses.Where(e => e.Date.Date <= cut).ToLookup(e => e.Date.Date);
             var eventDates = days.Select(g => g.Key).Concat(measurements.Select(g => g.Key)).Concat(costs.Select(g => g.Key));
@@ -51,7 +50,7 @@ namespace Trazal.Core
                 for (var date = start; date <= end; date = date.AddDays(1))
                     dates.Add(date);
                 foreach (var date in eventDates)
-                    if (date >= start && date <= end) dates.Add(date);
+                    dates.Add(date);
             }
             else
             {
@@ -64,26 +63,20 @@ namespace Trazal.Core
             {
                 Cut = cut,
                 Budget = concepts.Sum(c => c.Amount),
-                HasProgram = plan.Count > 0,
+                HasProgram = days.Any(),
                 HasProgress = measurements.Any(),
                 HasExpenses = costs.Any(),
                 Points = new List<CurvePoint>()
             };
             foreach (var date in dates)
             {
-                foreach (var day in days[date])
-                {
-                    var c = catalog[day.ConceptId];
-                    pv -= Budget.Round(c.Amount * planned[c.Id] / c.Quantity);
-                    planned[c.Id] += day.Quantity;
-                    pv += Budget.Round(c.Amount * planned[c.Id] / c.Quantity);
-                }
+                pv += days[date].Sum(day => day.Amount);
                 foreach (var entry in measurements[date])
                 {
                     var c = catalog[entry.ConceptId];
-                    ev -= Budget.Round(c.Amount * actual[c.Id] / c.Quantity);
+                    ev -= Scheduling.ValueAt(c, actual[c.Id]);
                     actual[c.Id] = entry.Quantity;
-                    ev += Budget.Round(c.Amount * actual[c.Id] / c.Quantity);
+                    ev += Scheduling.ValueAt(c, actual[c.Id]);
                 }
                 ac += costs[date].Sum(e => e.Amount);
                 result.Points.Add(new CurvePoint

@@ -200,7 +200,7 @@ PRAGMA user_version=4;",legacyId,cid,d1,d2));
         {
             try
             {
-                var a=ReportFixture(Path.Combine(folder,"http-a"));var b=new LocalStore(Path.Combine(folder,"http-b.db"));
+                var a=ReportFixture(Path.Combine(folder,"http-a"),true);var b=new LocalStore(Path.Combine(folder,"http-b.db"));
                 using(var remote=new CloudClient(origin,_=>Task.FromResult("integration-test"),true))
                 {
                     var first=new SyncEngine(a,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult();Equal(1,first.Uploaded);

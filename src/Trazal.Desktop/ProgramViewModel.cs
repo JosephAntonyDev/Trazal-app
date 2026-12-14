@@ -33,7 +33,10 @@ namespace Trazal.Desktop
         public decimal Percent => Quantity > 0 ? Actual / Quantity * 100 : 0;
         public decimal PlannedPercent => Quantity > 0 ? Planned / Quantity * 100 : 0;
         public string State => Actual == Quantity ? "Completado · 100 %" : Actual > Planned ? "Adelantado" : Actual < Planned ? "Atrasado" : "Conforme al programa";
-        public string Coverage => Scheduled == Quantity ? "Completo" : Scheduled > Quantity ? "Excede" : "Pendiente";
+        public bool MoneyPending { get; set; }
+        public bool Complete => Scheduled == Quantity && !MoneyPending;
+        public string Coverage => Complete ? "Completo" : Scheduled > Quantity ? "Excede" :
+            Scheduled == Quantity ? "Falta importe" : "Pendiente";
         public decimal PlannedQuantityOn(DateTime date) => PlanDays.Where(day => day.Date.Date == date.Date).Sum(day => day.Quantity);
 
         public TimelineCellState ProgressStateOn(DateTime date)
@@ -106,7 +109,7 @@ namespace Trazal.Desktop
         public string Title => IsProgress ? "Avance real" : "Programa de obra";
         public string State => Frozen ? "Programa fijado · línea base protegida" : "Borrador · completa la distribución de cada concepto";
         public string CompactStatus => (Frozen ? "🔒 Programa fijado · " : "Borrador · ") +
-            (Rows == null ? "" : Rows.Count(row => row.Scheduled == row.Quantity) + " de " + Rows.Count + (Rows.Count == 1 ? " concepto completo" : " conceptos completos"));
+            (Rows == null ? "" : Rows.Count(row => row.Complete) + " de " + Rows.Count + (Rows.Count == 1 ? " concepto completo" : " conceptos completos"));
         public DateTime? Cut
         {
             get => cut;
@@ -133,6 +136,8 @@ namespace Trazal.Desktop
             {
                 if (Set(ref selected, value))
                 {
+                    Notify(nameof(AmountDays));
+                    Notify(nameof(AmountSummary));
                     Notify(nameof(Days));
                     Notify(nameof(DaysEmpty));
                     Notify(nameof(History));
@@ -145,6 +150,19 @@ namespace Trazal.Desktop
                 }
             }
         }
+        private List<PlannedAmount> money = new List<PlannedAmount>();
+        public List<PlannedAmount> Independent => money.Where(a => a.ConceptId == Selected?.Concept.Id).ToList();
+        public List<PlannedAmount> AmountDays => Selected == null ? new List<PlannedAmount>() :
+            Scheduling.EffectiveAmounts(new[] { Selected.Concept }, Days, Independent);
+        public string AmountSummary => Selected == null ? "" :
+            (Independent.Count == 0 ? "Según cantidades" : "Importes independientes") +
+            " · " + ShellViewModel.Money(AmountDays.Sum(a => a.Amount)) +
+            " · Pendiente " + ShellViewModel.Money(Selected.Concept.Amount - AmountDays.Sum(a => a.Amount));
+        public ICommand SpreadMoney { get; }
+        public ICommand SingleMoney { get; }
+        public ICommand EditMoney { get; }
+        public ICommand ResetMoney { get; }
+
         public List<PlannedDay> Days => plan.Where(day => day.ConceptId == Selected?.Concept.Id).OrderBy(day => day.Date).ToList();
         public bool DaysEmpty => Days.Count == 0;
         public List<ProgressEntry> History => progress.Where(entry => entry.ConceptId == Selected?.Concept.Id).OrderByDescending(entry => entry.Date).ToList();
@@ -171,8 +189,11 @@ namespace Trazal.Desktop
                 if (Editable)
                 {
                     if (Selected == null)
-                        return "Selecciona un concepto en la tabla para distribuir fechas o agregar días.";
-                    var pending = Rows.Count(row => row.Scheduled != row.Quantity);
+                        return "Selecciona un concepto en la tabla para programar cantidades e importes.";
+                    var pending = Rows.Count(row => !row.Complete);
+                    var missingMoney = Rows.FirstOrDefault(row => row.MoneyPending);
+                    if (missingMoney != null)
+                        return "Falta repartir el importe de " + missingMoney.Code + ". Completa el saldo o elige «Usar cantidades».";
                     return pending > 0
                         ? "Completa la distribución de " + pending + (pending == 1 ? " concepto pendiente" : " conceptos pendientes") + " para habilitar «Fijar programa»."
                         : "";
@@ -192,14 +213,15 @@ namespace Trazal.Desktop
             }
         }
         public bool HasActionGuidance => !string.IsNullOrEmpty(ActionGuidance);
-        public string Summary => Rows == null ? "" : Rows.Count + (Rows.Count == 1 ? " concepto · " : " conceptos · ") + Rows.Count(row => row.Scheduled == row.Quantity) + " con programa completo";
+        public string Summary => Rows == null ? "" : Rows.Count + (Rows.Count == 1 ? " concepto · " : " conceptos · ") + Rows.Count(row => row.Complete) + " con programa completo";
         public string Totals
         {
             get
             {
                 if (Rows == null || !Cut.HasValue) return "Selecciona la fecha de corte.";
-                var planned = Rows.Sum(row => Budget.Round(row.Concept.Amount * row.Planned / row.Quantity));
-                var actual = Rows.Sum(row => Budget.Round(row.Concept.Amount * row.Actual / row.Quantity));
+                var planned = Scheduling.EffectiveAmounts(Rows.Select(row => row.Concept), plan, money)
+                    .Where(a => a.Date <= Cut.Value.Date).Sum(a => a.Amount);
+                var actual = Rows.Sum(row => Scheduling.ValueAt(row.Concept, row.Actual));
                 return "Al corte, sin IVA · Programado: " + ShellViewModel.Money(planned) + " · Ejecutado a precio de presupuesto: " + ShellViewModel.Money(actual);
             }
         }
@@ -229,10 +251,14 @@ namespace Trazal.Desktop
             Back = new ActionCommand(_ => shell.OpenWork(Work));
             Switch = new ActionCommand(_ => shell.OpenProgram(Work, !IsProgress, Selected?.Concept.Id, Cut));
             AddConcept = new ActionCommand(_ => shell.EditConcept(Work, null, Reload), _ => Editable);
+            SpreadMoney = new ActionCommand(_ => shell.DistributeMoney(this, false), _ => Editable && Selected?.Concept.Amount > 0);
+            SingleMoney = new ActionCommand(_ => shell.DistributeMoney(this, true), _ => Editable && Selected?.Concept.Amount > 0);
+            EditMoney = new ActionCommand(_ => shell.EditMoney(this), _ => Editable && Selected?.Concept.Amount > 0);
+            ResetMoney = new ActionCommand(_ => shell.ResetMoney(this), _ => Editable && Independent.Count > 0);
             Distribute = new ActionCommand(_ => shell.DistributePlan(this), _ => Editable && Selected != null);
             Day = new ActionCommand(_ => shell.EditPlanDay(this, null), _ => Editable && Selected != null);
             EditDay = new ActionCommand(day => shell.EditPlanDay(this, (PlannedDay)day), _ => Editable && Selected != null);
-            Freeze = new ActionCommand(_ => shell.ApproveProgram(this), _ => !Frozen && Rows.Count > 0 && Rows.All(row => row.Scheduled == row.Quantity));
+            Freeze = new ActionCommand(_ => shell.ApproveProgram(this), _ => !Frozen && Rows.Count > 0 && Rows.All(row => row.Complete));
             Record = new ActionCommand(_ => shell.RecordProgress(this), _ => Frozen && Selected != null && Cut.HasValue && Selected.Actual < Selected.Quantity);
 
             RebuildTimelineDays();
@@ -251,6 +277,7 @@ namespace Trazal.Desktop
         private void LoadWorkData()
         {
             Frozen = store.IsFrozen(Work.Id);
+            money = store.GetAmounts(Work.Id);
             plan = store.GetPlan(Work.Id);
             progress = store.GetProgress(Work.Id);
         }
@@ -286,6 +313,7 @@ namespace Trazal.Desktop
         {
             var selectedId = Selected?.Concept.Id;
             var concepts = store.GetConcepts(Work.Id);
+            var amounts = money.ToLookup(day => day.ConceptId);
             Rows = concepts.Select(concept =>
             {
                 var conceptPlan = plan.Where(day => day.ConceptId == concept.Id).ToList();
@@ -296,6 +324,7 @@ namespace Trazal.Desktop
                     Concept = concept,
                     PlanDays = conceptPlan,
                     RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(entry => entry.Date.Date)),
+                    MoneyPending = amounts.Contains(concept.Id) && amounts[concept.Id].Sum(day => day.Amount) != concept.Amount,
                     Scheduled = conceptPlan.Sum(day => day.Quantity),
                     Planned = conceptPlan.Where(day => Cut.HasValue && day.Date <= Cut.Value.Date).Sum(day => day.Quantity),
                     Actual = Cut.HasValue ? Scheduling.ActualAt(conceptProgress, Cut.Value) : 0
@@ -308,6 +337,8 @@ namespace Trazal.Desktop
             Notify(nameof(Summary));
             Notify(nameof(CompactStatus));
             Notify(nameof(Totals));
+            Notify(nameof(AmountDays));
+            Notify(nameof(AmountSummary));
             Notify(nameof(Days));
             Notify(nameof(DaysEmpty));
             Notify(nameof(History));

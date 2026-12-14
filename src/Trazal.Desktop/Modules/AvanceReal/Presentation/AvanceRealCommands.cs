@@ -124,7 +124,7 @@ namespace Trazal.Desktop
             dateField.DateMinimum = earliestProgressDate;
             dateField.DateMaximum = latestProgressDate;
             dateField.Help = "Selecciona una fecha libre dentro del periodo de la obra (" + earliestProgressDate.ToString("dd/MM/yyyy") + " – " + latestProgressDate.ToString("dd/MM/yyyy") + ").";
-            var modeField = e.Add("mode", "Modo de captura *", "Cantidad acumulada", choices: new[] { "Cantidad acumulada", "Porcentaje adicional" });
+            var modeField = e.Add("mode", "Modo de captura *", "Cantidad acumulada", choices: new[] { "Cantidad acumulada", "Porcentaje adicional", "Completar al 100 %" });
 
             if (conceptField != null && dateField != null)
             {
@@ -173,7 +173,13 @@ namespace Trazal.Desktop
 
                 if (qtyField != null)
                 {
-                    if (mode == "Porcentaje adicional")
+                    if (mode == "Completar al 100 %")
+                    {
+                        qtyField.Label = "Cantidad final contratada (" + c.Unit + ")";
+                        qtyField.Value = c.Quantity.ToString("0.####", CultureInfo.InvariantCulture);
+                        qtyField.Help = "Se registrará el total contratado. Se conserva el historial previo.";
+                    }
+                    else if (mode == "Porcentaje adicional")
                     {
                         var maxPct = c.Quantity > 0 ? Math.Max(0m, decimal.Round((maxQty - prevQty) / c.Quantity * 100m, 4)) : 0m;
                         qtyField.Label = "Porcentaje adicional del corte (%) *";
@@ -206,6 +212,8 @@ namespace Trazal.Desktop
                     throw new ArgumentException("La fecha debe estar entre 1900 y 2100.");
 
                 var rawQty = e.Value("quantity").Trim();
+                if (e.Value("mode") == "Completar al 100 %" && rawQty != c.Quantity.ToString("0.####", CultureInfo.InvariantCulture))
+                    throw new ArgumentException("Para completar el concepto usa la cantidad contratada o cambia el modo de captura.");
                 var isPercent = e.Value("mode") == "Porcentaje adicional";
                 if (string.IsNullOrEmpty(rawQty))
                     throw new ArgumentException(isPercent ? "Indica el porcentaje adicional del corte." : "Indica la cantidad acumulada ejecutada.");

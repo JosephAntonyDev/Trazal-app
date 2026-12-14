@@ -24,13 +24,30 @@ namespace Trazal.Desktop
         private string search = "";
 
         public string Title { get; }
-        public string[] Categories => new[] { "Todas las categorías" }.Concat(Expense.Categories).ToArray();
+        private const string AllGroups = "Todas las clasificaciones";
+        private string classification = AllGroups;
+        public string[] Classifications => new[] { AllGroups }.Concat(Expense.Classifications).ToArray();
+        public string Classification
+        {
+            get => classification;
+            set
+            {
+                if (value == null || !Set(ref classification, value)) return;
+                category = "Todas las categorías";
+                Notify(nameof(Categories));
+                Notify(nameof(Category));
+                NotifyAll();
+            }
+        }
+        private IEnumerable<Expense> Classified => all.Where(e => Classification == AllGroups || e.Group == Classification);
+        public string[] Categories => new[] { "Todas las categorías" }.Concat(
+            Classification == AllGroups ? Expense.Categories : Expense.CategoriesFor(Classification)).ToArray();
         public string Category
         {
             get => category;
             set
             {
-                if (Set(ref category, value))
+                if (value != null && Set(ref category, value))
                     NotifyAll();
             }
         }
@@ -49,7 +66,7 @@ namespace Trazal.Desktop
             get
             {
                 var compare = CultureInfo.GetCultureInfo("es-MX").CompareInfo;
-                return all
+                return Classified
                     .Where(e => (Category == "Todas las categorías" || e.Category == Category) &&
                                 (string.IsNullOrWhiteSpace(search) ||
                                  compare.IndexOf(e.Description + " " + e.Category, search.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0))
@@ -65,7 +82,7 @@ namespace Trazal.Desktop
         public string Subtotal => ShellViewModel.Money(SubtotalValue);
         public string Tax => ShellViewModel.Money(Items.Sum(e => e.Tax));
         public string Total => ShellViewModel.Money(Items.Sum(e => e.Total));
-        public string SubtotalTitle => Category == "Todas las categorías" && string.IsNullOrWhiteSpace(search)
+        public string SubtotalTitle => Classification == AllGroups && Category == "Todas las categorías" && string.IsNullOrWhiteSpace(search)
             ? "Gasto acumulado sin IVA"
             : "Gasto filtrado sin IVA";
         public string CountSummary => Items.Count + (Items.Count == 1 ? " registro mostrado" : " registros mostrados");
@@ -95,17 +112,18 @@ namespace Trazal.Desktop
             get
             {
                 var list = new List<ExpenseGroup>();
-                if (all.Count == 0) return list;
-                var grandTotal = all.Sum(e => e.Amount);
+                var entries = Classified.ToList();
+                if (entries.Count == 0) return list;
+                var grandTotal = entries.Sum(e => e.Amount);
                 list.Add(new ExpenseGroup
                 {
                     Category = "Todas las categorías",
                     Subtotal = ShellViewModel.Money(grandTotal),
-                    PillLabel = "Todas (" + all.Count + ")",
+                    PillLabel = "Todas (" + entries.Count + ")",
                     IsSelected = Category == "Todas las categorías",
                     Select = new ActionCommand(_ => Category = "Todas las categorías")
                 });
-                foreach (var group in all.GroupBy(e => e.Category).OrderByDescending(g => g.Sum(e => e.Amount)))
+                foreach (var group in entries.GroupBy(e => e.Category).OrderByDescending(g => g.Sum(e => e.Amount)))
                 {
                     var cat = group.Key;
                     var sum = group.Sum(e => e.Amount);

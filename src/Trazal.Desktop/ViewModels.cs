@@ -45,7 +45,12 @@ namespace Trazal.Desktop
         public bool HasInputWarning => !string.IsNullOrEmpty(InputWarning);
         public string Placeholder { get; set; } = "";
         public int MaxLength { get; set; } = 180;
-        public string[] Choices { get; set; }
+        private string[] choices;
+        public string[] Choices
+        {
+            get => choices;
+            set { if (Set(ref choices, value)) Notify(nameof(IsChoice)); }
+        }
         public bool IsChoice => Choices != null;
         public bool IsDate => Key == "date" || Key == "start" || Key == "end";
         public InputFilterMode InputMode { get; set; }
@@ -531,17 +536,48 @@ namespace Trazal.Desktop
             Page = new ExpensesViewModel(this, work, store.GetExpenses(work.Id), budgetSubtotal);
             Location = "Mi obra / Gastos";
         });
-        public void EditExpense(Work work, Expense existing)
+        public void EditExpense(Work work, Expense existing) => EditMovement(work, existing, false, () => OpenExpenses(work));
+
+        public void EditIncome(Work work, Income existing, Action refresh) => EditMovement(work, existing, true, refresh);
+
+        private void EditMovement(Work work, Movement existing, bool income, Action refresh)
         {
+            var expense = existing as Expense;
             var e = new Editor
             {
-                Section = "TRAZAL / GASTOS DE OBRA",
-                Title = existing == null ? "Registrar gasto" : "Editar gasto",
-                Help = "Gastos independientes del presupuesto. Captura el importe sin IVA y su tasa por separado; 0 si no corresponde. Estos registros no modifican los conceptos ni el avance."
+                Section = income ? "TRAZAL / FLUJO DE EFECTIVO" : "TRAZAL / GASTOS DE OBRA",
+                Title = income ? (existing == null ? "Registrar ingreso" : "Editar ingreso") : existing == null ? "Registrar gasto" : "Editar gasto",
+                Help = income ? "Indica el cobro recibido sin IVA. En estimaciones descuenta el anticipo amortizado. No se modifica el avance." : "Gastos independientes del presupuesto. Captura el importe sin IVA y su tasa por separado; 0 si no corresponde. Estos registros no modifican los conceptos ni el avance."
             };
             e.Add("date", "Fecha *", (existing?.Date ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), max: 10);
-            e.Add("category", "Categoría *", existing?.Category ?? "", choices: Expense.Categories, placeholder: "Selecciona una categoría");
-            e.Add("description", "Descripción del gasto *", existing?.Description ?? "", max: 500, placeholder: "Ej. Compra de cemento gris, factura F-104", isMultiline: true);
+            Func<string> selectedCategory;
+            if (income)
+            {
+                e.Add("category", "Tipo de cobro *", existing?.Category ?? "", choices: Income.Categories);
+                selectedCategory = () => e.Value("category");
+            }
+            else
+            {
+                var group = e.Add("group", "Clasificación del gasto *", expense?.Group ?? "", choices: Expense.Classifications,
+                    help: "Selecciona la clasificación para ver los rubros disponibles.",
+                    detailHelp: "Costo directo incluye materiales, mano de obra y equipo. Para gastos indirectos elige la oficina central o la de campo. Usa Por clasificar si todavía no conoces el destino.");
+                Func<string[]> options = () => Expense.CategoriesFor(group.Value);
+                var category = e.Add("category", "Rubro *", expense?.Rubric ?? "",
+                    choices: options().Select(Expense.RubricOf).ToArray(), placeholder: "Selecciona un rubro");
+                group.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName != nameof(Field.Value)) return;
+                    category.Value = "";
+                    category.Choices = options().Select(Expense.RubricOf).ToArray();
+                };
+                selectedCategory = () =>
+                {
+                    if (!Expense.Classifications.Contains(group.Value)) throw new ArgumentException("Elige la clasificación del gasto.");
+                    return options().SingleOrDefault(c => Expense.RubricOf(c) == category.Value)
+                        ?? throw new ArgumentException("Selecciona un rubro de la clasificación elegida.");
+                };
+            }
+            e.Add("description", income ? "Descripción y referencia del cobro *" : "Descripción del gasto *", existing?.Description ?? "", max: 500, placeholder: income ? "Ej. Estimación 02, transferencia" : "Ej. Compra de cemento gris, factura F-104", isMultiline: true);
             var amountField = e.Add("amount", "Importe sin IVA (MXN) *", existing?.Amount.ToString("0.00", CultureInfo.InvariantCulture) ?? "",
                 help: "Mayor a 0 · hasta 2 decimales.",
                 max: 18,
@@ -551,7 +587,7 @@ namespace Trazal.Desktop
                 max: 8,
                 placeholder: "0 (vacío = 0 % sin IVA)",
                 emptyIsZero: true,
-                detailHelp: "En gastos individuales, dejar este campo vacío equivale a 0 % (sin IVA adicional). Admite valores entre 0 y 100 % con hasta 2 decimales.");
+                detailHelp: "En movimientos individuales, dejar este campo vacío equivale a 0 % (sin IVA adicional). Admite valores entre 0 y 100 % con hasta 2 decimales.");
 
             Action updateCalculatedExpense = () =>
             {
@@ -571,29 +607,34 @@ namespace Trazal.Desktop
             vatField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateCalculatedExpense(); };
             updateCalculatedExpense();
 
-            Func<Expense> read = () =>
+            Func<Movement> read = () =>
             {
                 DateTime date;
                 if (!DateTime.TryParseExact(e.Value("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-                    throw new ArgumentException("Selecciona una fecha válida para el gasto.");
-                if (!Expense.Categories.Contains(e.Value("category")))
-                    throw new ArgumentException("Selecciona una categoría para el gasto.");
+                    throw new ArgumentException("Selecciona una fecha válida para el movimiento.");
+                var category = selectedCategory();
                 if (string.IsNullOrWhiteSpace(e.Value("description")))
-                    throw new ArgumentException("Escribe la descripción del gasto para continuar.");
-                var expense = new Expense
-                {
-                    Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
-                    WorkId = work.Id,
-                    Date = date,
-                    Category = e.Value("category"),
-                    Description = e.Value("description"),
-                    Amount = Parse(e.Value("amount"), "el importe sin IVA"),
-                    Vat = e.Value("vat") == "" ? 0 : Parse(e.Value("vat"), "el IVA")
-                };
-                expense.Validate();
-                return expense;
+                    throw new ArgumentException("Escribe la descripción del movimiento para continuar.");
+                Movement movement = income ? (Movement)new Income() : new Expense();
+                if (existing != null) movement.Id = existing.Id;
+                movement.WorkId = work.Id;
+                movement.Date = date;
+                movement.Category = category;
+                movement.Description = e.Value("description");
+                movement.Amount = Parse(e.Value("amount"), "el importe sin IVA");
+                movement.Vat = e.Value("vat") == "" ? 0 : Parse(e.Value("vat"), "el IVA");
+                movement.Validate();
+                return movement;
             };
-            e.Configure(() => read(), () => { store.SaveExpense(read()); Dialog = null; OpenExpenses(work); Status = "Gasto guardado en esta obra."; }, () => Dialog = null, existing != null);
+            e.Configure(() => read(), () =>
+            {
+                var entry = read();
+                if (entry is Income receipt) store.SaveIncome(receipt);
+                else store.SaveExpense((Expense)entry);
+                Dialog = null;
+                refresh();
+                Status = income ? "Ingreso guardado en esta obra." : "Gasto guardado en esta obra.";
+            }, () => Dialog = null, existing != null);
             Dialog = e;
         }
         private void OpenProfile()

@@ -14,7 +14,7 @@
           <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
           <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del programa y los avances">
             <Button.ToolTip>
-              <TextBlock Text="El programa reparte la cantidad contratada en días naturales. Al fijar la línea base, el catálogo y el programa quedan protegidos. Los avances reales son acumulados por fecha y no se suman entre cortes. Selecciona un concepto para ver su distribución o historial."/>
+              <TextBlock MaxWidth="340" TextWrapping="Wrap" Text="Selecciona un concepto. Primero reparte las unidades de trabajo. El importe se calcula automáticamente, salvo que elijas un reparto independiente. Al fijar la línea base, el catálogo y el programa quedan protegidos. Los avances reales son acumulados por fecha y no se suman entre cortes."/>
             </Button.ToolTip>
           </Button>
         </WrapPanel>
@@ -39,6 +39,9 @@
                 <TextBlock Text="Fijar programa" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
+            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Fijar programa" Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Completa la cantidad y cualquier reparto monetario independiente de cada concepto. Al fijar, el presupuesto y ambos calendarios quedan protegidos. Podrás registrar avances y movimientos."/></Button.ToolTip>
+              </Button>
             <Button Command="{Binding Record}"
                     Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Registrar avance">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -71,12 +74,12 @@
       </StackPanel>
     </Border>
 
-    <vm:SplitPanel PrimaryRatio="0.70" Breakpoint="1040" Gap="12" Margin="0,0,0,12">
+    <StackPanel Margin="0,0,0,12">
       <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
         <StackPanel>
           <Border Background="{DynamicResource Tint}" Padding="16,10">
             <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="Selecciona una fila para ver sus días →" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"/>
+              <TextBlock DockPanel.Dock="Right" Text="Selecciona una fila para ver el detalle debajo" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"/>
               <TextBlock Text="Conceptos y calendario de la obra" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
             </DockPanel>
           </Border>
@@ -84,7 +87,7 @@
             <DataGrid x:Name="PlanGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
                       Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}"
                       AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
-                      EnableColumnVirtualization="True" MaxHeight="440" MinHeight="110"
+                      EnableColumnVirtualization="True" MaxHeight="310" MinHeight="110"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       AutomationProperties.Name="Programa por concepto y calendario diario">
               <DataGrid.Style>
@@ -154,23 +157,31 @@
         </StackPanel>
       </Border>
 
-      <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
-        <StackPanel>
-          <Border Background="{DynamicResource Tint}" Padding="14,10">
-            <StackPanel>
-              <TextBlock Text="DÍAS DEL CONCEPTO" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
-              <TextBlock Text="{Binding Detail}" FontWeight="SemiBold" FontSize="14" Margin="0,2,0,2"/>
-              <TextBlock Text="{Binding SelectedSubdetail}" Foreground="{DynamicResource Muted}" FontSize="12"/>
-              <WrapPanel Margin="0,8,0,0" Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
-                <Button Content="Distribuir fechas" Command="{Binding Distribute}" MinHeight="34" Padding="10,5" FontSize="13" Margin="0,0,6,4"/>
-                <Button Content="＋ Agregar día" Command="{Binding Day}" MinHeight="34" Padding="10,5" FontSize="13" Margin="0,0,0,4"/>
-              </WrapPanel>
+      <TextBlock Text="{Binding Detail}" FontWeight="SemiBold" FontSize="16" Margin="0,14,0,8" TextWrapping="Wrap"/>
+      <vm:SplitPanel PrimaryRatio="0.48" Breakpoint="805" Gap="14" StretchHeight="True"
+                     Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}">
+        <Border Style="{StaticResource Card}" Padding="16,14">
+          <StackPanel>
+            <TextBlock Text="Cantidad de trabajo" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Text="¿Cuántas unidades se harán cada día?" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+            <TextBlock Text="{Binding SelectedSubdetail}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <WrapPanel Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
+              <Button Content="Repartir cantidad" Command="{Binding Distribute}" MinHeight="34" Padding="10,5" FontSize="13"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Repartir cantidad">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Elige inicio y término. Se reparte toda la cantidad contratada entre los días naturales del intervalo, incluidos fines de semana. Sustituye las cantidades anteriores."/></Button.ToolTip>
+              </Button>
             </StackPanel>
-          </Border>
-
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
+              <Button Content="Agregar día" Command="{Binding Day}" MinHeight="34" Padding="10,5" FontSize="13"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Agregar día">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Asigna una cantidad a una fecha libre. Para corregir una fecha existente usa Ajustar en la tabla. Al editar, escribe cero para quitar el día."/></Button.ToolTip>
+              </Button>
+            </StackPanel>
+            </WrapPanel>
           <Grid Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}">
             <DataGrid ItemsSource="{Binding Days}"
-                      MaxHeight="370" MinHeight="56" ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      MaxHeight="230" MinHeight="56" ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       AutomationProperties.Name="Distribución diaria del concepto">
               <DataGrid.Style>
                 <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
@@ -186,17 +197,62 @@
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
                       <Button Content="Ajustar" Command="{Binding DataContext.EditDay,RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                              CommandParameter="{Binding}" Style="{StaticResource GridActionButton}"/>
+                              CommandParameter="{Binding}" ToolTip="Cambia la cantidad de este día o escribe cero para quitarlo." Style="{StaticResource GridActionButton}"/>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
-            <TextBlock Text="Sin días asignados. Usa «Distribuir fechas» o «Agregar día»."
+            <TextBlock Text="Sin cantidades asignadas. Reparte el total o agrega un día."
                        Visibility="{Binding DaysEmpty, Converter={StaticResource BoolVisibility}}"
-                       Foreground="{DynamicResource Muted}" FontSize="13" TextAlignment="Center" Margin="16,24"/>
+                       Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" Margin="16,24"/>
           </Grid>
 
+          </StackPanel>
+        </Border>
+        <Border Style="{StaticResource Card}" Padding="16,14">
+          <StackPanel>
+            <TextBlock Text="Importe sin IVA" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Text="Por defecto sigue las cantidades. Puedes programar el dinero por separado sin registrar cobros." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+            <TextBlock Text="{Binding AmountSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <WrapPanel Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
+              <Button Content="Repartir importe" Command="{Binding SpreadMoney}" MinHeight="34" Padding="10,5" FontSize="13"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Repartir importe">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Reparte el importe contratado sin IVA entre dos fechas. Los centavos restantes se asignan a los últimos días. Sustituye el reparto monetario anterior."/></Button.ToolTip>
+              </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
+              <Button Content="100 % en un día" Command="{Binding SingleMoney}" MinHeight="34" Padding="10,5" FontSize="13"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de 100 % en un día">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Concentra el importe completo del concepto en una fecha. El trabajo puede seguir distribuido en varios días. Este cambio solo afecta el programa financiero."/></Button.ToolTip>
+              </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
+              <Button Content="Asignar por fecha" Command="{Binding EditMoney}" MinHeight="34" Padding="10,5" FontSize="13"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Asignar por fecha">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Escribe el importe de un día. La primera asignación manual inicia un reparto independiente desde cero. Para ajustar un día vuelve a elegir su fecha. Escribe cero para quitarlo."/></Button.ToolTip>
+              </Button>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
+              <Button Content="Usar cantidades" Command="{Binding ResetMoney}" MinHeight="34" Padding="10,5" FontSize="13"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Usar cantidades">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Descarta los importes independientes y vuelve a calcular el dinero de cada día en proporción a las cantidades programadas."/></Button.ToolTip>
+              </Button>
+            </StackPanel>
+            </WrapPanel>
+            <DataGrid ItemsSource="{Binding AmountDays}" IsReadOnly="True" CanUserAddRows="False" MaxHeight="230" AutomationProperties.Name="Importes por fecha">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="*"/>
+                <DataGridTextColumn Header="Importe" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="*" ElementStyle="{StaticResource GridNumberStrong}"/>
+              </DataGrid.Columns>
+            </DataGrid>
+          </StackPanel>
+        </Border>
+      </vm:SplitPanel>
+      <Border Style="{StaticResource Card}" Padding="14" Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}">
+        <StackPanel>
+          <TextBlock Text="{Binding SelectedSubdetail}" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
           <Grid Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}">
             <DataGrid ItemsSource="{Binding History}" MaxHeight="370" MinHeight="56"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -220,7 +276,7 @@
           </Grid>
         </StackPanel>
       </Border>
-    </vm:SplitPanel>
+    </StackPanel>
 
     <Border Style="{StaticResource Card}" Background="{DynamicResource Tint}" Padding="16,12">
       <TextBlock Text="{Binding Totals}" FontWeight="SemiBold" FontSize="14"/>

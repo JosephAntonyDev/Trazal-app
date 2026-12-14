@@ -24,18 +24,85 @@ namespace Trazal.Desktop
             var e = new Editor
             {
                 Section = "TRAZAL / PROGRAMA DE OBRA",
-                Title = "Distribuir concepto",
+                Title = "Repartir cantidad de trabajo",
                 SummaryText = c.Code + " · " + c.Quantity.ToString("0.####") + " " + c.Unit + " contratados",
-                Help = "Reparte la cantidad contratada en días naturales, incluidos fines de semana. Reemplaza el borrador de este concepto. Después puedes ajustar cantidades por día. No calcula rendimientos ni días hábiles."
+                Help = "Reparte la cantidad contratada en días naturales, incluidos fines de semana. Reemplaza el borrador de este concepto. Después puedes ajustar cantidades por día. Si elegiste importes independientes, se conservarán."
             };
             e.Add("start", "Inicio *", (view.Days.FirstOrDefault()?.Date ?? c.PlannedStartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end", "Término *", (view.Days.LastOrDefault()?.Date ?? c.PlannedEndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 help: "Rango del concepto: " + c.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + c.PlannedEndDate.ToString("dd/MM/yyyy") + ".");
             foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
             Func<System.Collections.Generic.List<PlannedDay>> read = () => Scheduling.Distribute(c, ReadDate(e, "start"), ReadDate(e, "end"));
-            e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read()); ReloadProgram(view, "Distribución guardada como borrador."); }, () => Dialog = null, view.Days.Count > 0);
+            e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read()); ReloadProgram(view, "Distribución guardada como borrador."); }, () => Dialog = null, false);
             Dialog = e;
         }
+        private void SaveMoney(ProgramViewModel view, System.Collections.Generic.List<PlannedAmount> days)
+        {
+            store.SaveAmounts(view.Work.Id, view.Selected.Concept.Id, days);
+            ReloadProgram(view, "Reparto monetario actualizado. Las cantidades se conservan.");
+        }
+
+        public void DistributeMoney(ProgramViewModel view, bool single)
+        {
+            var c = view.Selected.Concept;
+            var e = new Editor
+            {
+                Section = "TRAZAL / PROGRAMA DE OBRA",
+                Title = single ? "Programar el 100 % en un día" : "Distribuir importe",
+                SummaryText = c.Code + " · " + Money(c.Amount) + " sin IVA",
+                Help = "Al guardar se reemplaza el reparto monetario del concepto. Las cantidades, los avances y los cobros se conservan."
+            };
+            var start = e.Add("start", single ? "Fecha *" : "Inicio *", c.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (!single) e.Add("end", "Término *", c.PlannedEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
+            Func<System.Collections.Generic.List<PlannedAmount>> read = () =>
+            {
+                var date = ReadDate(e, "start");
+                var days = Scheduling.DistributeMoney(c, date, single ? date : ReadDate(e, "end"));
+                start.Help = days.Count + " día(s) con importe · Primero " + Money(days.First().Amount) + " · Último " + Money(days.Last().Amount);
+                return days;
+            };
+            e.Configure(() => read(), () => SaveMoney(view, read()), () => Dialog = null, false);
+            Dialog = e;
+        }
+
+        public void EditMoney(ProgramViewModel view)
+        {
+            var c = view.Selected.Concept;
+            var e = new Editor
+            {
+                Section = "TRAZAL / PROGRAMA DE OBRA", Title = "Asignar importe por fecha",
+                SummaryText = c.Code + " · " + Money(c.Amount),
+                Help = view.Independent.Count == 0 ? "Esta primera asignación inicia un reparto independiente desde cero. Completa el saldo antes de fijar."
+                    : "El importe sustituye el del día indicado. Usa cero para quitarlo. Sin asignaciones se vuelve al cálculo por cantidad."
+            };
+            var date = e.Add("date", "Fecha *", c.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            date.DateMinimum = c.PlannedStartDate;
+            date.DateMaximum = c.PlannedEndDate;
+            var field = e.Add("amount", "Importe sin IVA *", max: 22);
+            var current = view.Independent;
+            Func<System.Collections.Generic.List<PlannedAmount>> read = () =>
+            {
+                var day = ReadDate(e, "date");
+                var list = current.Where(a => a.Date != day).ToList();
+                var value = Parse(e.Value("amount"), "el importe");
+                if (value < 0 || (value == 0 && list.Count == current.Count)) throw new ArgumentException("Indica un importe positivo.");
+                if (value > 0) list.Add(new PlannedAmount { ConceptId = c.Id, Date = day, Amount = value });
+                Scheduling.ValidateAmounts(c, list, false);
+                field.Help = list.Count == 0 ? "Se calculará por cantidad." : "Pendiente " + Money(c.Amount - list.Sum(a => a.Amount));
+                return list;
+            };
+            e.Configure(() => read(), () => SaveMoney(view, read()), () => Dialog = null, current.Count > 0);
+            Dialog = e;
+        }
+
+        public void ResetMoney(ProgramViewModel view)
+        {
+            var e = new Editor { Title = "Volver al cálculo por cantidad", Help = "Al guardar se quitan los importes independientes de este concepto." };
+            e.Configure(() => { }, () => SaveMoney(view, new System.Collections.Generic.List<PlannedAmount>()), () => Dialog = null, false);
+            Dialog = e;
+        }
+
         public void EditPlanDay(ProgramViewModel view, PlannedDay existing)
         {
             var c = view.Selected.Concept;
@@ -90,7 +157,7 @@ namespace Trazal.Desktop
                 Section = "TRAZAL / LÍNEA BASE",
                 Title = "Fijar programa",
                 SaveLabel = "Fijar línea base",
-                SummaryText = "Se protegerán el catálogo, precios, cantidades y días programados de esta obra.",
+                SummaryText = "Se protegerán el catálogo, los precios, las cantidades y los importes programados por fecha.",
                 Help = "Los avances y gastos seguirán abiertos. Las penalizaciones se gestionan externamente; las fechas sirven como recordatorio."
             };
             e.Add("confirm", "Confirmación *", choices: new[] { "Revisé el presupuesto y el programa; fijar línea base" }, placeholder: "Confirma que terminaste la revisión");

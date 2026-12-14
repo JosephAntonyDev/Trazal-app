@@ -62,7 +62,10 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             ? (double)Math.Min(1m, Math.Max(0m, ExecutedQuantity / TotalQuantity)) * 100.0 
             : 0.0;
 
-        public decimal ExecutedAmount => Budget.Round(ExecutedQuantity * Concept.UnitPrice);
+        public decimal PlannedAmount { get; set; }
+        public decimal PlannedQuantity { get; set; }
+        public decimal Difference => ExecutedAmount - PlannedAmount;
+        public decimal ExecutedAmount => Scheduling.ValueAt(Concept, ExecutedQuantity);
         public string ExecutedAmountDisplay => ShellViewModel.Money(ExecutedAmount);
 
         public ICommand Capture { get; set; }
@@ -78,13 +81,14 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
     public sealed class AvanceHistoryRow
     {
+        public decimal Increment { get; set; }
         public ProgressEntry Entry { get; set; }
         public Concept Concept { get; set; }
 
         public string ConceptDescription => Concept != null ? Concept.Description : "Concepto";
 
         public string DateDisplay => 
-            Entry.Date.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX")) +
+            Entry.Date.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX")) + " · Ejecutado del día " + ShellViewModel.Money(Increment) +
             (!string.IsNullOrWhiteSpace(Entry.Note) ? " — " + Entry.Note : "");
 
         public string PercentDisplay => Concept != null && Concept.Quantity > 0
@@ -180,7 +184,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public string HistoryTabLabel => "Historial de mediciones (" + HistoryEntries.Count + ")";
 
         private decimal TotalBudgetValue => ConceptRows.Sum(r => r.Concept.Amount);
-        private decimal TotalExecutedValue => ConceptRows.Sum(r => r.Concept.Quantity > 0 ? Budget.Round(r.Concept.Amount * r.ExecutedQuantity / r.Concept.Quantity) : 0m);
+        private decimal TotalExecutedValue => ConceptRows.Sum(r => r.ExecutedAmount);
         public string GlobalPercentDisplay => TotalBudgetValue > 0
             ? Math.Min(100m, Math.Round(TotalExecutedValue / TotalBudgetValue * 100m, 1)).ToString("0.#", CultureInfo.GetCultureInfo("es-MX")) + " %"
             : "0 %";
@@ -291,16 +295,30 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             var concepts = store.GetConcepts(selectedWork.Id);
             var progress = store.GetProgress(selectedWork.Id);
             var effectiveCut = cutDate ?? DateTime.Today;
+            var plan = store.GetPlan(selectedWork.Id);
+            var quantities = plan.Where(d => d.Date <= effectiveCut).ToLookup(d => d.ConceptId);
+            var values = Scheduling.EffectiveAmounts(concepts, plan, store.GetAmounts(selectedWork.Id))
+                .Where(d => d.Date <= effectiveCut).ToLookup(d => d.ConceptId);
+            var increments = new Dictionary<string, decimal>();
 
             foreach (var c in concepts)
             {
                 var conceptProgress = progress.Where(p => p.ConceptId == c.Id).ToList();
+                decimal previous = 0m;
+                foreach (var entry in conceptProgress.OrderBy(p => p.Date))
+                {
+                    var total = Scheduling.ValueAt(c, entry.Quantity);
+                    increments[entry.Id] = total - previous;
+                    previous = total;
+                }
                 var actualQty = Scheduling.ActualAt(conceptProgress, effectiveCut);
                 var actualDates = Scheduling.ActualDatesFor(c, conceptProgress);
                 ConceptRows.Add(new AvanceConceptRow
                 {
                     Concept = c,
                     Work = selectedWork,
+                    PlannedQuantity = quantities[c.Id].Sum(d => d.Quantity),
+                    PlannedAmount = values[c.Id].Sum(d => d.Amount),
                     ExecutedQuantity = actualQty,
                     ActualDates = actualDates,
                     RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(p => p.Date.Date)),
@@ -313,6 +331,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 var c = concepts.FirstOrDefault(item => item.Id == p.ConceptId);
                 HistoryEntries.Add(new AvanceHistoryRow
                 {
+                    Increment = increments[p.Id],
                     Entry = p,
                     Concept = c
                 });

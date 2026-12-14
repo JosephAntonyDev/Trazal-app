@@ -13,10 +13,11 @@ namespace Trazal.Data
         public string SourceName { get; internal set; }
         public int WorkCount { get; internal set; }
         public int ConceptCount { get; internal set; }
+        public int IncomeCount { get; internal set; }
         public int ExpenseCount { get; internal set; }
         public int ProgressCount { get; internal set; }
         public string Owner { get; internal set; }
-        public string Summary => WorkCount + " obras · " + ConceptCount + " conceptos · " + ExpenseCount + " gastos · " + ProgressCount + " avances";
+        public string Summary => WorkCount + " obras · " + ConceptCount + " conceptos · " + ExpenseCount + " gastos · " + IncomeCount + " ingresos · " + ProgressCount + " avances";
         internal PreparedRestore(string folder) { Folder = folder; }
         public void Dispose() { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); }
     }
@@ -48,10 +49,16 @@ namespace Trazal.Data
         {
             if (Convert.ToString(Scalar(db, "PRAGMA integrity_check")) != "ok") throw new ArgumentException("El respaldo está dañado.");
             var version = Convert.ToInt32(Scalar(db, "PRAGMA user_version"));
-            if (version < 1 || version > 5) throw new ArgumentException("Versión de respaldo no compatible. Usa una versión de Trazal que lo admita.");
+            if (version < 1 || version > 6) throw new ArgumentException("Versión de respaldo no compatible. Usa una versión de Trazal que lo admita.");
             if (Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger','view')")) != 0) throw new ArgumentException("El archivo contiene una estructura no reconocida.");
             var queries = new[] { "SELECT id,title,type,scope,vat,created FROM works LIMIT 0", "SELECT id,work_id,code,description,unit,quantity,price FROM concepts LIMIT 0", "SELECT key,value FROM settings LIMIT 0" };
             foreach (var query in queries) Execute(db, query);
+            if (version >= 6)
+            {
+                Execute(db, "SELECT work_id FROM financial_works LIMIT 0");
+                Execute(db, "SELECT id,work_id,date,category,description,amount,vat FROM incomes LIMIT 0");
+                Execute(db, "SELECT concept_id,date,amount FROM planned_amounts LIMIT 0");
+            }
             if (version >= 2) Execute(db, "SELECT id,work_id,date,category,description,amount,vat FROM expenses LIMIT 0");
             if (version >= 3)
             {
@@ -90,15 +97,20 @@ namespace Trazal.Data
                 || !string.IsNullOrWhiteSpace(profile.Company))
                 profile.Validate();
             result.Owner = profile.FullName;
-            var works = GetWorks(); result.WorkCount = works.Count; result.ConceptCount = 0; result.ExpenseCount = 0; result.ProgressCount = 0;
+            var works = GetWorks(); result.WorkCount = works.Count; result.ConceptCount = 0; result.ExpenseCount = 0; result.IncomeCount = 0; result.ProgressCount = 0;
             foreach (var work in works)
             {
+                var amounts = GetAmounts(work.Id).ToLookup(a => a.ConceptId);
+                var incomes = GetIncomes(work.Id);
+                foreach (var income in incomes) income.Validate();
+                result.IncomeCount += incomes.Count;
                 work.Validate(); var concepts = GetConcepts(work.Id); var days = GetPlan(work.Id); var history = GetProgress(work.Id);
                 if (concepts.GroupBy(c => c.Code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new ArgumentException("Claves duplicadas en el respaldo.");
                 foreach (var c in concepts)
                 {
                     c.Validate();
                     Rules.ValidateConceptRange(work, c);
+                    Scheduling.ValidateAmounts(c, amounts[c.Id].ToList(), IsFrozen(work.Id));
                     Scheduling.ValidateDays(c, days.Where(p => p.ConceptId == c.Id).ToList(), IsFrozen(work.Id));
                     var entries = history.Where(p => p.ConceptId == c.Id).OrderBy(p => p.Date).ToList();
                     if (entries.Count > 0 && !IsFrozen(work.Id)) throw new ArgumentException("Hay avances sin programa fijado.");

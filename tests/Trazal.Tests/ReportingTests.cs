@@ -11,14 +11,20 @@ namespace Trazal.Tests
 {
     internal static partial class Program
     {
-        private static LocalStore ReportFixture(string folder)
+        private static LocalStore ReportFixture(string folder, bool financial = false)
         {
             Directory.CreateDirectory(folder);var db=new LocalStore(Path.Combine(folder,"report.db"));
             if(db.GetWorks().Count>0)return db;
             var start=DateTime.Today.AddDays(-9);
             var w=new Work{Title="Banqueta de prueba · San José",Type=Work.Types[0],Scope="100 m²",Vat=16,StartDate=start,EndDate=DateTime.Today};db.SaveWork(w);
             var c=Item(w.Id,100,10);c.Code="0007";c.Description="Construcción de banqueta de concreto con acabado escobillado, cimbra, colocación, nivelación y curado. Incluye materiales, mano de obra y equipo.";c.PlannedStartDate=start;c.PlannedEndDate=DateTime.Today;db.SaveConcept(c);
-            db.SavePlan(w.Id,c.Id,Scheduling.Distribute(c,start,DateTime.Today));db.FreezeProgram(w.Id);
+            db.SavePlan(w.Id,c.Id,Scheduling.Distribute(c,start,DateTime.Today));if (financial)
+            {
+                db.SaveAmounts(w.Id,c.Id,Scheduling.DistributeMoney(c,start,start));
+                db.SaveIncome(new Income { WorkId=w.Id, Date=start, Category="Anticipo", Description="Inicio", Amount=500, Vat=16 });
+                db.SaveExpense(new Expense { WorkId=w.Id, Date=start, Category="Central · Servicios", Description="Luz", Amount=30 });
+            }
+            db.FreezeProgram(w.Id);
             db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=start.AddDays(1),Quantity=20,Note="Primer corte"});
             db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=start.AddDays(2),Quantity=40,Note="Medición acumulada, no sumar al corte anterior"});
             db.AddProgress(w.Id,new ProgressEntry{ConceptId=c.Id,Date=DateTime.Today,Quantity=100,Note="Concluido"});
@@ -28,8 +34,129 @@ namespace Trazal.Tests
             db.SaveExpense(new Expense{WorkId=w.Id,Date=DateTime.Today.AddDays(1),Category="Servicios",Description="Fecha posterior al corte",Amount=9000});
             return db;
         }
+        private static void FinancialTests(string folder)
+        {
+            Check("Migración v5, formularios de reparto y cobro, copia de obra", () =>
+            {
+                var file=Path.Combine(folder,"migration5.db");
+                var legacyStore=new LocalStore(file);
+                var start=DateTime.Today.AddDays(-2);
+                var work=new Work { Title="Obra con cobros", Type=Work.Types[0], Scope="Prueba", StartDate=start, EndDate=DateTime.Today };
+                legacyStore.SaveWork(work);
+                var c=Item(work.Id,3,100);
+                c.PlannedStartDate=start;
+                c.PlannedEndDate=DateTime.Today;
+                legacyStore.SaveConcept(c);
+                legacyStore.SavePlan(work.Id,c.Id,Scheduling.Distribute(c,start,DateTime.Today));
+                Sql(file,"DROP TABLE planned_amounts; DROP TABLE financial_works; DROP TABLE incomes; PRAGMA user_version=5;");
+                var local=new LocalStore(file);
+                Equal(2,local.CaptureSyncDocument(work.Id).SchemaVersion);
+                Equal(1,Directory.GetFiles(folder,"migration5.db.v5-*.trazal").Length);
+                var shell=new ShellViewModel(local);
+                shell.OpenProgram(work,false,c.Id);
+                var program=(ProgramViewModel)shell.Page;
+                Equal(3,program.AmountDays.Count);
+                program.EditMoney.Execute(null);
+                shell.Dialog.Fields.Single(f=>f.Key=="amount").Value="50";
+                shell.Dialog.Save.Execute(null);
+                program=(ProgramViewModel)shell.Page;
+                Equal(false,program.Freeze.CanExecute(null));
+                Equal(true,program.ActionGuidance.Contains("importe"));
+                program.SingleMoney.Execute(null);
+                var form=shell.Dialog;
+                Equal(true,form.Save.CanExecute(null));
+                form.Save.Execute(null);
+                Equal(300m,local.GetAmounts(work.Id).Single().Amount);
+                Equal(true,((ProgramViewModel)shell.Page).Freeze.CanExecute(null));
+                Equal(3,local.GetPlan(work.Id).Count);
+                var comparison=new ProgramViewModel(shell,local,work,true,c.Id,start);
+                Equal(true,comparison.Totals.Contains(ShellViewModel.Money(300m)));
+                local.FreezeProgram(work.Id);
+                var flow=new FlujoViewModel(shell,local);
+                flow.AddIncome.Execute(null);
+                var receipt=shell.Dialog;
+                receipt.Fields.Single(f=>f.Key=="category").Value="Estimación cobrada";
+                receipt.Fields.Single(f=>f.Key=="description").Value="Estimación 01";
+                receipt.Fields.Single(f=>f.Key=="amount").Value="120";
+                Equal(true,receipt.Save.CanExecute(null));
+                receipt.Save.Execute(null);
+                Equal(120m,flow.Period.Net);
+                flow.EditIncome.Execute(flow.Receipts.Single());
+                shell.Dialog.Fields.Single(f=>f.Key=="amount").Value="150";
+                shell.Dialog.Save.Execute(null);
+                Equal(150m,local.GetIncomes(work.Id).Single().Amount);
+                var actual=new Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceRealViewModel(shell,local);
+                shell.CaptureAvance(actual,c);
+                var complete=shell.Dialog;
+                complete.Fields.Single(f=>f.Key=="mode").Value="Completar al 100 %";
+                Equal(true,complete.Save.CanExecute(null));
+                complete.Save.Execute(null);
+                Equal(3m,local.GetProgress(work.Id).Single().Quantity);
+                var target=new LocalStore(Path.Combine(folder,"account-copy.db"));
+                target.BindSyncAccount("test-user","https://sync.test");
+                using (var prepared=target.PrepareLocalWorkCopy(file))
+                    Equal(1,target.CopyLocalWorks(prepared,new[]{work.Id},"test-user").Copied);
+                Equal(local.CaptureSyncDocument(work.Id).ToJson(),target.CaptureSyncDocument(work.Id).ToJson());
+            });
+            Check("Reparto de centavos y captura física independiente", () =>
+            {
+                var start=DateTime.Today.AddDays(-7);
+                var c=Item(Guid.NewGuid().ToString("N"),1,140333.70m);
+                c.PlannedStartDate=start;
+                c.PlannedEndDate=DateTime.Today;
+                var days=Scheduling.DistributeMoney(c,start,DateTime.Today);
+                Equal(8,days.Count);
+                Equal(17541.71m,days.First().Amount);
+                Equal(17541.72m,days.Last().Amount);
+                Equal(c.Amount,days.Sum(d=>d.Amount));
+                Reject(()=>Scheduling.ValidateAmounts(c,days.Take(7).ToList(),true));
+                Reject(()=>Scheduling.ValidateAmounts(c,new[]{days[0],days[0]},false));
+                Reject(()=>Scheduling.DistributeMoney(c,start.AddDays(-1),start));
+            });
+            Check("Flujo, avance y calendario monetario se conservan al restaurar y sincronizar", () =>
+            {
+                var local=ReportFixture(Path.Combine(folder,"financial"),true);
+                var work=local.GetWorks().Single();
+                var concept=local.GetConcepts(work.Id).Single();
+                var day=work.StartDate;
+                Reject(()=>local.SaveAmounts(work.Id,concept.Id,new PlannedAmount[0]));
+                var snap=WorkReport.Read(local,work.Id,day.AddDays(2));
+                Equal(1000m,snap.Performance.Planned);
+                Equal(400m,snap.Performance.Earned);
+                Equal(530m,snap.Performance.Spent);
+                var flow=new FlujoViewModel(new ShellViewModel(local),local);
+                flow.CutDate=day.AddDays(2);
+                Equal(580m,flow.Period.Collected);
+                Equal(610m,flow.Period.Paid);
+                Equal(30m,flow.Period.Central);
+                Equal(-30m,flow.Period.OperatingResult(500m));
+                Equal(170m,flow.Period.OperatingResult(700m));
+                Reject(()=>flow.Period.OperatingResult(0.001m));
+                Equal(300m,flow.Period.Pending);
+                Equal(200m,flow.Period.Direct);
+                flow.From=day.AddDays(2);
+                Equal(-232m,flow.Period.Net);
+                Equal(-30m,flow.Accumulated.Net);
+                var doc=local.CaptureSyncDocument(work.Id);
+                Equal(3,doc.SchemaVersion);
+                doc.Validate();
+                var other=new LocalStore(Path.Combine(folder,"financial-copy.db"));
+                Equal(true,other.ApplySyncDocument(doc,"1",null));
+                Equal(doc.ToJson(),other.CaptureSyncDocument(work.Id).ToJson());
+                var moneyBackup=Path.Combine(folder,"money.trazal");
+                local.Backup(moneyBackup);
+                using(var preview=other.PrepareRestore(moneyBackup)) other.Restore(preview);
+                Equal(500m,other.GetIncomes(work.Id).Single().Amount);
+                Equal(1000m,other.GetAmounts(work.Id).Single().Amount);
+                var file=Path.Combine(folder,"money.xlsx");
+                ExcelReport.Write(snap,file);
+                Equal(9,ExcelCatalog.Read(file).Count);
+            });
+        }
+
         private static void ReportingTests(string folder)
         {
+            FinancialTests(folder);
             var db=ReportFixture(Path.Combine(folder,"reports"));var w=db.GetWorks().Single();var cut=DateTime.Today.AddDays(-7);
             var report=WorkReport.Read(db,w.Id,cut);var p=report.Performance;
             Check("Curva: adelantado y gasto superior al ejecutado son estados independientes",()=>{Equal(300m,p.Planned);Equal(400m,p.Earned);Equal(500m,p.Spent);Equal(400m/300m,p.Spi.Value);Equal(.8m,p.Cpi.Value);Equal(40m,p.Percent.Value);});

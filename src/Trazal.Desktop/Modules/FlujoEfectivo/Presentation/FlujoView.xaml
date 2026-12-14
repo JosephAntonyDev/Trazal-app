@@ -4,6 +4,7 @@
              xmlns:vm="clr-namespace:Trazal.Desktop">
   <StackPanel Margin="32,22,32,32">
     <DockPanel Margin="0,0,0,14">
+      <Button DockPanel.Dock="Right" Content="Registrar ingreso" Command="{Binding AddIncome}" VerticalAlignment="Center" Margin="12,0,0,0"/>
       <Button DockPanel.Dock="Right" Style="{StaticResource Primary}"
               Command="{Binding ExpensesCommand}" VerticalAlignment="Center" Margin="16,0,0,0" AutomationProperties.Name="Administrar gastos">
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -13,7 +14,7 @@
       </Button>
       <StackPanel>
         <TextBlock Text="CONTROL DE COSTOS AL CORTE" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-        <TextBlock Text="Gastos al corte" Style="{StaticResource Heading}" Margin="0"/>
+        <TextBlock Text="Flujo de efectivo" Style="{StaticResource Heading}" Margin="0"/>
       </StackPanel>
     </DockPanel>
 
@@ -32,17 +33,76 @@
             <TextBlock Text="{Binding SelectedWork.Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
           </Border>
           <WrapPanel VerticalAlignment="Center" Margin="0,2,0,2">
+            <TextBlock Text="Desde" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <DatePicker SelectedDate="{Binding From, Mode=TwoWay}" DisplayDateEnd="{Binding CutDate}" Width="155" MinHeight="40" Margin="0,0,12,0" AutomationProperties.Name="Inicio del periodo"/>
             <TextBlock Text="Fecha de corte:" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <DatePicker SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="170" MinHeight="40" AutomationProperties.Name="Fecha de corte de gastos"/>
+            <DatePicker DisplayDateStart="{Binding From}" SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="170" MinHeight="40" AutomationProperties.Name="Fecha de corte de gastos"/>
           </WrapPanel>
         </WrapPanel>
       </DockPanel>
     </Border>
 
+    <Border Style="{StaticResource Card}" Padding="16" Margin="0,0,0,16">
+      <StackPanel>
+        <TextBlock Text="Flujo con IVA" FontSize="16" FontWeight="SemiBold"/>
+        <vm:ResponsivePanel ColumnsLimit="4" MinimumItemWidth="180" Gap="14" Margin="0,12,0,10">
+          <StackPanel>
+            <TextBlock Text="Entradas"/>
+            <TextBlock Text="{Binding Period.Collected,StringFormat={}{0:C2}}" FontSize="20" FontWeight="SemiBold"/>
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Salidas"/>
+            <TextBlock Text="{Binding Period.Paid,StringFormat={}{0:C2}}" FontSize="20" FontWeight="SemiBold"/>
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Neto del periodo"/>
+            <TextBlock Text="{Binding Period.Net,StringFormat={}{0:C2}}" FontSize="20" FontWeight="SemiBold"/>
+          </StackPanel>
+          <StackPanel>
+            <TextBlock Text="Neto acumulado al corte"/>
+            <TextBlock Text="{Binding Accumulated.Net,StringFormat={}{0:C2}}" FontSize="20" FontWeight="SemiBold"/>
+          </StackPanel>
+        </vm:ResponsivePanel>
+        <TextBlock Text="Cobros registrados" FontSize="15" FontWeight="SemiBold" Margin="0,8,0,2"/>
+        <TextBlock Text="{Binding IncomeDetails}" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
+        <DataGrid ItemsSource="{Binding Receipts}" IsReadOnly="True" CanUserAddRows="False" MaxHeight="230" AutomationProperties.Name="Cobros registrados">
+          <DataGrid.Columns>
+            <DataGridTemplateColumn Width="86">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <Button Content="Editar" Command="{Binding DataContext.EditIncome, RelativeSource={RelativeSource AncestorType=DataGrid}}" CommandParameter="{Binding}" Style="{StaticResource GridActionButton}"/>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}"
+                                Width="118" MinWidth="112" ElementStyle="{StaticResource GridTextEllipsis}"/>
+            <DataGridTextColumn Header="Tipo" Binding="{Binding Category}"
+                                Width="210" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="Referencia" Binding="{Binding Description}"
+                                Width="*" MinWidth="220" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}"
+                                Width="145" MinWidth="135" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+            <DataGridTextColumn Header="IVA (%)" Binding="{Binding Vat,StringFormat={}{0:0.##} %}"
+                                Width="100" MinWidth="92" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
+            <DataGridTextColumn Header="Total con IVA" Binding="{Binding Total,StringFormat={}{0:C2}}"
+                                Width="145" MinWidth="135" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+      </StackPanel>
+    </Border>
+    <TextBlock Text="{Binding Breakdown}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,12"/>
+    <Expander Header="Simular pérdida o ganancia del periodo" Margin="0,0,0,14">
+      <StackPanel Margin="12,8">
+        <TextBlock Text="Ventas reconocidas sin IVA (MXN)" FontWeight="SemiBold"/>
+        <TextBox Width="210" HorizontalAlignment="Left" Margin="0,6" MaxLength="24" Text="{Binding Sales, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ventas reconocidas sin IVA"/>
+        <TextBlock Text="{Binding ResultDisplay}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <TextBlock Text="Se restan todos los gastos registrados sin IVA, incluidos los pendientes de clasificar. La simulación no se guarda. Los anticipos y cobros no se consideran ventas automáticamente." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,0"/>
+      </StackPanel>
+    </Expander>
     <vm:SplitPanel PrimaryRatio="0.46" Breakpoint="780" Gap="14" Margin="0,0,0,16">
       <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,14">
         <StackPanel>
-          <TextBlock Text="GASTO ACUMULADO SIN IVA · AC" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+          <TextBlock Text="GASTO DEL PERIODO SIN IVA" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
           <TextBlock Text="{Binding SubtotalDisplay}" FontSize="26" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,4,0,4"/>
           <TextBlock Text="{Binding BudgetShareDisplay}" FontSize="13">
             <TextBlock.Style>
@@ -62,14 +122,14 @@
       <Border Style="{StaticResource Card}" Padding="18,14">
         <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="170" Gap="16">
           <StackPanel VerticalAlignment="Center">
-            <TextBlock Text="IVA acumulado al corte" Foreground="{DynamicResource Muted}" FontSize="13"/>
+            <TextBlock Text="IVA de egresos del periodo" Foreground="{DynamicResource Muted}" FontSize="13"/>
             <TextBlock Text="{Binding TaxDisplay}" FontSize="20" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,2"/>
             <TextBlock Text="Impuesto desglosado" Foreground="{DynamicResource Muted}" FontSize="12"/>
           </StackPanel>
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="Total facturado con IVA" Foreground="{DynamicResource Muted}" FontSize="13"/>
             <TextBlock Text="{Binding TotalDisplay}" FontSize="21" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,2"/>
-            <TextBlock Text="Desembolso bruto al corte" Foreground="{DynamicResource Muted}" FontSize="12"/>
+            <TextBlock Text="Desembolso bruto del periodo" Foreground="{DynamicResource Muted}" FontSize="12"/>
           </StackPanel>
         </vm:ResponsivePanel>
       </Border>
@@ -92,8 +152,9 @@
           <DataGrid.Columns>
             <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}"
                                 Width="118" MinWidth="112" ElementStyle="{StaticResource GridTextEllipsis}"/>
-            <DataGridTextColumn Header="Categoría" Binding="{Binding Category}"
-                                Width="180" MinWidth="165" ElementStyle="{StaticResource GridTextEllipsis}"/>
+            <DataGridTextColumn Header="Clasificación" Binding="{Binding Group}" Width="175" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="Rubro" Binding="{Binding Rubric}"
+                                Width="210" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
             <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}"
                                 Width="*" MinWidth="220" ElementStyle="{StaticResource GridTextWrap}"/>
             <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}"
@@ -111,8 +172,8 @@
             <Border Style="{StaticResource EmptyIconBadge}">
               <Path Data="{StaticResource IconReceipt}" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock Text="Sin gastos al corte" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
-            <TextBlock Text="No hay gastos registrados en o antes de la fecha seleccionada."
+            <TextBlock Text="Sin gastos en el periodo" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
+            <TextBlock Text="No hay gastos registrados en el periodo seleccionado."
                        Foreground="{DynamicResource Muted}" FontSize="13"
                        TextAlignment="Center" Margin="0,5,0,0"/>
           </StackPanel>

@@ -610,14 +610,16 @@
 
         <Border Style="{StaticResource Card}" Padding="12,10" Margin="0,0,0,12">
           <StackPanel>
-            <vm:SplitPanel PrimaryRatio="0.64" Breakpoint="680" Gap="10">
+            <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="245" Gap="10">
               <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}"
                        Style="{StaticResource SearchTextBox}"
                        vm:FormInput.Placeholder="Buscar por descripción, factura, proveedor o material…"
                        MinHeight="38" AutomationProperties.Name="Buscar gasto"/>
+              <ComboBox ItemsSource="{Binding Classifications}" SelectedItem="{Binding Classification}" MinHeight="38"
+                        AutomationProperties.Name="Filtrar gastos por clasificación"/>
               <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"
                         MinHeight="38" AutomationProperties.Name="Filtrar gastos por categoría"/>
-            </vm:SplitPanel>
+            </vm:ResponsivePanel>
             <ItemsControl ItemsSource="{Binding CategoryPills}" Margin="0,8,0,0"
                           Visibility="{Binding HasAnyExpenses,Converter={StaticResource BoolVisibility}}">
               <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -644,7 +646,8 @@
               </DataGrid.Style>
               <DataGrid.Columns>
                 <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="112" MinWidth="106" ElementStyle="{StaticResource GridTextEllipsis}"/>
-                <DataGridTextColumn Header="Categoría" Binding="{Binding Category}" Width="185" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
+                <DataGridTextColumn Header="Clasificación" Binding="{Binding Group}" Width="176" ElementStyle="{StaticResource GridTextWrap}"/>
+                <DataGridTextColumn Header="Rubro" Binding="{Binding Rubric}" Width="185" MinWidth="165" ElementStyle="{StaticResource GridTextWrap}"/>
                 <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}"/>
                 <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="140" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
                 <DataGridTextColumn Header="IVA" Binding="{Binding Tax,StringFormat={}{0:C2}}" Width="118" MinWidth="108" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
@@ -909,7 +912,7 @@
                 <MenuItem Header="Avance real" Command="{Binding ShowAvanceReal}" IsChecked="{Binding IsAvanceRealSection,Mode=OneWay}">
                   <MenuItem.Icon><Path Data="{StaticResource IconProgress}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></MenuItem.Icon>
                 </MenuItem>
-                <MenuItem Header="Gastos al corte" Command="{Binding ShowFlujoEfectivo}" IsChecked="{Binding IsFlujoRealSection,Mode=OneWay}">
+                <MenuItem Header="Flujo de efectivo" Command="{Binding ShowFlujoEfectivo}" IsChecked="{Binding IsFlujoRealSection,Mode=OneWay}">
                   <MenuItem.Icon><Path Data="{StaticResource IconReceipt}" Width="16" Height="16" Stretch="Uniform" Stroke="{DynamicResource Ink}" StrokeThickness="1.75" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/></MenuItem.Icon>
                 </MenuItem>
                 <MenuItem Header="Curva S" Command="{Binding ShowPerformance}" IsChecked="{Binding IsPerformanceSection,Mode=OneWay}">
@@ -993,10 +996,10 @@
                     <TextBlock Text="Avance real" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
-                <Button Command="{Binding ShowFlujoEfectivo}" Style="{StaticResource NavigationItem}" Tag="{Binding IsFlujoRealSection}" Margin="0,3,0,0" AutomationProperties.Name="Gastos al corte">
+                <Button Command="{Binding ShowFlujoEfectivo}" Style="{StaticResource NavigationItem}" Tag="{Binding IsFlujoRealSection}" Margin="0,3,0,0" AutomationProperties.Name="Flujo de efectivo">
                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Path Style="{StaticResource IconPath}" Data="{StaticResource IconReceipt}" Margin="0,0,10,0" />
-                    <TextBlock Text="Gastos al corte" VerticalAlignment="Center" />
+                    <TextBlock Text="Flujo de efectivo" VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
                 <Button Command="{Binding ShowPerformance}" Style="{StaticResource NavigationItem}" Tag="{Binding IsPerformanceSection}" Margin="0,3,0,0" AutomationProperties.Name="Curva S">

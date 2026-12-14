@@ -161,6 +161,9 @@
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
 
+              <DataGridTextColumn Header="Cant. plan" Binding="{Binding PlannedQuantity,StringFormat={}{0:#,##0.####}}" Width="105" ElementStyle="{StaticResource GridNumber}"/>
+              <DataGridTextColumn Header="Programado" Binding="{Binding PlannedAmount,StringFormat={}{0:C2}}" Width="135" ElementStyle="{StaticResource GridNumber}"/>
+              <DataGridTextColumn Header="Real − plan" Binding="{Binding Difference,StringFormat={}{0:C2}}" Width="128" ElementStyle="{StaticResource GridNumber}"/>
               <DataGridTemplateColumn Header="Valor ejecutado" Width="1.2*" MinWidth="145" HeaderStyle="{StaticResource RightColumnHeader}">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>

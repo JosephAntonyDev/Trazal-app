@@ -4,6 +4,13 @@ using System.Linq;
 
 namespace Trazal.Core
 {
+    public sealed class PlannedAmount
+    {
+        public string ConceptId { get; set; }
+        public DateTime Date { get; set; }
+        public decimal Amount { get; set; }
+    }
+
     public sealed class PlannedDay
     {
         public string ConceptId { get; set; }
@@ -28,6 +35,56 @@ namespace Trazal.Core
 
     public static class Scheduling
     {
+        public static decimal ValueAt(Concept c, decimal quantity)
+            => c.Quantity == 0 ? 0m : Budget.Round(c.Amount * quantity / c.Quantity);
+
+        public static void ValidateAmounts(Concept c, IList<PlannedAmount> amounts, bool complete)
+        {
+            if (amounts.Count == 0) return;
+            if (amounts.Any(a => a.ConceptId != c.Id || a.Date.Date < c.PlannedStartDate.Date ||
+                a.Date.Date > c.PlannedEndDate.Date || a.Amount <= 0 || a.Amount > c.Amount || Budget.Round(a.Amount) != a.Amount)
+                || amounts.Select(a => a.Date.Date).Distinct().Count() != amounts.Count)
+                throw new ArgumentException("Usa fechas únicas del concepto e importes positivos con hasta dos decimales.");
+            var sum = amounts.Sum(a => a.Amount);
+            if (sum > c.Amount || (complete && sum != c.Amount))
+                throw new ArgumentException("Revisa el reparto monetario de " + c.Code + ". Debe completar " + c.Amount.ToString("C2") + " al fijar.");
+        }
+
+        public static List<PlannedAmount> DistributeMoney(Concept c, DateTime start, DateTime end)
+        {
+            int count = (end.Date - start.Date).Days + 1;
+            if (count < 1 || start.Date < c.PlannedStartDate.Date || end.Date > c.PlannedEndDate.Date || c.Amount <= 0)
+                throw new ArgumentException("Revisa el periodo del concepto y su importe.");
+            decimal cents = c.Amount * 100m;
+            decimal each = decimal.Floor(cents / count);
+            decimal remainder = cents % count;
+            var result = new List<PlannedAmount>();
+            for (int i = 0; i < count; i++)
+            {
+                var amount = (each + (i >= count - remainder ? 1 : 0)) / 100m;
+                if (amount > 0) result.Add(new PlannedAmount { ConceptId = c.Id, Date = start.Date.AddDays(i), Amount = amount });
+            }
+            return result;
+        }
+
+        public static List<PlannedAmount> EffectiveAmounts(IEnumerable<Concept> concepts, IEnumerable<PlannedDay> plan, IEnumerable<PlannedAmount> money)
+        {
+            var result = money.ToList();
+            var independent = new HashSet<string>(result.Select(a => a.ConceptId));
+            var days = plan.ToLookup(d => d.ConceptId);
+            foreach (var c in concepts.Where(c => !independent.Contains(c.Id)))
+            {
+                decimal quantity = 0m;
+                foreach (var day in days[c.Id].OrderBy(d => d.Date))
+                {
+                    var previous = ValueAt(c, quantity);
+                    quantity += day.Quantity;
+                    result.Add(new PlannedAmount { ConceptId = c.Id, Date = day.Date, Amount = ValueAt(c, quantity) - previous });
+                }
+            }
+            return result;
+        }
+
         // Explicit calendar-day distribution, never an inferred contractual schedule.
         public static List<PlannedDay> Distribute(Concept concept, DateTime start, DateTime end)
         {

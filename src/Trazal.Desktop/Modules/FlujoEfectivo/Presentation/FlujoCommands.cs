@@ -16,7 +16,7 @@ namespace Trazal.Desktop
         private void OpenFlujo()
         {
             Page = new FlujoViewModel(this, store);
-            Location = "Gastos al corte";
+            Location = "Flujo de efectivo";
         }
     }
 }
