@@ -27,6 +27,9 @@ namespace Trazal.Data
                 EnsureDraft(db,tx,workId);
                 var work=ReadWork(db,tx,workId);
                 if(work==null) throw new ArgumentException("La obra no está disponible.");
+                var currentCount = Convert.ToInt32(Scalar(db,"SELECT COUNT(*) FROM concepts WHERE work_id=@p0",tx,workId));
+                if(currentCount + concepts.Count > 2000)
+                    throw new ArgumentException("Esta importación superaría el límite de 2,000 conceptos por obra.");
                 foreach(var c in concepts) Rules.ValidateConceptRange(work,c);
                 foreach(var c in concepts)
                 {
@@ -68,6 +71,42 @@ namespace Trazal.Data
                 tx.Commit();
             }
         }
+        public List<PlannedAmount> GetAmounts(string workId)
+        {
+            using (var db = Open()) return ReadAmounts(db, null, workId);
+        }
+
+        private static List<PlannedAmount> ReadAmounts(SQLiteConnection db, SQLiteTransaction tx, string workId)
+        {
+            var items = new List<PlannedAmount>();
+            using (var cmd = Command(db, "SELECT a.concept_id,a.date,a.amount FROM planned_amounts a JOIN concepts c ON c.id=a.concept_id WHERE c.work_id=@p0 ORDER BY a.concept_id,a.date", tx, workId))
+            using (var r = cmd.ExecuteReader())
+                while (r.Read()) items.Add(new PlannedAmount { ConceptId = r.GetString(0), Date = ParseDay(r.GetString(1)), Amount = decimal.Parse(r.GetString(2), Inv) });
+            return items;
+        }
+
+        private static void InsertAmounts(SQLiteConnection db, SQLiteTransaction tx, IEnumerable<PlannedAmount> amounts)
+        {
+            foreach (var day in amounts)
+                Execute(db, "INSERT INTO planned_amounts(concept_id,date,amount) VALUES(@p0,@p1,@p2)", tx, day.ConceptId, DayText(day.Date), Number(day.Amount));
+        }
+
+        public void SaveAmounts(string workId, string conceptId, IList<PlannedAmount> amounts)
+        {
+            using (var db = Open())
+            using (var tx = db.BeginTransaction())
+            {
+                EnsureDraft(db, tx, workId);
+                var concept = ReadCatalog(db, tx, workId).SingleOrDefault(c => c.Id == conceptId);
+                if (concept == null) throw new ArgumentException("Concepto no disponible en esta obra.");
+                Scheduling.ValidateAmounts(concept, amounts, false);
+                if (amounts.Count > 0) MarkFinancial(db, tx, workId);
+                Execute(db, "DELETE FROM planned_amounts WHERE concept_id=@p0", tx, conceptId);
+                InsertAmounts(db, tx, amounts);
+                tx.Commit();
+            }
+        }
+
         public void FreezeProgram(string workId)
         {
             using(var db=Open()) using(var tx=db.BeginTransaction())
@@ -76,10 +115,12 @@ namespace Trazal.Data
                 var work=ReadWork(db,tx,workId);
                 if(work==null) throw new ArgumentException("La obra no está disponible.");
                 var concepts=ReadCatalog(db,tx,workId); var days=ReadPlan(db,tx,workId);
+                var amounts = ReadAmounts(db, tx, workId).ToLookup(a => a.ConceptId);
                 if(concepts.Count==0) throw new ArgumentException("Agrega conceptos al presupuesto antes de fijar el programa.");
                 foreach(var c in concepts)
                 {
                     Rules.ValidateConceptRange(work,c);
+                    Scheduling.ValidateAmounts(c, amounts[c.Id].ToList(), true);
                     Scheduling.ValidateDays(c,days.Where(d=>d.ConceptId==c.Id).ToList(),true);
                 }
                 Execute(db,"INSERT INTO baselines(work_id,approved) VALUES(@p0,@p1)",tx,workId,DateTime.UtcNow.ToString("o",Inv));
@@ -102,8 +143,7 @@ namespace Trazal.Data
                 if(Scalar(db,"SELECT work_id FROM baselines WHERE work_id=@p0",tx,workId)==null) throw new ArgumentException("Primero fija el programa de obra.");
                 var c=ReadCatalog(db,tx,workId).SingleOrDefault(x=>x.Id==entry.ConceptId);
                 if(c==null) throw new ArgumentException("El concepto no pertenece a esta obra.");
-                var work=ReadWork(db,tx,workId);
-                Scheduling.ValidateProgressRange(work,entry);
+                if(ReadWork(db,tx,workId)==null) throw new ArgumentException("La obra no está disponible.");
                 Scheduling.ValidateProgress(c,entry,ReadProgress(db,tx,workId).Where(p=>p.ConceptId==entry.ConceptId));
                 Execute(db,"INSERT INTO progress(id,concept_id,date,quantity,note) VALUES(@p0,@p1,@p2,@p3,@p4)",tx,entry.Id,entry.ConceptId,entry.Date.ToString("yyyy-MM-dd",Inv),Number(entry.Quantity),(entry.Note??"").Trim());
                 tx.Commit();

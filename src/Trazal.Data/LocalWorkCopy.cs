@@ -65,6 +65,9 @@ namespace Trazal.Data
                         Execute(db, "INSERT INTO planned_days(concept_id,date,quantity) SELECT p.concept_id,p.date,p.quantity FROM local_copy.planned_days p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO baselines(work_id,approved) SELECT work_id,approved FROM local_copy.baselines WHERE work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO progress(id,concept_id,date,quantity,note) SELECT p.id,p.concept_id,p.date,p.quantity,p.note FROM local_copy.progress p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
+                        Execute(db, "INSERT INTO financial_works SELECT work_id FROM local_copy.financial_works WHERE work_id=@p0", tx, id);
+                        Execute(db, "INSERT INTO incomes SELECT id,work_id,date,category,description,amount,vat FROM local_copy.incomes WHERE work_id=@p0", tx, id);
+                        Execute(db, "INSERT INTO planned_amounts SELECT a.concept_id,a.date,a.amount FROM local_copy.planned_amounts a JOIN local_copy.concepts c ON c.id=a.concept_id WHERE c.work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO expenses(id,work_id,date,category,description,amount,vat) SELECT id,work_id,date,category,description,amount,vat FROM local_copy.expenses WHERE work_id=@p0", tx, id);
                         result.Copied++;
                     }

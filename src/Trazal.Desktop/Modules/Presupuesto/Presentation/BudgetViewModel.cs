@@ -41,31 +41,57 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         }
     }
 
+    public sealed class BudgetWorkOption
+    {
+        public string WorkId => Work?.Id;
+        public Work Work { get; set; }
+        public string Label { get; set; }
+        public override string ToString() => Label;
+    }
+
     public sealed class BudgetViewModel : Observable
     {
         private readonly ShellViewModel shell;
         private readonly LocalStore store;
         private string search = "";
-        private string workFilter = "Todas las obras";
+        private BudgetWorkOption selectedWorkOption;
         private List<BudgetConcept> allItems = new List<BudgetConcept>();
         private string timelineMessage = "";
         private bool showTimeline;
 
         public ObservableCollection<BudgetConcept> Items { get; } = new ObservableCollection<BudgetConcept>();
         public List<BudgetDateColumn> TimelineDays { get; private set; } = new List<BudgetDateColumn>();
-        public string[] WorkTitles { get; private set; } = new[] { "Todas las obras" };
-        public Work SelectedWork => workFilter == "Todas las obras" ? null : allItems.FirstOrDefault(item => item.WorkTitle == workFilter)?.Work;
-        public string WorkFilter
+        public List<BudgetWorkOption> WorkOptions { get; private set; } = new List<BudgetWorkOption>();
+        public string[] WorkTitles => WorkOptions.Select(o => o.Label).ToArray();
+        public Work SelectedWork => selectedWorkOption?.Work;
+        public bool CanImport => SelectedWork != null && !store.IsFrozen(SelectedWork.Id);
+
+        public BudgetWorkOption SelectedWorkOption
         {
-            get => workFilter;
+            get => selectedWorkOption;
             set
             {
-                if (Set(ref workFilter, value))
-                {
-                    RebuildTimelineDays();
-                    Filter();
-                    Notify(nameof(SelectedWork));
-                }
+                if (value == null || ReferenceEquals(selectedWorkOption, value) || selectedWorkOption?.WorkId == value.WorkId) return;
+                selectedWorkOption = value;
+                Notify(nameof(SelectedWorkOption));
+                Notify(nameof(WorkFilter));
+                Notify(nameof(SelectedWork));
+                Notify(nameof(CanImport));
+                RebuildTimelineDays();
+                Filter();
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+
+        public string WorkFilter
+        {
+            get => selectedWorkOption?.Label ?? "Todas las obras";
+            set
+            {
+                var match = WorkOptions.FirstOrDefault(o => o.Label == value)
+                    ?? WorkOptions.FirstOrDefault(o => o.Work != null && o.Work.Title == value)
+                    ?? WorkOptions.FirstOrDefault();
+                if (match != null) SelectedWorkOption = match;
             }
         }
         public string Search { get => search; set { if (Set(ref search, value)) Filter(); } }
@@ -85,23 +111,44 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public string TimelineMessage { get => timelineMessage; private set => Set(ref timelineMessage, value); }
         public string TotalImporte => ShellViewModel.Money(Items.Sum(c => c.Concept.Amount));
         public ICommand Add { get; }
+        public ICommand Import { get; }
 
         public BudgetViewModel(ShellViewModel shell, LocalStore store)
         {
             this.shell = shell;
             this.store = store;
             Add = new ActionCommand(_ => shell.BudgetAddConcept(this));
+            Import = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenImport(SelectedWork); }, _ => CanImport);
             Reload();
         }
 
         public void Reload()
         {
             allItems.Clear();
+            var previousWorkId = selectedWorkOption?.WorkId;
             var works = store.GetWorks();
-            WorkTitles = new[] { "Todas las obras" }.Concat(works.Select(w => w.Title)).ToArray();
+            var duplicateTitles = new HashSet<string>(
+                works.GroupBy(w => w.Title).Where(g => g.Count() > 1).Select(g => g.Key),
+                StringComparer.Ordinal);
+            var options = new List<BudgetWorkOption> { new BudgetWorkOption { Work = null, Label = "Todas las obras" } };
+            foreach (var w in works)
+            {
+                var label = duplicateTitles.Contains(w.Title)
+                    ? w.Title + " (" + w.StartDate.ToString("dd/MM/yyyy") + " · " + w.Id.Substring(0, 6) + ")"
+                    : w.Title;
+                options.Add(new BudgetWorkOption { Work = w, Label = label });
+            }
+            WorkOptions = options;
+            selectedWorkOption = previousWorkId == null
+                ? options[0]
+                : options.FirstOrDefault(o => o.WorkId == previousWorkId) ?? options[0];
+            Notify(nameof(WorkOptions));
             Notify(nameof(WorkTitles));
-            if (workFilter != "Todas las obras" && !WorkTitles.Contains(workFilter))
-                WorkFilter = "Todas las obras";
+            Notify(nameof(SelectedWorkOption));
+            Notify(nameof(WorkFilter));
+            Notify(nameof(SelectedWork));
+            Notify(nameof(CanImport));
+
             foreach (var w in works)
             {
                 var concepts = store.GetConcepts(w.Id);
@@ -119,13 +166,15 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
             }
             RebuildTimelineDays();
             Filter();
+            CommandManager.InvalidateRequerySuggested();
         }
 
         private void RebuildTimelineDays()
         {
-            var selectedWorks = workFilter == "Todas las obras"
-                ? allItems.Select(item => item.Work).Distinct().ToList()
-                : allItems.Where(item => item.WorkTitle == workFilter).Select(item => item.Work).Distinct().ToList();
+            var selectedWorkId = selectedWorkOption?.WorkId;
+            var selectedWorks = selectedWorkId == null
+                ? allItems.Select(item => item.Work).GroupBy(w => w.Id).Select(g => g.First()).ToList()
+                : allItems.Where(item => item.Work.Id == selectedWorkId).Select(item => item.Work).GroupBy(w => w.Id).Select(g => g.First()).ToList();
 
             if (selectedWorks.Count == 0)
             {
@@ -162,10 +211,11 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         private void Filter()
         {
             Items.Clear();
+            var selectedWorkId = selectedWorkOption?.WorkId;
             var compare = CultureInfo.GetCultureInfo("es-MX").CompareInfo;
             foreach (var item in allItems)
             {
-                if (workFilter != "Todas las obras" && item.WorkTitle != workFilter) continue;
+                if (selectedWorkId != null && item.Work.Id != selectedWorkId) continue;
                 if (!string.IsNullOrEmpty(search) &&
                     compare.IndexOf(item.Code + " " + item.Description, search,
                         CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) < 0) continue;

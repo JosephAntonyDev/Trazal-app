@@ -119,39 +119,46 @@ namespace Trazal.Desktop
         private decimal? EstimateToCompleteValue => EstimateAtCompletionValue.HasValue
             ? (decimal?)(EstimateAtCompletionValue.Value - Snapshot.Spent)
             : null;
+        private DateTime? actualCompletionDate;
         private DateTime? EstimatedFinishDate
         {
             get
             {
-                if (!HasEarnedComparison || !Snapshot.Spi.HasValue || Snapshot.Spi.Value <= 0) return null;
-                // Scale the approved duration by current SPI; this is an indicative projection.
-                var duration = (decimal)(Work.EndDate.Date - Work.StartDate.Date).TotalDays;
-                var projectedDays = decimal.Ceiling(duration / Snapshot.Spi.Value);
+                if (!HasEarnedComparison) return null;
+                if (actualCompletionDate.HasValue) return actualCompletionDate.Value;
+                if (!Snapshot.Spi.HasValue || Snapshot.Spi.Value <= 0) return null;
+                // Scale inclusive calendar duration by current SPI; this is an indicative projection.
+                var durationDays = (decimal)((Work.EndDate.Date - Work.StartDate.Date).Days + 1);
+                var projectedDays = Math.Max(1m, decimal.Ceiling(durationDays / Snapshot.Spi.Value));
+                var offsetDays = projectedDays - 1m;
                 var availableDays = (DateTime.MaxValue.Date - Work.StartDate.Date).TotalDays;
-                if (projectedDays > (decimal)availableDays) return null;
-                return Work.StartDate.Date.AddDays((double)projectedDays);
+                if (offsetDays > (decimal)availableDays) return null;
+                return Work.StartDate.Date.AddDays((double)offsetDays);
             }
         }
 
         public ICommand Back { get; }
         public ICommand Program { get; }
         public ICommand Progress { get; }
+        public ICommand CashFlow { get; }
         public ICommand Expenses { get; }
         public ICommand Pdf { get; }
         public ICommand Excel { get; }
 
-        public PerformanceViewModel(ShellViewModel shell, LocalStore store) : this(shell, store, (Work)null) { }
+        public PerformanceViewModel(ShellViewModel shell, LocalStore store) : this(shell, store, null, null) { }
 
-        public PerformanceViewModel(ShellViewModel shell, LocalStore store, Work work)
+        public PerformanceViewModel(ShellViewModel shell, LocalStore store, Work work, DateTime? cutDate = null)
         {
             this.shell = shell;
             this.store = store;
+            if (cutDate.HasValue) cut = cutDate.Value.Date;
             foreach (var item in store.GetWorks().OrderBy(item => item.Title).ThenBy(item => item.Id))
                 Works.Add(item);
 
             Back = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenWork(SelectedWork); }, _ => SelectedWork != null);
             Program = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenProgram(SelectedWork); }, _ => SelectedWork != null);
-            Progress = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenProgram(SelectedWork, true, null, Cut); }, _ => SelectedWork != null);
+            Progress = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenAvanceReal(SelectedWork, Cut); }, _ => SelectedWork != null);
+            CashFlow = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenFlujo(SelectedWork); }, _ => SelectedWork != null);
             Expenses = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenExpenses(SelectedWork); }, _ => SelectedWork != null);
             Pdf = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, true), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
             Excel = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, false), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
@@ -161,9 +168,19 @@ namespace Trazal.Desktop
 
         private void Refresh()
         {
-            Snapshot = HasWork && Cut.HasValue
-                ? Performance.Calculate(store.GetConcepts(Work.Id), store.GetPlan(Work.Id), store.GetProgress(Work.Id), store.GetExpenses(Work.Id), Cut.Value, Work.StartDate, Work.EndDate)
-                : null;
+            if (HasWork && Cut.HasValue)
+            {
+                var concepts = store.GetConcepts(Work.Id);
+                var progress = store.GetProgress(Work.Id);
+                var progressUpToCut = progress.Where(p => p.Date.Date <= Cut.Value.Date).ToList();
+                actualCompletionDate = Scheduling.WorkActualDatesFor(concepts, progressUpToCut).EndDate;
+                Snapshot = Performance.Calculate(concepts, store.GetPlan(Work.Id), progress, store.GetExpenses(Work.Id), Cut.Value, Work.StartDate, Work.EndDate, store.GetAmounts(Work.Id));
+            }
+            else
+            {
+                actualCompletionDate = null;
+                Snapshot = null;
+            }
             foreach (var name in new[]
             {
                 "Snapshot", "HasProgram", "HasProgress", "HasExpenses", "HasEarnedComparison", "HasCostComparison",
@@ -181,15 +198,20 @@ namespace Trazal.Desktop
     {
         public bool IsBusy => busy;
 
-        public void OpenPerformance(Work work) => Safe(() =>
+        public void OpenPerformance(Work work, DateTime? cut = null) => Safe(() =>
         {
-            Page = new PerformanceViewModel(this, store, work);
+            Page = new PerformanceViewModel(this, store, work, cut);
             Location = "Curva S";
         });
 
         private void OpenPerformance()
         {
-            Page = new PerformanceViewModel(this, store);
+            var selected = (Page as WorkViewModel)?.Work
+                ?? (Page as ProgramViewModel)?.Work
+                ?? (Page as Modules.AvanceReal.Presentation.AvanceRealViewModel)?.SelectedWork
+                ?? (Page as Modules.FlujoEfectivo.Presentation.FlujoViewModel)?.SelectedWork
+                ?? (Page as Modules.Presupuesto.Presentation.BudgetViewModel)?.SelectedWork;
+            Page = new PerformanceViewModel(this, store, selected);
             Location = "Curva S";
         }
     }

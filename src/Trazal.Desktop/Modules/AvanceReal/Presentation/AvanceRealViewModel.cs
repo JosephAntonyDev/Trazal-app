@@ -62,7 +62,10 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             ? (double)Math.Min(1m, Math.Max(0m, ExecutedQuantity / TotalQuantity)) * 100.0 
             : 0.0;
 
-        public decimal ExecutedAmount => Budget.Round(ExecutedQuantity * Concept.UnitPrice);
+        public decimal PlannedAmount { get; set; }
+        public decimal PlannedQuantity { get; set; }
+        public decimal Difference => ExecutedAmount - PlannedAmount;
+        public decimal ExecutedAmount => Scheduling.ValueAt(Concept, ExecutedQuantity);
         public string ExecutedAmountDisplay => ShellViewModel.Money(ExecutedAmount);
 
         public ICommand Capture { get; set; }
@@ -78,13 +81,14 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
     public sealed class AvanceHistoryRow
     {
+        public decimal Increment { get; set; }
         public ProgressEntry Entry { get; set; }
         public Concept Concept { get; set; }
 
         public string ConceptDescription => Concept != null ? Concept.Description : "Concepto";
 
         public string DateDisplay => 
-            Entry.Date.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX")) +
+            Entry.Date.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX")) + " · Ejecutado del día " + ShellViewModel.Money(Increment) +
             (!string.IsNullOrWhiteSpace(Entry.Note) ? " — " + Entry.Note : "");
 
         public string PercentDisplay => Concept != null && Concept.Quantity > 0
@@ -111,37 +115,42 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public ObservableCollection<AvanceHistoryRow> HistoryEntries { get; } = new ObservableCollection<AvanceHistoryRow>();
         public List<TimelineDateColumn> TimelineDays { get; private set; } = new List<TimelineDateColumn>();
 
+        public List<Work> Works => works;
         public string[] WorkTitles { get; private set; } = new string[0];
 
         public string WorkFilter
         {
-            get => workFilter;
+            get => selectedWork?.Title ?? "";
             set
             {
-                if (Set(ref workFilter, value))
-                {
-                    selectedWork = works.FirstOrDefault(w => w.Title == value);
-                    NormalizeCutDateToWork();
-                    RebuildTimelineDays();
-                    RefreshData();
-                }
+                var next = works.FirstOrDefault(w => w.Title == value);
+                if (next != null) SelectedWork = next;
             }
         }
 
-        public Work SelectedWork => selectedWork;
+        public Work SelectedWork
+        {
+            get => selectedWork;
+            set
+            {
+                if (value == null || selectedWork?.Id == value.Id) return;
+                var resolved = works.FirstOrDefault(w => w.Id == value.Id);
+                if (resolved == null) return;
+                selectedWork = resolved;
+                workFilter = selectedWork.Title;
+                Notify(nameof(SelectedWork));
+                Notify(nameof(WorkFilter));
+                RebuildTimelineDays();
+                RefreshData();
+            }
+        }
 
         public DateTime? CutDate
         {
             get => cutDate;
             set
             {
-                var normalized = value;
-                if (selectedWork != null && normalized.HasValue)
-                {
-                    if (normalized.Value.Date < selectedWork.StartDate.Date) normalized = selectedWork.StartDate.Date;
-                    if (normalized.Value.Date > selectedWork.EndDate.Date) normalized = selectedWork.EndDate.Date;
-                }
-                if (Set(ref cutDate, normalized))
+                if (Set(ref cutDate, value?.Date))
                 {
                     RefreshData();
                 }
@@ -180,7 +189,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public string HistoryTabLabel => "Historial de mediciones (" + HistoryEntries.Count + ")";
 
         private decimal TotalBudgetValue => ConceptRows.Sum(r => r.Concept.Amount);
-        private decimal TotalExecutedValue => ConceptRows.Sum(r => r.Concept.Quantity > 0 ? Budget.Round(r.Concept.Amount * r.ExecutedQuantity / r.Concept.Quantity) : 0m);
+        private decimal TotalExecutedValue => ConceptRows.Sum(r => r.ExecutedAmount);
         public string GlobalPercentDisplay => TotalBudgetValue > 0
             ? Math.Min(100m, Math.Round(TotalExecutedValue / TotalBudgetValue * 100m, 1)).ToString("0.#", CultureInfo.GetCultureInfo("es-MX")) + " %"
             : "0 %";
@@ -193,18 +202,26 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
         public ICommand CaptureCommand { get; }
         public ICommand EditWorkCommand { get; }
+        public ICommand ProgramCommand { get; }
+        public ICommand BudgetCommand { get; }
+        public ICommand CurveCommand { get; }
         public ICommand RefreshCommand { get; }
         public ICommand ShowConceptsTab { get; }
         public ICommand ShowCalendarTab { get; }
         public ICommand ShowHistoryTab { get; }
 
-        public AvanceRealViewModel(ShellViewModel shell, LocalStore store)
+        public AvanceRealViewModel(ShellViewModel shell, LocalStore store, Work initialWork = null, DateTime? initialCut = null)
         {
             this.shell = shell;
             this.store = store;
+            selectedWork = initialWork;
+            cutDate = (initialCut ?? DateTime.Today).Date;
 
             CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null), _ => IsFrozen && HasConcepts && ConceptRows.Any(r => r.ExecutedQuantity < r.TotalQuantity));
             EditWorkCommand = new ActionCommand(_ => { if (selectedWork != null) shell.EditWork(selectedWork); }, _ => selectedWork != null);
+            ProgramCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenProgram(selectedWork, false, null, CutDate); }, _ => selectedWork != null);
+            BudgetCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenWork(selectedWork); }, _ => selectedWork != null);
+            CurveCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenPerformance(selectedWork, CutDate); }, _ => selectedWork != null);
             RefreshCommand = new ActionCommand(_ => Reload());
             ShowConceptsTab = new ActionCommand(_ => SetActiveTab("concepts"));
             ShowCalendarTab = new ActionCommand(_ => SetActiveTab("calendar"));
@@ -224,34 +241,22 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
         public void Reload()
         {
+            var previousId = selectedWork?.Id;
             works = store.GetWorks();
             WorkTitles = works.Select(w => w.Title).ToArray();
+            Notify(nameof(Works));
             Notify(nameof(WorkTitles));
             Notify(nameof(HasMultipleWorks));
 
-            if (selectedWork == null || !works.Any(w => w.Id == selectedWork.Id))
-            {
-                selectedWork = works.FirstOrDefault();
-                workFilter = selectedWork?.Title ?? "";
-                Notify(nameof(WorkFilter));
-            }
+            selectedWork = previousId != null
+                ? works.FirstOrDefault(w => w.Id == previousId) ?? works.FirstOrDefault()
+                : works.FirstOrDefault();
+            workFilter = selectedWork?.Title ?? "";
+            Notify(nameof(SelectedWork));
+            Notify(nameof(WorkFilter));
 
-            NormalizeCutDateToWork();
             RebuildTimelineDays();
             RefreshData();
-        }
-
-        private void NormalizeCutDateToWork()
-        {
-            if (selectedWork == null) return;
-            var normalized = cutDate ?? DateTime.Today;
-            if (normalized.Date < selectedWork.StartDate.Date) normalized = selectedWork.StartDate.Date;
-            if (normalized.Date > selectedWork.EndDate.Date) normalized = selectedWork.EndDate.Date;
-            if (cutDate != normalized)
-            {
-                cutDate = normalized;
-                Notify(nameof(CutDate));
-            }
         }
 
         public void RefreshData()
@@ -291,16 +296,30 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             var concepts = store.GetConcepts(selectedWork.Id);
             var progress = store.GetProgress(selectedWork.Id);
             var effectiveCut = cutDate ?? DateTime.Today;
+            var plan = store.GetPlan(selectedWork.Id);
+            var quantities = plan.Where(d => d.Date <= effectiveCut).ToLookup(d => d.ConceptId);
+            var values = Scheduling.EffectiveAmounts(concepts, plan, store.GetAmounts(selectedWork.Id))
+                .Where(d => d.Date <= effectiveCut).ToLookup(d => d.ConceptId);
+            var increments = new Dictionary<string, decimal>();
 
             foreach (var c in concepts)
             {
                 var conceptProgress = progress.Where(p => p.ConceptId == c.Id).ToList();
+                decimal previous = 0m;
+                foreach (var entry in conceptProgress.OrderBy(p => p.Date))
+                {
+                    var total = Scheduling.ValueAt(c, entry.Quantity);
+                    increments[entry.Id] = total - previous;
+                    previous = total;
+                }
                 var actualQty = Scheduling.ActualAt(conceptProgress, effectiveCut);
                 var actualDates = Scheduling.ActualDatesFor(c, conceptProgress);
                 ConceptRows.Add(new AvanceConceptRow
                 {
                     Concept = c,
                     Work = selectedWork,
+                    PlannedQuantity = quantities[c.Id].Sum(d => d.Quantity),
+                    PlannedAmount = values[c.Id].Sum(d => d.Amount),
                     ExecutedQuantity = actualQty,
                     ActualDates = actualDates,
                     RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(p => p.Date.Date)),
@@ -313,6 +332,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
                 var c = concepts.FirstOrDefault(item => item.Id == p.ConceptId);
                 HistoryEntries.Add(new AvanceHistoryRow
                 {
+                    Increment = increments[p.Id],
                     Entry = p,
                     Concept = c
                 });
@@ -356,6 +376,14 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
             var start = selectedWork.StartDate.Date;
             var end = selectedWork.EndDate.Date;
+            var progressEntries = store.GetProgress(selectedWork.Id);
+            if (progressEntries.Count > 0)
+            {
+                var minProgress = progressEntries.Min(p => p.Date.Date);
+                var maxProgress = progressEntries.Max(p => p.Date.Date);
+                if (minProgress < start) start = minProgress;
+                if (maxProgress > end) end = maxProgress;
+            }
             if (timelineWorkId == selectedWork.Id && timelineStartDate == start && timelineEndDate == end)
                 return;
 

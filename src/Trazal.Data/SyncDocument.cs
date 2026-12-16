@@ -40,6 +40,12 @@ namespace Trazal.Data
         [DataMember(Name="date",Order=1)] public string Date {get;set;}
         [DataMember(Name="quantity",Order=2)] public string Quantity {get;set;}
     }
+    [DataContract] public sealed class SyncAmount
+    {
+        [DataMember(Name="conceptId",Order=0)] public string ConceptId {get;set;}
+        [DataMember(Name="date",Order=1)] public string Date {get;set;}
+        [DataMember(Name="amount",Order=2)] public string Amount {get;set;}
+    }
     [DataContract] public sealed class SyncProgress
     {
         [DataMember(Name="id",Order=0)] public string Id {get;set;}
@@ -67,6 +73,14 @@ namespace Trazal.Data
         [DataMember(Name="plan",Order=4)] public List<SyncDay> Plan {get;set;}=new List<SyncDay>();
         [DataMember(Name="progress",Order=5)] public List<SyncProgress> Progress {get;set;}=new List<SyncProgress>();
         [DataMember(Name="expenses",Order=6)] public List<SyncExpense> Expenses {get;set;}=new List<SyncExpense>();
+
+        [DataMember(Name="incomes",Order=7,EmitDefaultValue=false)] public List<SyncExpense> Incomes {get;set;}
+        [DataMember(Name="moneyPlan",Order=8,EmitDefaultValue=false)] public List<SyncAmount> MoneyPlan {get;set;}
+
+        internal List<PlannedAmount> ToAmounts() => (MoneyPlan ?? new List<SyncAmount>()).Select(a =>
+            new PlannedAmount { ConceptId=a.ConceptId, Date=Day(a.Date), Amount=Number(a.Amount) }).ToList();
+        internal List<Income> ToIncomes() => (Incomes ?? new List<SyncExpense>()).Select(e =>
+            new Income { Id=e.Id, WorkId=Work.Id, Date=Day(e.Date), Category=e.Category, Description=e.Description, Amount=Number(e.Amount), Vat=Number(e.Vat) }).ToList();
 
         internal static decimal Number(string value)
         {
@@ -180,9 +194,12 @@ namespace Trazal.Data
 
         public void Validate(bool allowLegacyV1)
         {
-            if ((SchemaVersion != 2 && !(allowLegacyV1 && SchemaVersion == 1)) || Work == null || Concepts == null || Plan == null || Progress == null || Expenses == null)
+            if ((SchemaVersion != 3 && SchemaVersion != 2 && !(allowLegacyV1 && SchemaVersion == 1)) || Work == null || Concepts == null || Plan == null || Progress == null || Expenses == null)
                 throw new ArgumentException("Documento remoto incompleto o versión incompatible.");
-            if (Concepts.Count > 2000 || Plan.Count > 10000 || Progress.Count > 5000 || Expenses.Count > 5000)
+            if (SchemaVersion == 3 ? Incomes == null || MoneyPlan == null :
+                Incomes != null || MoneyPlan != null || Expenses.Any(e => !Expense.IsLegacy(e.Category)))
+                throw new ArgumentException("Versión financiera incompatible.");
+            if (Incomes?.Count > 5000 || MoneyPlan?.Count > 10000 || Concepts.Count > 2000 || Plan.Count > 10000 || Progress.Count > 5000 || Expenses.Count > 5000)
                 throw new ArgumentException("La obra excede los límites del piloto de sincronización.");
 
             var w = ToWork();
@@ -204,24 +221,31 @@ namespace Trazal.Data
                 if (!ids.Add(c.Id) || !codes.Add(c.Code.Trim()))
                     throw new ArgumentException("Concepto duplicado.");
             }
-            if (ds.Any(d => !ids.Contains(d.ConceptId)) || ps.Any(p => !ids.Contains(p.ConceptId)))
+            var money = ToAmounts();
+            var incomes = ToIncomes();
+            if (incomes.Select(i => i.Id).Distinct().Count() != incomes.Count)
+                throw new ArgumentException("Ingresos duplicados.");
+            foreach (var income in incomes) { ValidateId(income.Id); income.Validate(); }
+            if (money.Any(a => !ids.Contains(a.ConceptId)) || ds.Any(d => !ids.Contains(d.ConceptId)) || ps.Any(p => !ids.Contains(p.ConceptId)))
                 throw new ArgumentException("Registro sin concepto.");
             if (Frozen && cs.Count == 0)
                 throw new ArgumentException("Línea base vacía.");
             if (!Frozen && ps.Count > 0)
                 throw new ArgumentException("Avances sin línea base.");
 
+            var moneyGroups = money.ToLookup(a => a.ConceptId);
             var planGroups = ds.ToLookup(d => d.ConceptId);
             var progressGroups = ps.ToLookup(p => p.ConceptId);
             foreach (var c in cs)
             {
+                Scheduling.ValidateAmounts(c, moneyGroups[c.Id].ToList(), Frozen);
                 Scheduling.ValidateDays(c, planGroups[c.Id].ToList(), Frozen);
                 ProgressEntry previous = null;
+                var maxProgressDate = DateTime.UtcNow.Date > DateTime.Today ? DateTime.UtcNow.Date : DateTime.Today;
                 foreach (var p in progressGroups[c.Id].OrderBy(p => p.Date))
                 {
                     ValidateId(p.Id);
-                    Scheduling.ValidateProgressRange(w, p);
-                    Scheduling.ValidateProgress(c, p, new ProgressEntry[0]);
+                    Scheduling.ValidateProgress(c, p, new ProgressEntry[0], maxProgressDate);
                     if (previous != null && (p.Date == previous.Date || p.Quantity < previous.Quantity))
                         throw new ArgumentException("Avance remoto inválido.");
                     previous = p;
@@ -239,6 +263,8 @@ namespace Trazal.Data
         public string ToJson()
         {
             Concepts=Concepts.OrderBy(c=>c.Id,StringComparer.Ordinal).ToList();Plan=Plan.OrderBy(p=>p.ConceptId,StringComparer.Ordinal).ThenBy(p=>p.Date,StringComparer.Ordinal).ToList();Progress=Progress.OrderBy(p=>p.Id,StringComparer.Ordinal).ToList();Expenses=Expenses.OrderBy(e=>e.Id,StringComparer.Ordinal).ToList();
+            Incomes = Incomes?.OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
+            MoneyPlan = MoneyPlan?.OrderBy(a => a.ConceptId, StringComparer.Ordinal).ThenBy(a => a.Date, StringComparer.Ordinal).ToList();
             return SyncJson.Write(this);
         }
     }

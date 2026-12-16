@@ -22,8 +22,17 @@ namespace Trazal.Desktop
             var workPage = Page as WorkViewModel;
             var progressPage = Page as AvanceRealViewModel;
             var budgetPage = Page as Modules.Presupuesto.Presentation.BudgetViewModel;
+            var flowPage = Page as Modules.FlujoEfectivo.Presentation.FlujoViewModel;
+            var perfPage = Page as PerformanceViewModel;
+            var expPage = Page as ExpensesViewModel;
             var works = store.GetWorks();
-            var selected = currentProgram?.Work ?? workPage?.Work ?? progressPage?.SelectedWork ?? budgetPage?.SelectedWork;
+            var selected = currentProgram?.Work
+                ?? workPage?.Work
+                ?? progressPage?.SelectedWork
+                ?? budgetPage?.SelectedWork
+                ?? flowPage?.SelectedWork
+                ?? perfPage?.SelectedWork
+                ?? expPage?.Work;
             var work = selected == null
                 ? works.FirstOrDefault()
                 : works.FirstOrDefault(item => item.Id == selected.Id) ?? works.FirstOrDefault();

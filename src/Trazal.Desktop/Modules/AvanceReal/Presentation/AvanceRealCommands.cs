@@ -1,19 +1,15 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using Trazal.Core;
 using Trazal.Desktop.Modules.AvanceReal.Presentation;
+using Trazal.Desktop.Modules.FlujoEfectivo.Presentation;
+using Trazal.Desktop.Modules.Presupuesto.Presentation;
 
 namespace Trazal.Desktop
 {
-    /// <summary>
-    /// Extensión parcial de ShellViewModel para el módulo Avance Real y la modal "Capturar avance".
-    /// Cumple con el contrato del backend:
-    /// - Datos pedidos al usuario: conceptId, date dentro del periodo de la obra, quantity acumulada y note opcional.
-    /// - Datos por defecto / generados por el sistema (NO pedidos): id (32 caracteres hexadecimales), avance acumulado económico y porcentajes (calculados).
-    /// - Limitaciones: máx 5,000 cortes, frozen requerido, acumulado no puede disminuir, máx 100% contratado, un corte por concepto/fecha.
-    /// </summary>
     public sealed partial class ShellViewModel
     {
         public ICommand ShowAvanceReal { get; private set; }
@@ -21,18 +17,45 @@ namespace Trazal.Desktop
 
         internal void ConfigureAvanceReal()
         {
-            ShowAvanceReal = new ActionCommand(_ => Safe(OpenAvanceReal));
+            ShowAvanceReal = new ActionCommand(_ => Safe(() => OpenAvanceReal()));
         }
 
-        public void OpenAvanceReal()
+        public void OpenAvanceReal(Work work = null, DateTime? cut = null)
         {
-            Page = new AvanceRealViewModel(this, store);
+            var selected = work
+                ?? (Page as ProgramViewModel)?.Work
+                ?? (Page as WorkViewModel)?.Work
+                ?? (Page as PerformanceViewModel)?.SelectedWork
+                ?? (Page as FlujoViewModel)?.SelectedWork
+                ?? (Page as BudgetViewModel)?.SelectedWork
+                ?? (Page as AvanceRealViewModel)?.SelectedWork;
+            var effectiveCut = cut
+                ?? (Page as ProgramViewModel)?.Cut
+                ?? (Page as PerformanceViewModel)?.Cut
+                ?? (Page as AvanceRealViewModel)?.CutDate;
+            Page = new AvanceRealViewModel(this, store, selected, effectiveCut);
             Location = "Avance real";
         }
 
         public void CaptureAvance(AvanceRealViewModel vm, Concept specificConcept = null)
         {
-            var work = vm.SelectedWork;
+            OpenProgressCaptureModal(
+                vm.SelectedWork,
+                specificConcept,
+                vm.CutDate,
+                lockConcept: false,
+                onSaved: (entry, concept) =>
+                {
+                    vm.CutDate = entry.Date;
+                    vm.Reload();
+                    Status = entry.Quantity == concept.Quantity
+                        ? "Concepto completado al 100 %."
+                        : "Avance acumulado registrado correctamente.";
+                });
+        }
+
+        internal void OpenProgressCaptureModal(Work work, Concept specificConcept, DateTime? preferredCut, bool lockConcept, Action<ProgressEntry, Concept> onSaved)
+        {
             if (work == null)
             {
                 Status = "Selecciona o crea una obra antes de registrar avances.";
@@ -46,7 +69,6 @@ namespace Trazal.Desktop
                 return;
             }
 
-            // Regla del contrato: Para capturar avances, frozen debe ser verdadero
             if (!store.IsFrozen(work.Id))
             {
                 Status = "Primero fija el programa de obra (línea base) antes de registrar avances reales.";
@@ -54,15 +76,6 @@ namespace Trazal.Desktop
             }
 
             var history = store.GetProgress(work.Id);
-            var earliestProgressDate = work.StartDate.Date;
-            var latestProgressDate = work.EndDate.Date;
-            if (earliestProgressDate > latestProgressDate)
-            {
-                Status = "Todavía no hay fechas disponibles para registrar avances dentro del plazo de la obra.";
-                return;
-            }
-
-            // Regla del contrato: Máximo 5,000 cortes
             if (history.Count >= 5000)
             {
                 Status = "Se ha alcanzado el límite máximo de 5,000 cortes para esta obra.";
@@ -74,6 +87,7 @@ namespace Trazal.Desktop
                 var latest = history.Where(entry => entry.ConceptId == concept.Id).OrderByDescending(entry => entry.Date).FirstOrDefault();
                 return latest == null || latest.Quantity < concept.Quantity;
             }).ToList();
+
             if (specificConcept != null && !availableConcepts.Any(concept => concept.Id == specificConcept.Id))
             {
                 Status = "Este concepto ya alcanzó el 100 % contratado.";
@@ -85,66 +99,88 @@ namespace Trazal.Desktop
                 return;
             }
 
-            var conceptChoices = availableConcepts.Select(c => c.Code + " · " + c.Description).ToArray();
-            var defaultChoice = specificConcept != null 
-                ? (specificConcept.Code + " · " + specificConcept.Description) 
-                : conceptChoices[0];
+            var today = DateTime.Today;
+            var suggestionStart = work.StartDate.Date <= today ? work.StartDate.Date : today;
+            Func<List<ProgressEntry>, DateTime, DateTime> suggestDate = (conceptHistory, preferred) =>
+            {
+                var target = preferred.Date > today ? today : preferred.Date;
+                try
+                {
+                    return Scheduling.SuggestProgressDate(conceptHistory, target, suggestionStart, today);
+                }
+                catch (InvalidOperationException)
+                {
+                    return Scheduling.SuggestProgressDate(conceptHistory, suggestionStart.AddDays(-1), new DateTime(1900, 1, 1), today);
+                }
+            };
+
+            var targetConcept = specificConcept != null
+                ? availableConcepts.First(c => c.Id == specificConcept.Id)
+                : availableConcepts[0];
 
             var e = new Editor
             {
                 Section = "TRAZAL / AVANCE REAL",
-                Title = "Capturar avance",
-                Help = "La cantidad se captura acumulada. Si eliges porcentaje adicional, se suma al acumulado del corte anterior. Puedes registrar avances en varias fechas de la obra hasta completar el 100 %."
+                Title = lockConcept ? "Registrar avance" : "Capturar avance",
+                SummaryText = lockConcept ? (targetConcept.Code + " · " + targetConcept.Description) : "",
+                Help = "La cantidad se captura acumulada hasta la fecha de medición (nunca futura). Si la obra presenta atraso o inicio anticipado, puedes registrar fechas fuera del plazo planeado sin alterar la línea base."
             };
 
-            // Campos pedidos al usuario
-            var conceptField = e.Add("concept", "Concepto *", defaultChoice, choices: conceptChoices, placeholder: "Selecciona el concepto");
+            Field conceptField = null;
+            var conceptChoices = availableConcepts.Select(c => c.Code + " · " + c.Description).ToArray();
+            if (!lockConcept)
+            {
+                var defaultChoice = targetConcept.Code + " · " + targetConcept.Description;
+                conceptField = e.Add("concept", "Concepto *", defaultChoice, choices: conceptChoices, placeholder: "Selecciona el concepto");
+            }
 
             Func<Concept> getSelectedConcept = () =>
             {
+                if (lockConcept || conceptField == null) return targetConcept;
                 var val = e.Value("concept");
-                return availableConcepts.FirstOrDefault(c => (c.Code + " · " + c.Description) == val) ?? availableConcepts[0];
+                return availableConcepts.FirstOrDefault(c => (c.Code + " · " + c.Description) == val) ?? targetConcept;
             };
 
             DateTime suggestedDate;
             try
             {
-                suggestedDate = Scheduling.SuggestProgressDate(
-                    history.Where(entry => entry.ConceptId == getSelectedConcept().Id),
-                    vm.CutDate ?? DateTime.Today,
-                    earliestProgressDate,
-                    latestProgressDate);
+                suggestedDate = suggestDate(
+                    history.Where(entry => entry.ConceptId == getSelectedConcept().Id).ToList(),
+                    preferredCut ?? today);
             }
             catch (InvalidOperationException)
             {
-                Status = "No hay otra fecha de corte disponible para este concepto dentro del periodo de la obra.";
+                Status = "No hay otra fecha disponible hasta hoy para registrar un nuevo corte en este concepto.";
                 return;
             }
-            var dateField = e.Add("date", "Fecha de corte *", suggestedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            dateField.DateMinimum = earliestProgressDate;
-            dateField.DateMaximum = latestProgressDate;
-            dateField.Help = "Selecciona una fecha libre dentro del periodo de la obra (" + earliestProgressDate.ToString("dd/MM/yyyy") + " – " + latestProgressDate.ToString("dd/MM/yyyy") + ").";
-            var modeField = e.Add("mode", "Modo de captura *", "Cantidad acumulada", choices: new[] { "Cantidad acumulada", "Porcentaje adicional" });
 
-            if (conceptField != null && dateField != null)
+            var dateField = e.Add("date", "Fecha de corte *", suggestedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            dateField.DateMaximum = today;
+            dateField.Help = "Plazo planeado de la obra: " + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy")
+                + " · Máximo permitido: " + today.ToString("dd/MM/yyyy") + ".";
+
+            var modeField = e.Add("mode", "Modo de captura *", "Cantidad acumulada",
+                choices: new[] { "Cantidad acumulada", "Porcentaje adicional", "Completar al 100 %" });
+
+            if (conceptField != null)
             {
                 conceptField.PropertyChanged += (_, args) =>
                 {
-                    if (args.PropertyName != "Value") return;
+                    if (args.PropertyName != nameof(Field.Value)) return;
                     DateTime currentDate;
                     if (!DateTime.TryParseExact(dateField.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out currentDate))
-                        currentDate = vm.CutDate ?? DateTime.Today;
+                        currentDate = preferredCut ?? today;
                     var selectedConcept = getSelectedConcept();
                     var conceptHistory = history.Where(entry => entry.ConceptId == selectedConcept.Id).ToList();
-                    if (conceptHistory.Any(entry => entry.Date.Date == currentDate.Date))
+                    if (conceptHistory.Any(entry => entry.Date.Date == currentDate.Date) || currentDate.Date > today)
                     {
                         try
                         {
-                            dateField.Value = Scheduling.SuggestProgressDate(conceptHistory, currentDate, earliestProgressDate, latestProgressDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            dateField.Value = suggestDate(conceptHistory, currentDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                         }
                         catch (InvalidOperationException)
                         {
-                            Status = "No hay otra fecha de corte disponible para este concepto dentro del periodo de la obra.";
+                            Status = "No hay otra fecha disponible hasta hoy para este concepto.";
                         }
                     }
                 };
@@ -155,7 +191,7 @@ namespace Trazal.Desktop
                 help: "Contratado: " + curConcept.Quantity.ToString("0.####", CultureInfo.InvariantCulture) + " " + curConcept.Unit + ". Máximo: 100 % contratado.",
                 max: 24,
                 placeholder: "Ej. " + curConcept.Quantity.ToString("0.####", CultureInfo.InvariantCulture),
-                detailHelp: "El avance se guarda acumulado a la fecha de corte (no puede disminuir respecto a un corte anterior ni superar el 100 % contratado o un corte posterior). Cada fecha admite un solo registro por concepto.");
+                detailHelp: "El avance se guarda acumulado a la fecha de corte (hasta 10 decimales; no puede disminuir respecto a un corte anterior ni superar el 100 % contratado o un corte posterior).");
             e.Add("note", "Observación (opcional)", max: 500, placeholder: "Ej. Avance medido y verificado en campo", isMultiline: true);
 
             Action updateLabels = () =>
@@ -171,54 +207,50 @@ namespace Trazal.Desktop
                 var prevQty = prev?.Quantity ?? 0m;
                 var maxQty = next?.Quantity ?? c.Quantity;
 
-                if (qtyField != null)
+                if (mode == "Completar al 100 %")
                 {
-                    if (mode == "Porcentaje adicional")
-                    {
-                        var maxPct = c.Quantity > 0 ? Math.Max(0m, decimal.Round((maxQty - prevQty) / c.Quantity * 100m, 4)) : 0m;
-                        qtyField.Label = "Porcentaje adicional del corte (%) *";
-                        qtyField.Placeholder = maxPct > 0 ? "Ej. " + Math.Min(25m, maxPct).ToString("0.####", CultureInfo.InvariantCulture) : "0";
-                        qtyField.Help = "Previo: " + prevQty.ToString("0.####") + " " + c.Unit + " · Máx. disponible: " + maxPct.ToString("0.####") + " %.";
-                    }
-                    else
-                    {
-                        qtyField.Label = "Cantidad acumulada (" + c.Unit + ") *";
-                        qtyField.Placeholder = "Ej. " + maxQty.ToString("0.####", CultureInfo.InvariantCulture);
-                        qtyField.Help = "Contratado: " + c.Quantity.ToString("0.####") + " " + c.Unit + " · Previo: " + prevQty.ToString("0.####") + " · Máx.: " + maxQty.ToString("0.####") + ".";
-                    }
+                    qtyField.Label = "Cantidad final contratada (" + c.Unit + ")";
+                    qtyField.Value = c.Quantity.ToString("0.##########", CultureInfo.InvariantCulture);
+                    qtyField.Help = "Se registrará el 100 % contratado. Se conserva el historial previo.";
+                }
+                else if (mode == "Porcentaje adicional")
+                {
+                    var maxPct = c.Quantity > 0 ? Math.Max(0m, decimal.Round((maxQty - prevQty) / c.Quantity * 100m, 4)) : 0m;
+                    qtyField.Label = "Porcentaje adicional del corte (%) *";
+                    qtyField.Placeholder = maxPct > 0 ? "Ej. " + Math.Min(25m, maxPct).ToString("0.####", CultureInfo.InvariantCulture) : "0";
+                    qtyField.Help = "Previo: " + prevQty.ToString("0.####") + " " + c.Unit + " · Máx. disponible: " + maxPct.ToString("0.####") + " %.";
+                }
+                else
+                {
+                    qtyField.Label = "Cantidad acumulada (" + c.Unit + ") *";
+                    qtyField.Placeholder = "Ej. " + maxQty.ToString("0.####", CultureInfo.InvariantCulture);
+                    qtyField.Help = "Contratado: " + c.Quantity.ToString("0.####") + " " + c.Unit + " · Previo: " + prevQty.ToString("0.####") + " · Máx.: " + maxQty.ToString("0.####") + ".";
                 }
             };
 
-            if (conceptField != null) conceptField.PropertyChanged += (_, args) => { if (args.PropertyName == "Value") updateLabels(); };
-            if (modeField != null) modeField.PropertyChanged += (_, args) => { if (args.PropertyName == "Value") updateLabels(); };
-            if (dateField != null) dateField.PropertyChanged += (_, args) => { if (args.PropertyName == "Value") updateLabels(); };
+            if (conceptField != null) conceptField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateLabels(); };
+            modeField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateLabels(); };
+            dateField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateLabels(); };
             updateLabels();
 
             Func<ProgressEntry> read = () =>
             {
                 var c = getSelectedConcept();
-
-                DateTime date;
-                if (!DateTime.TryParseExact(e.Value("date"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-                    throw new ArgumentException("Selecciona una fecha de corte válida.");
-
-                if (date.Year < 1900 || date.Year > 2100)
-                    throw new ArgumentException("La fecha debe estar entre 1900 y 2100.");
-
+                var date = ReadDate(e, "date");
+                var mode = e.Value("mode");
                 var rawQty = e.Value("quantity").Trim();
-                var isPercent = e.Value("mode") == "Porcentaje adicional";
-                if (string.IsNullOrEmpty(rawQty))
-                    throw new ArgumentException(isPercent ? "Indica el porcentaje adicional del corte." : "Indica la cantidad acumulada ejecutada.");
-
-                if (rawQty.Contains(",") || rawQty.IndexOfAny(new[] { 'e', 'E', ' ', '\t' }) >= 0)
-                    throw new ArgumentException("Revisa la cantidad: usa punto decimal, sin comas ni espacios.");
 
                 decimal value;
-                if (!decimal.TryParse(rawQty, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value))
-                    throw new ArgumentException("Escribe una cantidad numérica válida con punto decimal.");
-
-                if (isPercent)
+                if (mode == "Completar al 100 %")
                 {
+                    if (rawQty != c.Quantity.ToString("0.##########", CultureInfo.InvariantCulture)
+                        && rawQty != c.Quantity.ToString("0.####", CultureInfo.InvariantCulture))
+                        throw new ArgumentException("Para completar el concepto usa la cantidad contratada o cambia el modo de captura.");
+                    value = c.Quantity;
+                }
+                else if (mode == "Porcentaje adicional")
+                {
+                    value = Parse(rawQty, "el porcentaje adicional");
                     if (value <= 0 || value > 100 || decimal.Round(value, 4) != value)
                         throw new ArgumentException("El porcentaje adicional debe ser mayor a 0 y máximo 100 %, con hasta 4 decimales.");
                     var previous = history.Where(entry => entry.ConceptId == c.Id && entry.Date.Date < date.Date)
@@ -227,19 +259,18 @@ namespace Trazal.Desktop
                 }
                 else
                 {
-                    if (decimal.Round(value, 4) != value)
-                        throw new ArgumentException("La cantidad acumulada admite como máximo cuatro decimales.");
+                    value = Parse(rawQty, "la cantidad acumulada");
+                    if (decimal.Round(value, 10) != value)
+                        throw new ArgumentException("La cantidad acumulada admite como máximo diez decimales.");
                 }
 
                 if (value <= 0)
                     throw new ArgumentException("La cantidad acumulada ejecutada debe ser mayor a cero.");
-
                 if (value > c.Quantity)
-                    throw new ArgumentException("La cantidad acumulada (" + value.ToString("0.####") + ") supera lo contratado (" + c.Quantity.ToString("0.####") + " " + c.Unit + ").");
+                    throw new ArgumentException("El acumulado resultante (" + value.ToString("0.####") + " " + c.Unit + ") supera lo contratado (" + c.Quantity.ToString("0.####") + " " + c.Unit + ").");
 
                 var p = new ProgressEntry
                 {
-                    // id: identificador de 32 caracteres hexadecimales generado por el sistema
                     Id = Guid.NewGuid().ToString("N"),
                     ConceptId = c.Id,
                     Date = date,
@@ -247,8 +278,6 @@ namespace Trazal.Desktop
                     Note = e.Value("note")?.Trim() ?? ""
                 };
 
-                Scheduling.ValidateProgressRange(work, p);
-                // Valida que el acumulado no disminuya y que no haya corte duplicado en la misma fecha
                 Scheduling.ValidateProgress(c, p, history.Where(x => x.ConceptId == c.Id));
                 return p;
             };
@@ -258,17 +287,13 @@ namespace Trazal.Desktop
                 () =>
                 {
                     var p = read();
+                    var c = getSelectedConcept();
                     store.AddProgress(work.Id, p);
                     Dialog = null;
-                    vm.CutDate = p.Date;
-                    vm.Reload();
-                    Status = p.Quantity == getSelectedConcept().Quantity 
-                        ? "Concepto completado al 100 %." 
-                        : "Avance acumulado registrado correctamente.";
+                    onSaved?.Invoke(p, c);
                 },
                 () => Dialog = null,
-                false
-            );
+                false);
 
             Dialog = e;
         }
