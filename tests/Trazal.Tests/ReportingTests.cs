@@ -152,6 +152,90 @@ namespace Trazal.Tests
                 ExcelReport.Write(snap,file);
                 Equal(9,ExcelCatalog.Read(file).Count);
             });
+            Check("Atrasos reales sin alterar plazo, obras homónimas, cascada P&G y reportes sin cobros", () =>
+            {
+                var auditDb = new LocalStore(Path.Combine(folder, "audit-fixes.db"));
+                var pStart = DateTime.Today.AddDays(-6);
+                var pEnd = DateTime.Today.AddDays(-4);
+                var delayedWork = new Work { Title = "Obra Homónima", Type = Work.Types[0], StartDate = pStart, EndDate = pEnd };
+                var secondWork = new Work { Title = "Obra Homónima", Type = Work.Types[1], StartDate = pStart, EndDate = pEnd };
+                auditDb.SaveWork(delayedWork);
+                auditDb.SaveWork(secondWork);
+
+                var c1 = new Concept { WorkId = delayedWork.Id, Code = "C-01", Description = "Excavación", Unit = "m³", Quantity = 10m, UnitPrice = 100m, PlannedStartDate = pStart, PlannedEndDate = pEnd };
+                var c2 = new Concept { WorkId = secondWork.Id, Code = "C-02", Description = "Muro", Unit = "m²", Quantity = 10m, UnitPrice = 200m, PlannedStartDate = pStart, PlannedEndDate = pEnd };
+                auditDb.SaveConcept(c1);
+                auditDb.SaveConcept(c2);
+
+                var shell = new ShellViewModel(auditDb);
+                var budgetVm = new Trazal.Desktop.Modules.Presupuesto.Presentation.BudgetViewModel(shell, auditDb);
+                var opt1 = budgetVm.WorkOptions.Single(o => o.WorkId == delayedWork.Id);
+                var opt2 = budgetVm.WorkOptions.Single(o => o.WorkId == secondWork.Id);
+                budgetVm.SelectedWorkOption = opt1;
+                Equal(1, budgetVm.Items.Count);
+                Equal(ShellViewModel.Money(1000m), budgetVm.TotalImporte);
+                budgetVm.SelectedWorkOption = opt2;
+                Equal(1, budgetVm.Items.Count);
+                Equal(ShellViewModel.Money(2000m), budgetVm.TotalImporte);
+
+                // SingleMoney 100% en un día autocompleta la cantidad física cuando aún no estaba distribuida
+                shell.OpenProgram(delayedWork, false, c1.Id);
+                var prog = (ProgramViewModel)shell.Page;
+                prog.SingleMoney.Execute(null);
+                shell.Dialog.Save.Execute(null);
+                Equal(10m, auditDb.GetPlan(delayedWork.Id).Single().Quantity);
+                Equal(1000m, auditDb.GetAmounts(delayedWork.Id).Single().Amount);
+                auditDb.FreezeProgram(delayedWork.Id);
+
+                // Avances fuera del rango planeado (inicio anticipado y término con atraso) sin modificar Work.StartDate / EndDate
+                var earlyDate = pStart.AddDays(-1);
+                var lateDate = pEnd.AddDays(2);
+                auditDb.AddProgress(delayedWork.Id, new ProgressEntry { ConceptId = c1.Id, Date = earlyDate, Quantity = 2.1234567891m, Note = "Inicio anticipado con 10 decimales" });
+                auditDb.AddProgress(delayedWork.Id, new ProgressEntry { ConceptId = c1.Id, Date = lateDate, Quantity = 10m, Note = "Terminó con 2 días de atraso" });
+                Equal(pStart, auditDb.GetWorks().Single(w => w.Id == delayedWork.Id).StartDate);
+                Equal(pEnd, auditDb.GetWorks().Single(w => w.Id == delayedWork.Id).EndDate);
+
+                // Sincronización descarga obra atrasada sin fallar
+                var syncDoc = auditDb.CaptureSyncDocument(delayedWork.Id);
+                syncDoc.Validate();
+                var replica = new LocalStore(Path.Combine(folder, "audit-replica.db"));
+                Equal(true, replica.ApplySyncDocument(syncDoc, "1", null));
+
+                // Gastos con Subcontratos (directo), Gastos de oficina de campo (campo) y fianza con incumplimiento
+                auditDb.SaveExpense(new Expense { WorkId = delayedWork.Id, Date = pStart, Category = "Subcontratos", Description = "Subcontrato carpeta", Amount = 400m, Vat = 16m });
+                auditDb.SaveExpense(new Expense { WorkId = delayedWork.Id, Date = pStart, Category = "Gastos de oficina de campo", Description = "Papelería campo heredada", Amount = 50m, Vat = 0m });
+                auditDb.SaveExpense(new Expense { WorkId = delayedWork.Id, Date = pStart, Category = "Central · Seguros y fianzas · Penalización por incumplimiento", Description = "Cargo afianzadora", Amount = 120m, Vat = 0m });
+
+                // Reporte sin ingresos conserva desglose de costos clasificados en Resumen
+                var repNoIncome = WorkReport.Read(auditDb, delayedWork.Id, lateDate);
+                var summaryMap = repNoIncome.Tables.Single(t => t.Name == "Resumen").Rows.ToDictionary(r => (string)r[0], r => r[1]);
+                Equal(400m, (decimal)summaryMap["Costo directo sin IVA"]);
+                Equal(120m, (decimal)summaryMap["Indirectos de oficina central sin IVA"]);
+                Equal(50m, (decimal)summaryMap["Indirectos de campo sin IVA"]);
+                Equal(0m, (decimal)summaryMap["Por clasificar sin IVA"]);
+
+                // Cascada completa de Pérdidas y Ganancias en FlujoViewModel
+                var flowVm = new FlujoViewModel(shell, auditDb, delayedWork);
+                flowVm.CutDate = lateDate;
+                flowVm.UseEarnedValueSales.Execute(null);
+                Equal("1000.00", flowVm.Sales);
+                Equal(true, flowVm.HasStatement);
+                Equal(600m, flowVm.Statement.GrossProfit);
+                Equal(170m, flowVm.Statement.OperatingExpenses);
+                Equal(120m, flowVm.Statement.BondPenalties);
+                Equal(430m, flowVm.Statement.OperatingResult);
+                // Agregar gasto desde FlujoViewModel conserva Sales
+                flowVm.AddExpense.Execute(null);
+                shell.Dialog.Fields.Single(f => f.Key == "group").Value = Expense.FieldCost;
+                shell.Dialog.Fields.Single(f => f.Key == "category").Value = "Seguros y fianzas";
+                shell.Dialog.Fields.Single(f => f.Key == "bond").Value = "Fianza de anticipo";
+                shell.Dialog.Fields.Single(f => f.Key == "description").Value = "Póliza anticipo";
+                shell.Dialog.Fields.Single(f => f.Key == "amount").Value = "30";
+                shell.Dialog.Save.Execute(null);
+                Equal("1000.00", flowVm.Sales);
+                Equal(400m, flowVm.Statement.OperatingResult);
+                shell.Dispose();
+            });
         }
 
         private static void ReportingTests(string folder)
@@ -230,7 +314,15 @@ namespace Trazal.Tests
                 Equal(true,view.HasExpenses);Equal(true,view.HasCostComparison);Equal(ShellViewModel.Money(300),view.CostVariance);
                 Equal("2.50",view.Cpi);Equal(ShellViewModel.Money(400),view.EstimateAtCompletion);
                 Equal(ShellViewModel.Money(200),view.EstimateToComplete);
-                Equal(start.AddDays(4).ToString("dd/MM/yyyy",System.Globalization.CultureInfo.GetCultureInfo("es-MX")),view.EstimatedFinish);
+                Equal(start.AddDays(5).ToString("dd/MM/yyyy",System.Globalization.CultureInfo.GetCultureInfo("es-MX")),view.EstimatedFinish);
+
+                // Obra de 1 día al 10 % proyecta 10 días naturales (9 días de atraso) en lugar de 0
+                var oneDayWork=new Work{Title="Obra de un día",Type=Work.Types[0],StartDate=start,EndDate=start};stagedDb.SaveWork(oneDayWork);
+                var oneDayConcept=Item(oneDayWork.Id,100,10);oneDayConcept.PlannedStartDate=start;oneDayConcept.PlannedEndDate=start;stagedDb.SaveConcept(oneDayConcept);
+                stagedDb.SavePlan(oneDayWork.Id,oneDayConcept.Id,Scheduling.Distribute(oneDayConcept,start,start));stagedDb.FreezeProgram(oneDayWork.Id);
+                stagedDb.AddProgress(oneDayWork.Id,new ProgressEntry{ConceptId=oneDayConcept.Id,Date=start,Quantity=10});
+                var oneDayView=new PerformanceViewModel(shell,stagedDb,oneDayWork,start);
+                Equal(start.AddDays(9).ToString("dd/MM/yyyy",System.Globalization.CultureInfo.GetCultureInfo("es-MX")),oneDayView.EstimatedFinish);
             });
         }
         private static void Sql(string path,string sql)

@@ -36,12 +36,28 @@ namespace Trazal.Core
 
     public sealed class Expense : Movement
     {
-        private static readonly string[] Direct = { "Materiales", "Mano de obra", "Maquinaria", "Equipo y herramienta menor" };
+        public const string LegacyFieldOffice = "Gastos de oficina de campo";
+        public const string BondsRubric = "Seguros y fianzas";
+        public const string BondNonCompliance = "Penalización por incumplimiento";
+        public static readonly string[] BondTypes =
+        {
+            "Fianza de anticipo",
+            "Fianza de cumplimiento",
+            "Endoso y vicios ocultos",
+            BondNonCompliance,
+            "Seguros generales"
+        };
+
+        private static readonly string[] Direct = { "Materiales", "Mano de obra", "Maquinaria", "Equipo y herramienta menor", "Subcontratos" };
         private static readonly string[] Items = { "Honorarios, sueldos y prestaciones", "Depreciación, mantenimiento y rentas",
-            "Servicios", "Gastos de oficina", "Seguros y fianzas" };
+            "Servicios", "Gastos de oficina", BondsRubric };
+        private static readonly string[] OverheadWithBonds = Items
+            .Concat(BondTypes.Select(b => BondsRubric + " · " + b))
+            .ToArray();
+
         public static readonly string[] Categories = Legacy.Concat(Direct)
-            .Concat(Items.Select(x => "Central · " + x))
-            .Concat(Items.Concat(new[] { "Trabajos previos y auxiliares" }).Select(x => "Campo · " + x))
+            .Concat(OverheadWithBonds.Select(x => "Central · " + x))
+            .Concat(OverheadWithBonds.Concat(new[] { "Trabajos previos y auxiliares" }).Select(x => "Campo · " + x))
             .Distinct().ToArray();
         public static bool IsLegacy(string category) => Legacy.Contains(category);
         public override string[] AllowedCategories => Categories;
@@ -55,44 +71,136 @@ namespace Trazal.Core
         {
             if (Direct.Contains(category)) return DirectCost;
             if (category?.StartsWith("Central · ", StringComparison.Ordinal) == true) return CentralCost;
-            if (category?.StartsWith("Campo · ", StringComparison.Ordinal) == true) return FieldCost;
+            if (category == LegacyFieldOffice || category?.StartsWith("Campo · ", StringComparison.Ordinal) == true) return FieldCost;
             return Unclassified;
         }
 
         public string Group => Classify(Category);
         public static string[] CategoriesFor(string group) => Categories.Where(c => Classify(c) == group).ToArray();
+
+        public static string[] RubricsFor(string group)
+        {
+            if (group == DirectCost) return Direct.ToArray();
+            if (group == CentralCost) return Items.ToArray();
+            if (group == FieldCost) return Items.Concat(new[] { "Trabajos previos y auxiliares" }).ToArray();
+            if (group == Unclassified) return Legacy.Where(c => Classify(c) == Unclassified).ToArray();
+            return new string[0];
+        }
+
         public static string RubricOf(string category)
         {
-            var separator = category.IndexOf(" · ", StringComparison.Ordinal);
-            return separator < 0 ? category : category.Substring(separator + 3);
+            if (string.IsNullOrEmpty(category)) return "";
+            if (category == LegacyFieldOffice) return "Gastos de oficina";
+            if (category.StartsWith("Central · ", StringComparison.Ordinal)) return category.Substring("Central · ".Length);
+            if (category.StartsWith("Campo · ", StringComparison.Ordinal)) return category.Substring("Campo · ".Length);
+            return category;
         }
+
+        public static string BaseRubricOf(string category)
+        {
+            var rubric = RubricOf(category);
+            if (rubric.StartsWith(BondsRubric + " · ", StringComparison.Ordinal)) return BondsRubric;
+            return rubric;
+        }
+
+        public static string BondTypeOf(string category)
+        {
+            var rubric = RubricOf(category);
+            var prefix = BondsRubric + " · ";
+            return rubric.StartsWith(prefix, StringComparison.Ordinal) ? rubric.Substring(prefix.Length) : "";
+        }
+
+        public static string ComposeCategory(string group, string baseRubric, string bondType = null)
+        {
+            if (!Classifications.Contains(group))
+                throw new ArgumentException("Elige la clasificación del gasto.");
+            var validRubrics = RubricsFor(group);
+            if (string.IsNullOrWhiteSpace(baseRubric) || !validRubrics.Contains(baseRubric))
+                throw new ArgumentException("Selecciona un rubro de la clasificación elegida.");
+
+            if (group == DirectCost || group == Unclassified)
+                return baseRubric;
+
+            var prefix = group == CentralCost ? "Central · " : "Campo · ";
+            if (baseRubric == BondsRubric)
+            {
+                if (string.IsNullOrWhiteSpace(bondType) || !BondTypes.Contains(bondType))
+                    throw new ArgumentException("Selecciona el tipo de seguro o fianza.");
+                return prefix + BondsRubric + " · " + bondType;
+            }
+            return prefix + baseRubric;
+        }
+
         public string Rubric => RubricOf(Category);
+        public string BaseRubric => BaseRubricOf(Category);
+        public string BondType => BondTypeOf(Category);
+    }
+
+    public sealed class OperatingStatement
+    {
+        public decimal RecognizedSales { get; internal set; }
+        public decimal DirectCost { get; internal set; }
+        public decimal GrossProfit => RecognizedSales - DirectCost;
+        public decimal? GrossMarginPercent => RecognizedSales > 0m ? (decimal?)(GrossProfit / RecognizedSales * 100m) : null;
+        public decimal CentralOverhead { get; internal set; }
+        public decimal FieldOverhead { get; internal set; }
+        public decimal OperatingExpenses => CentralOverhead + FieldOverhead;
+        public decimal UnclassifiedCosts { get; internal set; }
+        public decimal BondPenalties { get; internal set; }
+        public decimal OperatingResult => GrossProfit - OperatingExpenses - UnclassifiedCosts;
+        public decimal? OperatingMarginPercent => RecognizedSales > 0m ? (decimal?)(OperatingResult / RecognizedSales * 100m) : null;
     }
 
     public sealed class CashFlow
     {
+        public decimal CollectedBase { get; }
+        public decimal CollectedTax { get; }
         public decimal Collected { get; }
+        public decimal PaidBase { get; }
+        public decimal PaidTax { get; }
         public decimal Paid { get; }
+        public decimal NetBase => CollectedBase - PaidBase;
+        public decimal NetTax => CollectedTax - PaidTax;
         public decimal Net => Collected - Paid;
         public decimal Direct { get; }
-        public decimal OperatingResult(decimal recognizedSales)
+        public decimal Central { get; }
+        public decimal Field { get; }
+        public decimal OperatingExpenses => Central + Field;
+        public decimal Pending { get; }
+        public decimal BondPenalties { get; }
+
+        public OperatingStatement BuildStatement(decimal recognizedSales)
         {
             if (recognizedSales < 0m || recognizedSales > 100000000000000000000m || Budget.Round(recognizedSales) != recognizedSales)
                 throw new ArgumentException("Indica ventas sin IVA con hasta dos decimales.");
-            return recognizedSales - Direct - Central - Field - Pending;
+            return new OperatingStatement
+            {
+                RecognizedSales = recognizedSales,
+                DirectCost = Direct,
+                CentralOverhead = Central,
+                FieldOverhead = Field,
+                UnclassifiedCosts = Pending,
+                BondPenalties = BondPenalties
+            };
         }
-        public decimal Central { get; }
-        public decimal Field { get; }
-        public decimal Pending { get; }
+
+        public decimal OperatingResult(decimal recognizedSales) => BuildStatement(recognizedSales).OperatingResult;
+
         public CashFlow(System.Collections.Generic.IEnumerable<Income> incomes, System.Collections.Generic.IEnumerable<Expense> costs)
         {
-            Collected = incomes.Sum(i => i.Total);
+            var receipts = incomes.ToList();
+            CollectedBase = receipts.Sum(i => i.Amount);
+            CollectedTax = receipts.Sum(i => i.Tax);
+            Collected = receipts.Sum(i => i.Total);
             var entries = costs.ToList();
+            PaidBase = entries.Sum(e => e.Amount);
+            PaidTax = entries.Sum(e => e.Tax);
             Paid = entries.Sum(e => e.Total);
             Direct = entries.Where(e => e.Group == Expense.DirectCost).Sum(e => e.Amount);
             Central = entries.Where(e => e.Group == Expense.CentralCost).Sum(e => e.Amount);
             Field = entries.Where(e => e.Group == Expense.FieldCost).Sum(e => e.Amount);
-            Pending = entries.Sum(e => e.Amount) - Direct - Central - Field;
+            Pending = PaidBase - Direct - Central - Field;
+            BondPenalties = entries.Where(e => Expense.BondTypeOf(e.Category) == Expense.BondNonCompliance).Sum(e => e.Amount);
         }
     }
 }

@@ -118,6 +118,7 @@ namespace Trazal.Data
                     if(feed.Changes==null||feed.Changes.Count>100)throw new IOException("Lista de cambios remota inválida.");CheckRevision(feed.NextCursor);
                     long last=long.Parse(cursor);foreach(var change in feed.Changes){CheckRevision(change.Revision);if(long.Parse(change.Revision)<=last)throw new IOException("Orden de cambios inválido.");last=long.Parse(change.Revision);}
                     if(feed.NextCursor!=last.ToString(System.Globalization.CultureInfo.InvariantCulture)||(feed.HasMore&&feed.Changes.Count==0))throw new IOException("Cursor remoto inválido.");
+                    bool hadDownloadError=false;
                     foreach(var change in feed.Changes)
                     {
                         var state=store.GetSyncStates().SingleOrDefault(s=>s.WorkId==change.Id);
@@ -126,9 +127,19 @@ namespace Trazal.Data
                         if(local!=null&&(state==null||hash!=state.Hash)){store.MarkSyncConflict(change.Id,"La obra tiene cambios locales y remotos. Se conservaron ambas versiones.");continue;}
                         var incoming=await remote.GetAsync(change.Id,cancellation).ConfigureAwait(false);CheckRevision(incoming.Revision);
                         if(incoming.Document?.Work?.Id!=change.Id||long.Parse(incoming.Revision)<long.Parse(change.Revision))throw new IOException("La obra descargada no corresponde a la revisión solicitada.");
-                        if(store.ApplySyncDocument(incoming.Document,incoming.Revision,hash))result.Downloaded++;
-                        else store.MarkSyncConflict(change.Id,"La obra cambió mientras se descargaba. Tus cambios locales se conservaron.");
+                        try
+                        {
+                            if(store.ApplySyncDocument(incoming.Document,incoming.Revision,hash))result.Downloaded++;
+                            else store.MarkSyncConflict(change.Id,"La obra cambió mientras se descargaba. Tus cambios locales se conservaron.");
+                        }
+                        catch(ArgumentException ex)
+                        {
+                            hadDownloadError=true;
+                            var label=incoming.Document?.Work?.Title;
+                            result.Errors.Add((string.IsNullOrWhiteSpace(label)?change.Id:label)+": "+ex.Message);
+                        }
                     }
+                    if(hadDownloadError)break;
                     store.SaveSyncCursor(feed.NextCursor);if(!feed.HasMore)break;
                     if(page==99)throw new IOException("Hay más cambios pendientes. Continúa en la próxima sincronización.");
                 }

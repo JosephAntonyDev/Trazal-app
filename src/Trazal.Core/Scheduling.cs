@@ -41,7 +41,8 @@ namespace Trazal.Core
         public static void ValidateAmounts(Concept c, IList<PlannedAmount> amounts, bool complete)
         {
             if (amounts.Count == 0) return;
-            if (amounts.Any(a => a.ConceptId != c.Id || a.Date.Date < c.PlannedStartDate.Date ||
+            if (amounts.Count > 3660
+                || amounts.Any(a => a.ConceptId != c.Id || a.Date.Date < c.PlannedStartDate.Date ||
                 a.Date.Date > c.PlannedEndDate.Date || a.Amount <= 0 || a.Amount > c.Amount || Budget.Round(a.Amount) != a.Amount)
                 || amounts.Select(a => a.Date.Date).Distinct().Count() != amounts.Count)
                 throw new ArgumentException("Usa fechas únicas del concepto e importes positivos con hasta dos decimales.");
@@ -53,7 +54,7 @@ namespace Trazal.Core
         public static List<PlannedAmount> DistributeMoney(Concept c, DateTime start, DateTime end)
         {
             int count = (end.Date - start.Date).Days + 1;
-            if (count < 1 || start.Date < c.PlannedStartDate.Date || end.Date > c.PlannedEndDate.Date || c.Amount <= 0)
+            if (start.Year < 1900 || end.Year > 2100 || count < 1 || count > 3660 || start.Date < c.PlannedStartDate.Date || end.Date > c.PlannedEndDate.Date || c.Amount <= 0)
                 throw new ArgumentException("Revisa el periodo del concepto y su importe.");
             decimal cents = c.Amount * 100m;
             decimal each = decimal.Floor(cents / count);
@@ -117,27 +118,23 @@ namespace Trazal.Core
         }
 
         public static void ValidateProgress(Concept concept, ProgressEntry entry, IEnumerable<ProgressEntry> history)
+            => ValidateProgress(concept, entry, history, DateTime.Today);
+
+        public static void ValidateProgress(Concept concept, ProgressEntry entry, IEnumerable<ProgressEntry> history, DateTime maxDate)
         {
             if (entry.ConceptId != concept.Id || entry.Date.Year < 1900 || entry.Date.Year > 2100)
                 throw new ArgumentException("Selecciona una fecha válida entre 1900 y 2100.");
+            if (entry.Date.Date > maxDate.Date)
+                throw new ArgumentException("No se pueden registrar avances con fecha futura (posterior a " + maxDate.ToString("dd/MM/yyyy") + ").");
             if (entry.Quantity <= 0 || entry.Quantity > concept.Quantity || decimal.Round(entry.Quantity,10) != entry.Quantity)
                 throw new ArgumentException("El acumulado debe ser mayor a cero y no superar la cantidad contratada (100 %). Usa hasta diez decimales.");
             if ((entry.Note ?? "").Length > 500) throw new ArgumentException("La nota admite hasta 500 caracteres.");
             var items = history.ToList();
             if (items.Any(p => p.Date.Date == entry.Date.Date)) throw new ArgumentException("Ya existe un corte para este concepto en esa fecha.");
-            var previous = items.Where(p => p.Date < entry.Date.Date).OrderByDescending(p => p.Date).FirstOrDefault();
-            var next = items.Where(p => p.Date > entry.Date.Date).OrderBy(p => p.Date).FirstOrDefault();
+            var previous = items.Where(p => p.Date.Date < entry.Date.Date).OrderByDescending(p => p.Date).FirstOrDefault();
+            var next = items.Where(p => p.Date.Date > entry.Date.Date).OrderBy(p => p.Date).FirstOrDefault();
             if ((previous != null && entry.Quantity < previous.Quantity) || (next != null && entry.Quantity > next.Quantity))
                 throw new ArgumentException("El acumulado no puede disminuir respecto al corte anterior ni superar el siguiente.");
-        }
-
-        public static void ValidateProgressRange(Work work, ProgressEntry entry)
-        {
-            if (work == null || entry == null)
-                throw new ArgumentNullException(work == null ? nameof(work) : nameof(entry));
-            if (entry.Date.Date < work.StartDate.Date || entry.Date.Date > work.EndDate.Date)
-                throw new ArgumentException("La fecha de avance debe quedar dentro del periodo de la obra ("
-                    + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ").");
         }
 
         public static DateTime SuggestProgressDate(IEnumerable<ProgressEntry> history, DateTime preferred, DateTime today)

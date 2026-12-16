@@ -85,6 +85,14 @@ namespace Trazal.Data
                 if(Convert.ToInt32(Scalar(db,"SELECT COUNT(*) FROM baselines b LEFT JOIN works w ON b.work_id=w.id WHERE w.id IS NULL"))!=0)
                     throw new ArgumentException("Hay líneas base sin obra en el respaldo.");
             }
+            if (version >= 6)
+            {
+                if (Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM incomes i LEFT JOIN works w ON i.work_id=w.id WHERE w.id IS NULL")) != 0
+                    || Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM financial_works f LEFT JOIN works w ON f.work_id=w.id WHERE w.id IS NULL")) != 0)
+                    throw new ArgumentException("Hay registros financieros sin obra en el respaldo.");
+                if (Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM planned_amounts a LEFT JOIN concepts c ON a.concept_id=c.id WHERE c.id IS NULL")) != 0)
+                    throw new ArgumentException("Hay importes programados sin concepto en el respaldo.");
+            }
         }
         private void ValidateRestoredData(PreparedRestore result)
         {
@@ -117,8 +125,8 @@ namespace Trazal.Data
                     ProgressEntry previous=null;
                     foreach (var entry in entries)
                     {
-                        Scheduling.ValidateProgressRange(work, entry);
-                        Scheduling.ValidateProgress(c, entry, new ProgressEntry[0]);
+                        var maxAllowed = DateTime.UtcNow.Date > DateTime.Today ? DateTime.UtcNow.Date : DateTime.Today;
+                        Scheduling.ValidateProgress(c, entry, new ProgressEntry[0], maxAllowed);
                         // Older cuts may equal their next neighbour after a retroactive insertion.
                         if(previous!=null && (entry.Date.Date==previous.Date.Date || entry.Quantity<previous.Quantity))
                             throw new ArgumentException("El respaldo contiene avances duplicados o decrecientes.");

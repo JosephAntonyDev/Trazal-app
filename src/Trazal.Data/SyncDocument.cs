@@ -241,11 +241,11 @@ namespace Trazal.Data
                 Scheduling.ValidateAmounts(c, moneyGroups[c.Id].ToList(), Frozen);
                 Scheduling.ValidateDays(c, planGroups[c.Id].ToList(), Frozen);
                 ProgressEntry previous = null;
+                var maxProgressDate = DateTime.UtcNow.Date > DateTime.Today ? DateTime.UtcNow.Date : DateTime.Today;
                 foreach (var p in progressGroups[c.Id].OrderBy(p => p.Date))
                 {
                     ValidateId(p.Id);
-                    Scheduling.ValidateProgressRange(w, p);
-                    Scheduling.ValidateProgress(c, p, new ProgressEntry[0]);
+                    Scheduling.ValidateProgress(c, p, new ProgressEntry[0], maxProgressDate);
                     if (previous != null && (p.Date == previous.Date || p.Quantity < previous.Quantity))
                         throw new ArgumentException("Avance remoto inválido.");
                     previous = p;

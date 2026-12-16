@@ -51,13 +51,19 @@ namespace Trazal.Core
                     dates.Add(date);
                 foreach (var date in eventDates)
                     dates.Add(date);
+                dates.Add(cut);
+                if (dates.Min < start && start > DateTime.MinValue)
+                    dates.Add(start.AddDays(-1));
+                if (dates.Max > end && (dates.Max - end).Days <= 3660)
+                    for (var date = end.AddDays(1); date <= dates.Max; date = date.AddDays(1))
+                        dates.Add(date);
             }
             else
             {
                 foreach (var date in eventDates) dates.Add(date);
                 if (dates.Count > 0 && dates.Min > DateTime.MinValue) dates.Add(dates.Min.AddDays(-1));
+                dates.Add(cut);
             }
-            dates.Add(cut);
             decimal pv = 0, ev = 0, ac = 0;
             var result = new PerformanceSnapshot
             {

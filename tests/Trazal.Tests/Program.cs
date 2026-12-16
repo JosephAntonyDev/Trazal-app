@@ -81,11 +81,11 @@ namespace Trazal.Tests
                     Equal(timelineStart, timelineView.TimelineDays[0].Date);
                     Equal(timelineEnd, timelineView.TimelineDays[2].Date);
                 });
-                var globalProgram = new Trazal.Desktop.Modules.Programa.Presentation.ProgramaViewModel(timelineStore);
+                var globalProgram = new ProgramViewModel(new ShellViewModel(timelineStore), timelineStore, timelineWork, false);
                 Check("Programa diario empieza al inicio de la obra y muestra cantidades planeadas", () => {
                     Equal(3, globalProgram.TimelineDays.Count);
                     Equal(timelineStart, globalProgram.TimelineDays[0].Date);
-                    var row = globalProgram.Items.Single();
+                    var row = globalProgram.Rows.Single();
                     Equal(0m, row.PlannedQuantityOn(timelineStart));
                     Equal(1m, row.PlannedQuantityOn(timelineStart.AddDays(1)));
                     Equal(1m, row.PlannedQuantityOn(timelineEnd));
@@ -98,7 +98,7 @@ namespace Trazal.Tests
                     Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.ProgressRecorded, row.TimelineState(timelineStart.AddDays(1)));
                     Equal(Trazal.Desktop.Modules.AvanceReal.Presentation.TimelineCellState.OutsideWork, row.TimelineState(timelineEnd.AddDays(1)));
                 });
-                var progressStart = DateTime.Today.AddDays(-3);
+                var progressStart = DateTime.Today.AddDays(-5);
                 var progressEnd = DateTime.Today.AddDays(2);
                 var progressStore = new LocalStore(Path.Combine(folder, "multiple-progress-cuts.db"));
                 var progressWork = new Work { Title = "Obra con varios cortes", Type = Work.Types[0], StartDate = progressStart, EndDate = progressEnd };
@@ -109,7 +109,7 @@ namespace Trazal.Tests
                 progressStore.SaveConcept(progressConcept);
                 progressStore.SavePlan(progressWork.Id, progressConcept.Id, Scheduling.Distribute(progressConcept, progressStart, progressEnd));
                 progressStore.FreezeProgram(progressWork.Id);
-                Check("Avance real sugiere la siguiente fecha libre para varios cortes", () => {
+                Check("Avance real sugiere la siguiente fecha libre hasta hoy y bloquea fechas futuras", () => {
                     var captureShell = new ShellViewModel(progressStore);
                     captureShell.OpenAvanceReal();
                     var view = (Trazal.Desktop.Modules.AvanceReal.Presentation.AvanceRealViewModel)captureShell.Page;
@@ -118,12 +118,13 @@ namespace Trazal.Tests
                     var firstForm = captureShell.Dialog;
                     Equal(progressStart.ToString("yyyy-MM-dd"), firstForm.Fields.Single(field => field.Key == "date").Value);
                     var firstDateField = firstForm.Fields.Single(field => field.Key == "date");
-                    Equal(progressStart, firstDateField.DateMinimum.Value);
-                    Equal(progressEnd, firstDateField.DateMaximum.Value);
-                    Equal(true, firstDateField.Help.Contains("periodo de la obra"));
+                    Equal(DateTime.Today, firstDateField.DateMaximum.Value);
                     firstForm.Fields.Single(field => field.Key == "mode").Value = "Porcentaje adicional";
                     firstForm.Fields.Single(field => field.Key == "quantity").Value = "10";
+                    firstDateField.Value = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd");
+                    Equal(false, firstForm.Save.CanExecute(null));
                     firstDateField.Value = progressStart.AddDays(1).ToString("yyyy-MM-dd");
+                    Equal(true, firstForm.Save.CanExecute(null));
                     firstForm.Save.Execute(null);
                     Equal(1m, progressStore.GetProgress(progressWork.Id).Single().Quantity);
                     view.CaptureCommand.Execute(null);
@@ -236,21 +237,38 @@ namespace Trazal.Tests
                     var migrated=new LocalStore(legacy);Equal(1,migrated.GetWorks().Count);Equal(0,migrated.GetExpenses(w.Id).Count);Equal(1,Directory.GetFiles(folder,"legacy.db.v1-*.trazal").Length);
                     migrated.SaveExpense(expense);Equal(1,new LocalStore(legacy).GetExpenses(w.Id).Count);
                 });
-                Check("Gasto con calendario e IVA vacío guarda cero y exige fecha",()=>{
+                Check("Gasto clasifica Subcontratos en directo, campo histórico en campo y ofrece subtipos de fianzas",()=>{
+                    Equal(Expense.DirectCost, Expense.Classify("Subcontratos"));
+                    Equal(Expense.FieldCost, Expense.Classify("Gastos de oficina de campo"));
+                    Equal("Gastos de oficina", Expense.RubricOf("Gastos de oficina de campo"));
+                    Equal(false, Expense.RubricsFor(Expense.Unclassified).Contains("Subcontratos"));
+                    Equal(false, Expense.RubricsFor(Expense.Unclassified).Contains("Gastos de oficina de campo"));
+
                     shell.EditExpense(w2,null);var form=shell.Dialog;
                     var classification=form.Fields.Single(f=>f.Key=="group");
                     var rubric=form.Fields.Single(f=>f.Key=="category");
+                    var bond=form.Fields.Single(f=>f.Key=="bond");
+                    Equal(false,bond.IsVisible);
                     classification.Value=Expense.DirectCost;
                     Equal(true,rubric.Choices.Contains("Materiales"));
+                    Equal(true,rubric.Choices.Contains("Subcontratos"));
                     rubric.Value="Materiales";
                     classification.Value=Expense.FieldCost;
                     Equal("",rubric.Value);
                     Equal(true,rubric.Choices.Contains("Trabajos previos y auxiliares"));
                     classification.Value=Expense.CentralCost;
                     Equal(false,rubric.Choices.Contains("Trabajos previos y auxiliares"));
-                    rubric.Value="Servicios";
-                    form.Fields.Single(f=>f.Key=="description").Value="Servicio de prueba";
+                    rubric.Value="Seguros y fianzas";
+                    Equal(true,bond.IsVisible);
+                    form.Fields.Single(f=>f.Key=="description").Value="Póliza de cumplimiento";
                     form.Fields.Single(f=>f.Key=="amount").Value="100.00";
+                    Equal(false,form.Save.CanExecute(null));
+                    bond.Value="Fianza de cumplimiento";
+                    Equal(true,form.Save.CanExecute(null));
+                    rubric.Value="Servicios";
+                    Equal(false,bond.IsVisible);
+                    Equal("",bond.Value);
+                    form.Fields.Single(f=>f.Key=="description").Value="Servicio de prueba";
                     var date=form.Fields.Single(f=>f.Key=="date");date.DateValue=null;Equal(false,form.Save.CanExecute(null));
                     date.DateValue=new DateTime(2026,11,13);Equal(true,form.Save.CanExecute(null));form.Save.Execute(null);
                     var savedExpense=db.GetExpenses(w2.Id).Single();

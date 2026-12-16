@@ -55,7 +55,6 @@
     <Compile Include="Modules\Presupuesto\Presentation\BudgetCommands.cs"/>
     <Page Include="Modules\Programa\Presentation\ProgramaView.xaml"/>
     <Compile Include="Modules\Programa\Presentation\ProgramaView.xaml.cs"/>
-    <Compile Include="Modules\Programa\Presentation\ProgramaViewModel.cs"/>
     <Compile Include="Modules\Programa\Presentation\ProgramaCommands.cs"/>
     <Page Include="Modules\AvanceReal\Presentation\AvanceRealView.xaml"/>
     <Compile Include="Modules\AvanceReal\Presentation\AvanceRealView.xaml.cs"/>

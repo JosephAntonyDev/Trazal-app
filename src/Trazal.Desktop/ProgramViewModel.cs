@@ -20,6 +20,8 @@ namespace Trazal.Desktop
         public Work Work { get; set; }
         public Concept Concept { get; set; }
         public List<PlannedDay> PlanDays { get; set; } = new List<PlannedDay>();
+        public List<PlannedAmount> EffectiveAmounts { get; set; } = new List<PlannedAmount>();
+        public bool HasIndependentMoney { get; set; }
         public HashSet<DateTime> RecordedProgressDates { get; set; } = new HashSet<DateTime>();
 
         public string Code => Concept.Code;
@@ -29,21 +31,36 @@ namespace Trazal.Desktop
         public decimal Quantity => Concept.Quantity;
         public decimal Scheduled { get; set; }
         public decimal Planned { get; set; }
+        public decimal PlannedMoney { get; set; }
         public decimal Actual { get; set; }
+        public decimal ExecutedMoney => Scheduling.ValueAt(Concept, Actual);
         public decimal Percent => Quantity > 0 ? Actual / Quantity * 100 : 0;
-        public decimal PlannedPercent => Quantity > 0 ? Planned / Quantity * 100 : 0;
-        public string State => Actual == Quantity ? "Completado · 100 %" : Actual > Planned ? "Adelantado" : Actual < Planned ? "Atrasado" : "Conforme al programa";
+        public decimal PlannedPercent => HasIndependentMoney && Concept.Amount > 0
+            ? PlannedMoney / Concept.Amount * 100
+            : Quantity > 0 ? Planned / Quantity * 100 : 0;
+        public string State
+        {
+            get
+            {
+                if (Actual == Quantity) return "Completado · 100 %";
+                if (HasIndependentMoney)
+                    return ExecutedMoney > PlannedMoney ? "Adelantado" : ExecutedMoney < PlannedMoney ? "Atrasado" : "Conforme al programa";
+                return Actual > Planned ? "Adelantado" : Actual < Planned ? "Atrasado" : "Conforme al programa";
+            }
+        }
         public bool MoneyPending { get; set; }
         public bool Complete => Scheduled == Quantity && !MoneyPending;
         public string Coverage => Complete ? "Completo" : Scheduled > Quantity ? "Excede" :
             Scheduled == Quantity ? "Falta importe" : "Pendiente";
         public decimal PlannedQuantityOn(DateTime date) => PlanDays.Where(day => day.Date.Date == date.Date).Sum(day => day.Quantity);
+        public decimal PlannedAmountOn(DateTime date) => EffectiveAmounts.Where(day => day.Date.Date == date.Date).Sum(day => day.Amount);
 
         public TimelineCellState ProgressStateOn(DateTime date)
         {
+            if (RecordedProgressDates.Contains(date.Date)) return TimelineCellState.ProgressRecorded;
             if (Work == null || date.Date < Work.StartDate.Date || date.Date > Work.EndDate.Date)
                 return TimelineCellState.OutsideWork;
-            return RecordedProgressDates.Contains(date.Date) ? TimelineCellState.ProgressRecorded : TimelineCellState.NoProgress;
+            return TimelineCellState.NoProgress;
         }
 
         public override string ToString() => Code + " · " + Description;
@@ -115,13 +132,7 @@ namespace Trazal.Desktop
             get => cut;
             set
             {
-                var normalized = value;
-                if (normalized.HasValue && Work != null)
-                {
-                    if (normalized.Value.Date < Work.StartDate.Date) normalized = Work.StartDate.Date;
-                    if (normalized.Value.Date > Work.EndDate.Date) normalized = Work.EndDate.Date;
-                }
-                if (Set(ref cut, normalized)) Refresh();
+                if (Set(ref cut, value?.Date)) Refresh();
             }
         }
         public List<ProgramCalendarDate> TimelineDays { get => timelineDays; private set => Set(ref timelineDays, value); }
@@ -244,12 +255,15 @@ namespace Trazal.Desktop
             this.allowWorkSelection = allowWorkSelection;
             this.work = works.FirstOrDefault(item => item.Id == work.Id) ?? work;
             IsProgress = actual;
-            cut = cutDate ?? DateTime.Today;
-            NormalizeCut();
+            cut = (cutDate ?? DateTime.Today).Date;
             LoadWorkData();
 
             Back = new ActionCommand(_ => shell.OpenWork(Work));
-            Switch = new ActionCommand(_ => shell.OpenProgram(Work, !IsProgress, Selected?.Concept.Id, Cut));
+            Switch = new ActionCommand(_ =>
+            {
+                if (IsProgress) shell.OpenProgram(Work, false, Selected?.Concept.Id, Cut);
+                else shell.OpenAvanceReal(Work, Cut);
+            });
             AddConcept = new ActionCommand(_ => shell.EditConcept(Work, null, Reload), _ => Editable);
             SpreadMoney = new ActionCommand(_ => shell.DistributeMoney(this, false), _ => Editable && Selected?.Concept.Amount > 0);
             SingleMoney = new ActionCommand(_ => shell.DistributeMoney(this, true), _ => Editable && Selected?.Concept.Amount > 0);
@@ -282,17 +296,17 @@ namespace Trazal.Desktop
             progress = store.GetProgress(Work.Id);
         }
 
-        private void NormalizeCut()
-        {
-            if (!cut.HasValue || Work == null) return;
-            if (cut.Value.Date < Work.StartDate.Date) cut = Work.StartDate.Date;
-            if (cut.Value.Date > Work.EndDate.Date) cut = Work.EndDate.Date;
-        }
-
         private void RebuildTimelineDays()
         {
             var start = Work.StartDate.Date;
             var end = Work.EndDate.Date;
+            if (IsProgress && progress.Count > 0)
+            {
+                var minP = progress.Min(p => p.Date.Date);
+                var maxP = progress.Max(p => p.Date.Date);
+                if (minP < start) start = minP;
+                if (maxP > end) end = maxP;
+            }
             var count = (end - start).Days + 1;
             if (count > 3660)
             {
@@ -314,19 +328,25 @@ namespace Trazal.Desktop
             var selectedId = Selected?.Concept.Id;
             var concepts = store.GetConcepts(Work.Id);
             var amounts = money.ToLookup(day => day.ConceptId);
+            var effectiveByConcept = Scheduling.EffectiveAmounts(concepts, plan, money).ToLookup(day => day.ConceptId);
             Rows = concepts.Select(concept =>
             {
                 var conceptPlan = plan.Where(day => day.ConceptId == concept.Id).ToList();
                 var conceptProgress = progress.Where(entry => entry.ConceptId == concept.Id).ToList();
+                var conceptEffective = effectiveByConcept[concept.Id].ToList();
+                var hasIndependent = amounts.Contains(concept.Id);
                 return new ProgramRow
                 {
                     Work = Work,
                     Concept = concept,
                     PlanDays = conceptPlan,
+                    EffectiveAmounts = conceptEffective,
+                    HasIndependentMoney = hasIndependent,
                     RecordedProgressDates = new HashSet<DateTime>(conceptProgress.Select(entry => entry.Date.Date)),
-                    MoneyPending = amounts.Contains(concept.Id) && amounts[concept.Id].Sum(day => day.Amount) != concept.Amount,
+                    MoneyPending = hasIndependent && amounts[concept.Id].Sum(day => day.Amount) != concept.Amount,
                     Scheduled = conceptPlan.Sum(day => day.Quantity),
                     Planned = conceptPlan.Where(day => Cut.HasValue && day.Date <= Cut.Value.Date).Sum(day => day.Quantity),
+                    PlannedMoney = conceptEffective.Where(day => Cut.HasValue && day.Date <= Cut.Value.Date).Sum(day => day.Amount),
                     Actual = Cut.HasValue ? Scheduling.ActualAt(conceptProgress, Cut.Value) : 0
                 };
             }).ToList();

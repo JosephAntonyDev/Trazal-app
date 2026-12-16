@@ -10,17 +10,26 @@
     </Grid.RowDefinitions>
 
     <DockPanel Margin="0,0,0,14">
-      <Button DockPanel.Dock="Right"
-              Style="{StaticResource Primary}"
-              Command="{Binding Add}"
-              VerticalAlignment="Center"
-              Margin="16,0,0,0"
-              AutomationProperties.Name="Agregar concepto">
-        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-          <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="0,0,8,0" />
-          <TextBlock Text="Agregar concepto" VerticalAlignment="Center" />
-        </StackPanel>
-      </Button>
+      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+        <Button Command="{Binding Import}"
+                Margin="0,2,10,2"
+                ToolTip="Selecciona una obra en borrador en el filtro para importar conceptos desde Excel."
+                AutomationProperties.Name="Importar Excel">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,7,0" />
+            <TextBlock Text="Importar Excel" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Style="{StaticResource Primary}"
+                Command="{Binding Add}"
+                Margin="0,2,0,2"
+                AutomationProperties.Name="Agregar concepto">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="0,0,8,0" />
+            <TextBlock Text="Agregar concepto" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </WrapPanel>
       <StackPanel>
         <TextBlock Text="Presupuesto" Style="{StaticResource Heading}" Margin="0,0,0,2" />
         <TextBlock Text="Catálogo general de conceptos, precios unitarios e importes sin IVA por obra."
@@ -41,8 +50,9 @@
           </StackPanel>
           <StackPanel>
             <TextBlock Text="Filtrar por obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
-            <ComboBox ItemsSource="{Binding WorkTitles}"
-                      SelectedItem="{Binding WorkFilter}"
+            <ComboBox ItemsSource="{Binding WorkOptions}"
+                      SelectedItem="{Binding SelectedWorkOption, Mode=TwoWay}"
+                      DisplayMemberPath="Label"
                       MinHeight="40"
                       AutomationProperties.Name="Filtrar por obra" />
           </StackPanel>

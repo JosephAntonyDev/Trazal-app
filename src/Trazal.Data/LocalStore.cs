@@ -224,6 +224,46 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 list.Add(new Concept { Id = r.GetString(0), WorkId = workId, Code = r.GetString(1), Description = r.GetString(2), Unit = r.GetString(3), Quantity = decimal.Parse(r.GetString(4), Inv), UnitPrice = decimal.Parse(r.GetString(5), Inv), PlannedStartDate = ParseDay(r.GetString(6)), PlannedEndDate = ParseDay(r.GetString(7)) });
             return list;
         }
+        public void ValidateConceptDraftCompatibility(Concept c)
+        {
+            using (var db = Open())
+            using (var tx = db.BeginTransaction())
+            {
+                ValidateConceptDraftCompatibility(db, tx, c);
+            }
+        }
+
+        private static void ValidateConceptDraftCompatibility(SQLiteConnection db, SQLiteTransaction tx, Concept c)
+        {
+            var existingDays = ReadPlan(db, tx, c.WorkId).Where(d => d.ConceptId == c.Id).ToList();
+            if (existingDays.Count > 0)
+            {
+                if (existingDays.Any(d => d.Date.Date < c.PlannedStartDate.Date || d.Date.Date > c.PlannedEndDate.Date))
+                    throw new ArgumentException("El concepto ya tiene cantidades programadas fuera del nuevo rango ("
+                        + existingDays.Min(d => d.Date).ToString("dd/MM/yyyy") + " – " + existingDays.Max(d => d.Date).ToString("dd/MM/yyyy")
+                        + "). Ajusta primero el programa o amplía las fechas.");
+                var scheduledQty = existingDays.Sum(d => d.Quantity);
+                if (scheduledQty > c.Quantity)
+                    throw new ArgumentException("La nueva cantidad (" + c.Quantity.ToString("0.####") + " " + c.Unit
+                        + ") es menor que lo ya distribuido en el programa (" + scheduledQty.ToString("0.####") + " " + c.Unit + ").");
+                Scheduling.ValidateDays(c, existingDays, false);
+            }
+
+            var existingAmounts = ReadAmounts(db, tx, c.WorkId).Where(a => a.ConceptId == c.Id).ToList();
+            if (existingAmounts.Count > 0)
+            {
+                if (existingAmounts.Any(a => a.Date.Date < c.PlannedStartDate.Date || a.Date.Date > c.PlannedEndDate.Date))
+                    throw new ArgumentException("El concepto tiene importes independientes fuera del nuevo rango ("
+                        + existingAmounts.Min(a => a.Date).ToString("dd/MM/yyyy") + " – " + existingAmounts.Max(a => a.Date).ToString("dd/MM/yyyy")
+                        + "). Ajusta primero el reparto monetario o amplía las fechas.");
+                var scheduledAmount = existingAmounts.Sum(a => a.Amount);
+                if (scheduledAmount > c.Amount)
+                    throw new ArgumentException("El nuevo importe del concepto (" + c.Amount.ToString("C2")
+                        + ") es menor que el reparto monetario independiente actual (" + scheduledAmount.ToString("C2") + ").");
+                Scheduling.ValidateAmounts(c, existingAmounts, false);
+            }
+        }
+
         public void SaveConcept(Concept c)
         {
             c.Validate();
@@ -235,9 +275,9 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 Rules.ValidateConceptRange(work, c);
                 var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, c.Id);
                 if (owner != null && Convert.ToString(owner) != c.WorkId) throw new InvalidOperationException("No se puede mover un concepto a otra obra.");
-                var existingDays = ReadPlan(db, tx, c.WorkId).Where(d => d.ConceptId == c.Id).ToList();
-                Scheduling.ValidateAmounts(c, ReadAmounts(db, tx, c.WorkId).Where(a => a.ConceptId == c.Id).ToList(), false);
-                if (existingDays.Count > 0) Scheduling.ValidateDays(c, existingDays, false);
+                if (owner == null && Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM concepts WHERE work_id=@p0", tx, c.WorkId)) >= 2000)
+                    throw new ArgumentException("No se pueden registrar más de 2,000 conceptos en esta obra.");
+                ValidateConceptDraftCompatibility(db, tx, c);
                 try
                 {
                     var rows = Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6,planned_start_date=@p7,planned_end_date=@p8 WHERE id=@p0 AND work_id=@p1", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));

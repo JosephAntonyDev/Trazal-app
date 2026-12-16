@@ -61,7 +61,7 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
               <TextBlock Text="Corte:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-              <DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding Work.StartDate}" DisplayDateEnd="{Binding Work.EndDate}"
+              <DatePicker SelectedDate="{Binding Cut}"
                           Width="162" MinHeight="40" AutomationProperties.Name="Fecha de corte del programa"/>
             </StackPanel>
             <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7" VerticalAlignment="Center" Margin="0,2,0,2">

@@ -23,6 +23,7 @@ namespace Trazal.Desktop
         private string category = "Todas las categorías";
         private string search = "";
 
+        public Work Work { get; }
         public string Title { get; }
         private const string AllGroups = "Todas las clasificaciones";
         private string classification = AllGroups;
@@ -144,15 +145,18 @@ namespace Trazal.Desktop
         }
 
         public ICommand Budget { get; }
+        public ICommand CashFlow { get; }
         public ICommand Add { get; }
         public ICommand Edit { get; }
 
         public ExpensesViewModel(ShellViewModel shell, Work work, List<Expense> entries, decimal? budgetSubtotal = null)
         {
+            Work = work;
             all = entries;
             workBudget = budgetSubtotal ?? work.Subtotal;
             Title = work.Title;
             Budget = new ActionCommand(_ => shell.OpenWork(work));
+            CashFlow = new ActionCommand(_ => shell.OpenFlujo(work));
             Add = new ActionCommand(_ => shell.EditExpense(work, null));
             Edit = new ActionCommand(e => shell.EditExpense(work, (Expense)e));
         }

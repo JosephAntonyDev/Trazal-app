@@ -27,6 +27,9 @@ namespace Trazal.Data
                 EnsureDraft(db,tx,workId);
                 var work=ReadWork(db,tx,workId);
                 if(work==null) throw new ArgumentException("La obra no está disponible.");
+                var currentCount = Convert.ToInt32(Scalar(db,"SELECT COUNT(*) FROM concepts WHERE work_id=@p0",tx,workId));
+                if(currentCount + concepts.Count > 2000)
+                    throw new ArgumentException("Esta importación superaría el límite de 2,000 conceptos por obra.");
                 foreach(var c in concepts) Rules.ValidateConceptRange(work,c);
                 foreach(var c in concepts)
                 {
@@ -140,8 +143,7 @@ namespace Trazal.Data
                 if(Scalar(db,"SELECT work_id FROM baselines WHERE work_id=@p0",tx,workId)==null) throw new ArgumentException("Primero fija el programa de obra.");
                 var c=ReadCatalog(db,tx,workId).SingleOrDefault(x=>x.Id==entry.ConceptId);
                 if(c==null) throw new ArgumentException("El concepto no pertenece a esta obra.");
-                var work=ReadWork(db,tx,workId);
-                Scheduling.ValidateProgressRange(work,entry);
+                if(ReadWork(db,tx,workId)==null) throw new ArgumentException("La obra no está disponible.");
                 Scheduling.ValidateProgress(c,entry,ReadProgress(db,tx,workId).Where(p=>p.ConceptId==entry.ConceptId));
                 Execute(db,"INSERT INTO progress(id,concept_id,date,quantity,note) VALUES(@p0,@p1,@p2,@p3,@p4)",tx,entry.Id,entry.ConceptId,entry.Date.ToString("yyyy-MM-dd",Inv),Number(entry.Quantity),(entry.Note??"").Trim());
                 tx.Commit();

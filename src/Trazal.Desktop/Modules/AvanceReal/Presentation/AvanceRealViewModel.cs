@@ -115,37 +115,42 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public ObservableCollection<AvanceHistoryRow> HistoryEntries { get; } = new ObservableCollection<AvanceHistoryRow>();
         public List<TimelineDateColumn> TimelineDays { get; private set; } = new List<TimelineDateColumn>();
 
+        public List<Work> Works => works;
         public string[] WorkTitles { get; private set; } = new string[0];
 
         public string WorkFilter
         {
-            get => workFilter;
+            get => selectedWork?.Title ?? "";
             set
             {
-                if (Set(ref workFilter, value))
-                {
-                    selectedWork = works.FirstOrDefault(w => w.Title == value);
-                    NormalizeCutDateToWork();
-                    RebuildTimelineDays();
-                    RefreshData();
-                }
+                var next = works.FirstOrDefault(w => w.Title == value);
+                if (next != null) SelectedWork = next;
             }
         }
 
-        public Work SelectedWork => selectedWork;
+        public Work SelectedWork
+        {
+            get => selectedWork;
+            set
+            {
+                if (value == null || selectedWork?.Id == value.Id) return;
+                var resolved = works.FirstOrDefault(w => w.Id == value.Id);
+                if (resolved == null) return;
+                selectedWork = resolved;
+                workFilter = selectedWork.Title;
+                Notify(nameof(SelectedWork));
+                Notify(nameof(WorkFilter));
+                RebuildTimelineDays();
+                RefreshData();
+            }
+        }
 
         public DateTime? CutDate
         {
             get => cutDate;
             set
             {
-                var normalized = value;
-                if (selectedWork != null && normalized.HasValue)
-                {
-                    if (normalized.Value.Date < selectedWork.StartDate.Date) normalized = selectedWork.StartDate.Date;
-                    if (normalized.Value.Date > selectedWork.EndDate.Date) normalized = selectedWork.EndDate.Date;
-                }
-                if (Set(ref cutDate, normalized))
+                if (Set(ref cutDate, value?.Date))
                 {
                     RefreshData();
                 }
@@ -197,18 +202,26 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
         public ICommand CaptureCommand { get; }
         public ICommand EditWorkCommand { get; }
+        public ICommand ProgramCommand { get; }
+        public ICommand BudgetCommand { get; }
+        public ICommand CurveCommand { get; }
         public ICommand RefreshCommand { get; }
         public ICommand ShowConceptsTab { get; }
         public ICommand ShowCalendarTab { get; }
         public ICommand ShowHistoryTab { get; }
 
-        public AvanceRealViewModel(ShellViewModel shell, LocalStore store)
+        public AvanceRealViewModel(ShellViewModel shell, LocalStore store, Work initialWork = null, DateTime? initialCut = null)
         {
             this.shell = shell;
             this.store = store;
+            selectedWork = initialWork;
+            cutDate = (initialCut ?? DateTime.Today).Date;
 
             CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null), _ => IsFrozen && HasConcepts && ConceptRows.Any(r => r.ExecutedQuantity < r.TotalQuantity));
             EditWorkCommand = new ActionCommand(_ => { if (selectedWork != null) shell.EditWork(selectedWork); }, _ => selectedWork != null);
+            ProgramCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenProgram(selectedWork, false, null, CutDate); }, _ => selectedWork != null);
+            BudgetCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenWork(selectedWork); }, _ => selectedWork != null);
+            CurveCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenPerformance(selectedWork, CutDate); }, _ => selectedWork != null);
             RefreshCommand = new ActionCommand(_ => Reload());
             ShowConceptsTab = new ActionCommand(_ => SetActiveTab("concepts"));
             ShowCalendarTab = new ActionCommand(_ => SetActiveTab("calendar"));
@@ -228,34 +241,22 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
         public void Reload()
         {
+            var previousId = selectedWork?.Id;
             works = store.GetWorks();
             WorkTitles = works.Select(w => w.Title).ToArray();
+            Notify(nameof(Works));
             Notify(nameof(WorkTitles));
             Notify(nameof(HasMultipleWorks));
 
-            if (selectedWork == null || !works.Any(w => w.Id == selectedWork.Id))
-            {
-                selectedWork = works.FirstOrDefault();
-                workFilter = selectedWork?.Title ?? "";
-                Notify(nameof(WorkFilter));
-            }
+            selectedWork = previousId != null
+                ? works.FirstOrDefault(w => w.Id == previousId) ?? works.FirstOrDefault()
+                : works.FirstOrDefault();
+            workFilter = selectedWork?.Title ?? "";
+            Notify(nameof(SelectedWork));
+            Notify(nameof(WorkFilter));
 
-            NormalizeCutDateToWork();
             RebuildTimelineDays();
             RefreshData();
-        }
-
-        private void NormalizeCutDateToWork()
-        {
-            if (selectedWork == null) return;
-            var normalized = cutDate ?? DateTime.Today;
-            if (normalized.Date < selectedWork.StartDate.Date) normalized = selectedWork.StartDate.Date;
-            if (normalized.Date > selectedWork.EndDate.Date) normalized = selectedWork.EndDate.Date;
-            if (cutDate != normalized)
-            {
-                cutDate = normalized;
-                Notify(nameof(CutDate));
-            }
         }
 
         public void RefreshData()
@@ -375,6 +376,14 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
 
             var start = selectedWork.StartDate.Date;
             var end = selectedWork.EndDate.Date;
+            var progressEntries = store.GetProgress(selectedWork.Id);
+            if (progressEntries.Count > 0)
+            {
+                var minProgress = progressEntries.Min(p => p.Date.Date);
+                var maxProgress = progressEntries.Max(p => p.Date.Date);
+                if (minProgress < start) start = minProgress;
+                if (maxProgress > end) end = maxProgress;
+            }
             if (timelineWorkId == selectedWork.Id && timelineStartDate == start && timelineEndDate == end)
                 return;
 

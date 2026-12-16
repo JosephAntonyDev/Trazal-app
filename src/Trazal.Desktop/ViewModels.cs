@@ -56,6 +56,8 @@ namespace Trazal.Desktop
         public InputFilterMode InputMode { get; set; }
         public bool IsMultiline { get; set; }
         public bool EmptyIsZero { get; set; }
+        private bool isVisible = true;
+        public bool IsVisible { get => isVisible; set => Set(ref isVisible, value); }
         private DateTime? dateMinimum;
         public DateTime? DateMinimum { get => dateMinimum; set => Set(ref dateMinimum, value?.Date); }
         private DateTime? dateMaximum;
@@ -125,8 +127,8 @@ namespace Trazal.Desktop
         public string Value(string key) => Fields.Single(f => f.Key == key).Value.Trim();
         public void Configure(Action validate, Action save, Action cancel, bool editing)
         {
-            var original = Fields.Select(f => f.ComparableValue).ToArray();
-            Func<bool> isUnchanged = () => editing && Fields.Select(f => f.ComparableValue).SequenceEqual(original);
+            var original = Fields.Select(f => f.IsVisible ? f.ComparableValue : "").ToArray();
+            Func<bool> isUnchanged = () => editing && Fields.Select(f => f.IsVisible ? f.ComparableValue : "").SequenceEqual(original);
             refreshValidation = () =>
             {
                 if (!string.IsNullOrEmpty(serverError)) { Error = serverError; return; }
@@ -249,6 +251,7 @@ namespace Trazal.Desktop
         public string ConceptCountDisplay => Concepts.Count + (Concepts.Count == 1 ? " concepto registrado" : " conceptos registrados");
         public bool Empty => Concepts.Count == 0;
         public ICommand Expenses { get; }
+        public ICommand CashFlow { get; }
         public ICommand Import { get; }
         public ICommand Program { get; }
         public ICommand Progress { get; }
@@ -262,9 +265,10 @@ namespace Trazal.Desktop
             Frozen = frozen;
             Work = work; Concepts = concepts; Totals = Budget.Calculate(concepts, work.Vat);
             Expenses = new ActionCommand(_ => shell.OpenExpenses(work));
+            CashFlow = new ActionCommand(_ => shell.OpenFlujo(work));
             Import = new ActionCommand(_ => shell.OpenImport(work), _ => !Frozen);
             Program = new ActionCommand(_ => shell.OpenProgram(work));
-            Progress = new ActionCommand(_ => shell.OpenProgram(work, true));
+            Progress = new ActionCommand(_ => shell.OpenAvanceReal(work));
             Performance = new ActionCommand(_ => shell.OpenPerformance(work));
             Add = new ActionCommand(_ => shell.EditConcept(work, null), _ => !Frozen);
             Edit = new ActionCommand(_ => shell.EditWork(work));
@@ -455,16 +459,54 @@ namespace Trazal.Desktop
             => EditConcept(work, existing, null);
 
         public void EditConcept(Work work, Concept existing, Action afterSave)
+            => OpenConceptModal(work, existing, allowWorkSwitch: false, afterSave: _ =>
+            {
+                if (afterSave == null) OpenWork(work);
+                else afterSave();
+            });
+
+        internal void OpenConceptModal(Work initialWork, Concept existing, bool allowWorkSwitch, Action<Work> afterSave)
         {
-            var existingCodes = new HashSet<string>(
-                store.GetConcepts(work.Id).Where(item => existing == null || item.Id != existing.Id).Select(item => item.Code.Trim()),
-                StringComparer.OrdinalIgnoreCase);
+            var works = store.GetWorks();
+            if (initialWork == null && works.Count == 0)
+            {
+                Status = "Crea al menos una obra antes de agregar conceptos al presupuesto.";
+                return;
+            }
+            var targetWork = initialWork != null
+                ? (works.FirstOrDefault(w => w.Id == initialWork.Id) ?? initialWork)
+                : works[0];
+
+            if (existing != null && store.IsFrozen(targetWork.Id))
+            {
+                Status = "El programa de esta obra ya está fijado y el catálogo está protegido.";
+                return;
+            }
+            if (existing == null && !allowWorkSwitch && store.GetConcepts(targetWork.Id).Count >= 2000)
+            {
+                Status = "Esta obra ya alcanzó el límite máximo de 2,000 conceptos.";
+                return;
+            }
+
+            var duplicateTitles = new HashSet<string>(
+                works.GroupBy(w => w.Title).Where(g => g.Count() > 1).Select(g => g.Key),
+                StringComparer.Ordinal);
+            Func<Work, string> formatWorkLabel = w => duplicateTitles.Contains(w.Title)
+                ? w.Title + " (" + w.StartDate.ToString("dd/MM/yyyy") + " · " + w.Id.Substring(0, 6) + ")"
+                : w.Title;
+            var workByLabel = works.ToDictionary(formatWorkLabel, w => w, StringComparer.Ordinal);
 
             var e = new Editor
             {
+                Section = "TRAZAL / PRESUPUESTO",
                 Title = existing == null ? "Agregar concepto" : "Editar concepto",
-                Help = "El precio unitario se captura sin IVA y las fechas planeadas deben quedar dentro del rango de la obra (" + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ")."
+                Help = "El precio unitario se captura sin IVA y las fechas planeadas deben quedar dentro del rango de la obra (" + targetWork.StartDate.ToString("dd/MM/yyyy") + " – " + targetWork.EndDate.ToString("dd/MM/yyyy") + ")."
             };
+
+            Field obraField = null;
+            if (existing == null && allowWorkSwitch && works.Count > 1)
+                obraField = e.Add("obra", "Obra *", formatWorkLabel(targetWork), choices: workByLabel.Keys.ToArray(), placeholder: "Selecciona una obra");
+
             e.Add("code", "Clave *", existing?.Code ?? "", help: "Única dentro de esta obra.", max: 40, placeholder: "Ej. PRE-001");
             e.Add("description", "Trabajo a realizar / descripción *", existing?.Description ?? "", max: 500, placeholder: "Describe el trabajo, materiales y alcances...", isMultiline: true);
             e.Add("unit", "Unidad *", existing?.Unit ?? "", max: 30, placeholder: "Ej. m², m³, ml, pza, kg, lote");
@@ -474,13 +516,37 @@ namespace Trazal.Desktop
                 max: 20,
                 placeholder: "Ej. 250.00",
                 detailHelp: "Captura el precio unitario antes de IVA usando punto decimal (hasta 4 decimales). El importe del concepto (Cantidad × Precio) se redondea a centavos.");
-            e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? work.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? work.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                help: "Periodo de la obra: " + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy") + ".");
-            foreach (var field in e.Fields.Where(item => item.Key == "start" || item.Key == "end"))
+            var startField = e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? targetWork.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var endField = e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? targetWork.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                help: "Periodo de la obra: " + targetWork.StartDate.ToString("dd/MM/yyyy") + " – " + targetWork.EndDate.ToString("dd/MM/yyyy") + ".");
+
+            Action<Work> applyWorkBounds = w =>
             {
-                field.DateMinimum = work.StartDate;
-                field.DateMaximum = work.EndDate;
+                startField.DateMinimum = w.StartDate;
+                startField.DateMaximum = w.EndDate;
+                endField.DateMinimum = w.StartDate;
+                endField.DateMaximum = w.EndDate;
+                endField.Help = "Periodo de la obra: " + w.StartDate.ToString("dd/MM/yyyy") + " – " + w.EndDate.ToString("dd/MM/yyyy") + ".";
+            };
+            applyWorkBounds(targetWork);
+
+            Func<Work> getWork = () =>
+            {
+                if (obraField != null && workByLabel.TryGetValue(e.Value("obra"), out var chosen))
+                    return chosen;
+                return targetWork;
+            };
+
+            if (obraField != null)
+            {
+                obraField.PropertyChanged += (_, args) =>
+                {
+                    if (args.PropertyName != nameof(Field.Value)) return;
+                    var w = getWork();
+                    applyWorkBounds(w);
+                    startField.Value = w.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    endField.Value = w.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                };
             }
 
             Action updateCalculatedAmount = () =>
@@ -498,35 +564,46 @@ namespace Trazal.Desktop
 
             Func<Concept> read = () =>
             {
-                var code = e.Value("code");
+                var w = getWork();
+                if (store.IsFrozen(w.Id))
+                    throw new ArgumentException("El programa de «" + w.Title + "» ya está fijado y su catálogo está protegido.");
+                var currentConcepts = store.GetConcepts(w.Id);
+                if (existing == null && currentConcepts.Count >= 2000)
+                    throw new ArgumentException("No se pueden registrar más de 2,000 conceptos en esta obra.");
+
+                var code = e.Value("code").Trim();
                 if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("Escribe la clave del concepto para continuar.");
-                if (existingCodes.Contains(code)) throw new ArgumentException("La clave «" + code + "» ya existe en esta obra.");
+                if (currentConcepts.Any(item => (existing == null || item.Id != existing.Id) && string.Equals(item.Code.Trim(), code, StringComparison.OrdinalIgnoreCase)))
+                    throw new ArgumentException("La clave «" + code + "» ya existe en esta obra.");
                 if (string.IsNullOrWhiteSpace(e.Value("description"))) throw new ArgumentException("Escribe la descripción del concepto para continuar.");
                 if (string.IsNullOrWhiteSpace(e.Value("unit"))) throw new ArgumentException("Indica la unidad de medida (ej. m², ml, pza).");
 
                 var c = new Concept
                 {
                     Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
-                    WorkId = work.Id,
+                    WorkId = w.Id,
                     Code = code,
-                    Description = e.Value("description"),
-                    Unit = e.Value("unit"),
+                    Description = e.Value("description").Trim(),
+                    Unit = e.Value("unit").Trim(),
                     Quantity = Parse(e.Value("quantity"), "la cantidad"),
                     UnitPrice = Parse(e.Value("price"), "el precio unitario"),
                     PlannedStartDate = ReadDate(e, "start"),
                     PlannedEndDate = ReadDate(e, "end")
                 };
                 c.Validate();
-                Rules.ValidateConceptRange(work, c);
+                Rules.ValidateConceptRange(w, c);
+                if (existing != null)
+                    store.ValidateConceptDraftCompatibility(c);
                 return c;
             };
             e.Configure(() => read(), () =>
             {
-                store.SaveConcept(read());
+                var saved = read();
+                var w = getWork();
+                store.SaveConcept(saved);
                 Dialog = null;
-                if (afterSave == null) OpenWork(work);
-                else afterSave();
-                Status = "Concepto guardado. Presupuesto actualizado.";
+                afterSave?.Invoke(w);
+                Status = existing == null ? "Concepto guardado. Presupuesto actualizado." : "Concepto actualizado en el presupuesto.";
             }, () => Dialog = null, existing != null);
             Dialog = e;
         }
@@ -536,11 +613,15 @@ namespace Trazal.Desktop
             Page = new ExpensesViewModel(this, work, store.GetExpenses(work.Id), budgetSubtotal);
             Location = "Mi obra / Gastos";
         });
-        public void EditExpense(Work work, Expense existing) => EditMovement(work, existing, false, () => OpenExpenses(work));
+        public void EditExpense(Work work, Expense existing) => EditExpense(work, existing, () => OpenExpenses(work));
 
-        public void EditIncome(Work work, Income existing, Action refresh) => EditMovement(work, existing, true, refresh);
+        public void EditExpense(Work work, Expense existing, Action refresh, DateTime? defaultDate = null)
+            => EditMovement(work, existing, false, refresh, defaultDate);
 
-        private void EditMovement(Work work, Movement existing, bool income, Action refresh)
+        public void EditIncome(Work work, Income existing, Action refresh, DateTime? defaultDate = null)
+            => EditMovement(work, existing, true, refresh, defaultDate);
+
+        private void EditMovement(Work work, Movement existing, bool income, Action refresh, DateTime? defaultDate = null)
         {
             var expense = existing as Expense;
             var e = new Editor
@@ -549,7 +630,7 @@ namespace Trazal.Desktop
                 Title = income ? (existing == null ? "Registrar ingreso" : "Editar ingreso") : existing == null ? "Registrar gasto" : "Editar gasto",
                 Help = income ? "Indica el cobro recibido sin IVA. En estimaciones descuenta el anticipo amortizado. No se modifica el avance." : "Gastos independientes del presupuesto. Captura el importe sin IVA y su tasa por separado; 0 si no corresponde. Estos registros no modifican los conceptos ni el avance."
             };
-            e.Add("date", "Fecha *", (existing?.Date ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), max: 10);
+            e.Add("date", "Fecha *", (existing?.Date ?? defaultDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), max: 10);
             Func<string> selectedCategory;
             if (income)
             {
@@ -560,22 +641,35 @@ namespace Trazal.Desktop
             {
                 var group = e.Add("group", "Clasificación del gasto *", expense?.Group ?? "", choices: Expense.Classifications,
                     help: "Selecciona la clasificación para ver los rubros disponibles.",
-                    detailHelp: "Costo directo incluye materiales, mano de obra y equipo. Para gastos indirectos elige la oficina central o la de campo. Usa Por clasificar si todavía no conoces el destino.");
-                Func<string[]> options = () => Expense.CategoriesFor(group.Value);
-                var category = e.Add("category", "Rubro *", expense?.Rubric ?? "",
-                    choices: options().Select(Expense.RubricOf).ToArray(), placeholder: "Selecciona un rubro");
+                    detailHelp: "Costo directo incluye materiales, mano de obra, maquinaria, equipo y subcontratos. Para gastos indirectos elige oficina central o de campo. Usa Por clasificar solo si todavía no conoces el destino.");
+                var category = e.Add("category", "Rubro *", expense?.BaseRubric ?? "",
+                    choices: Expense.RubricsFor(group.Value), placeholder: "Selecciona un rubro");
+                var bond = e.Add("bond", "Tipo de seguro o fianza *", expense?.BondType ?? "",
+                    choices: Expense.BondTypes, placeholder: "Selecciona el tipo de seguro o fianza",
+                    help: "Distingue fianzas de anticipo, cumplimiento, endosos/vicios ocultos o penalizaciones por incumplimiento.");
+
+                Action syncBondVisibility = () =>
+                {
+                    bool needsBond = (group.Value == Expense.CentralCost || group.Value == Expense.FieldCost) && category.Value == Expense.BondsRubric;
+                    bond.IsVisible = needsBond;
+                    if (!needsBond && !string.IsNullOrEmpty(bond.Value))
+                        bond.Value = "";
+                };
+                syncBondVisibility();
+
                 group.PropertyChanged += (_, args) =>
                 {
                     if (args.PropertyName != nameof(Field.Value)) return;
                     category.Value = "";
-                    category.Choices = options().Select(Expense.RubricOf).ToArray();
+                    category.Choices = Expense.RubricsFor(group.Value);
+                    syncBondVisibility();
                 };
-                selectedCategory = () =>
+                category.PropertyChanged += (_, args) =>
                 {
-                    if (!Expense.Classifications.Contains(group.Value)) throw new ArgumentException("Elige la clasificación del gasto.");
-                    return options().SingleOrDefault(c => Expense.RubricOf(c) == category.Value)
-                        ?? throw new ArgumentException("Selecciona un rubro de la clasificación elegida.");
+                    if (args.PropertyName != nameof(Field.Value)) return;
+                    syncBondVisibility();
                 };
+                selectedCategory = () => Expense.ComposeCategory(group.Value, category.Value, bond.Value);
             }
             e.Add("description", income ? "Descripción y referencia del cobro *" : "Descripción del gasto *", existing?.Description ?? "", max: 500, placeholder: income ? "Ej. Estimación 02, transferencia" : "Ej. Compra de cemento gris, factura F-104", isMultiline: true);
             var amountField = e.Add("amount", "Importe sin IVA (MXN) *", existing?.Amount.ToString("0.00", CultureInfo.InvariantCulture) ?? "",

@@ -201,6 +201,8 @@ PRAGMA user_version=4;",legacyId,cid,d1,d2));
             try
             {
                 var a=ReportFixture(Path.Combine(folder,"http-a"),true);var b=new LocalStore(Path.Combine(folder,"http-b.db"));
+                var aw=a.GetWorks().Single();
+                a.SaveExpense(new Expense{WorkId=aw.Id,Date=aw.StartDate,Category="Central · Seguros y fianzas · Fianza de cumplimiento",Description="Fianza E2E",Amount=125m,Vat=16m});
                 using(var remote=new CloudClient(origin,_=>Task.FromResult("integration-test"),true))
                 {
                     var first=new SyncEngine(a,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult();Equal(1,first.Uploaded);

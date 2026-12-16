@@ -139,6 +139,7 @@
             <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
               <Button Content="Programa" Command="{Binding Program}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
               <Button Content="Avances" Command="{Binding Progress}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
+              <Button Content="Flujo" Command="{Binding CashFlow}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
               <Button Content="Gastos" Command="{Binding Expenses}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,0,2"/>
             </WrapPanel>
             <WrapPanel VerticalAlignment="Center">
@@ -148,7 +149,7 @@
               </StackPanel>
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
                 <TextBlock Text="Corte:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-                <DatePicker SelectedDate="{Binding Cut}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="158" MinHeight="38" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/>
+                <DatePicker SelectedDate="{Binding Cut}" Width="158" MinHeight="38" IsEnabled="{Binding HasWork}" AutomationProperties.Name="Fecha de corte de Curva S"/>
               </StackPanel>
             </WrapPanel>
           </DockPanel>
@@ -336,7 +337,7 @@
       </Style.Triggers>
     </Style>
     <DataTemplate DataType="{x:Type vm:Field}">
-      <StackPanel Margin="0,0,0,18">
+      <StackPanel Margin="0,0,0,18" Visibility="{Binding IsVisible,Converter={StaticResource BoolVisibility}}">
         <DockPanel Margin="0,0,0,8">
           <TextBlock DockPanel.Dock="Right" Text="{Binding CounterText}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding HasCounter,Converter={StaticResource BoolVisibility}}" />
           <WrapPanel>
@@ -554,6 +555,7 @@
       <StackPanel Margin="28,18,28,26">
         <DockPanel Margin="0,0,0,12">
           <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+            <Button Content="Flujo de efectivo" Command="{Binding CashFlow}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
             <Button Content="Volver al presupuesto" Command="{Binding Budget}" MinHeight="40" Padding="14,8" Margin="0,2,10,2"/>
             <Button Command="{Binding Add}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Registrar gasto">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -699,6 +701,7 @@
             <Button Content="Presupuesto" Style="{StaticResource ModuleTab}" Tag="True" Margin="0,2,8,2"/>
             <Button Content="Programa de obra" Command="{Binding Program}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
             <Button Content="Avance real" Command="{Binding Progress}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
+            <Button Content="Flujo de efectivo" Command="{Binding CashFlow}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
             <Button Content="Gastos de la obra" Command="{Binding Expenses}" Style="{StaticResource ModuleTab}" Margin="0,2,8,2"/>
             <Button Content="Curva S y reportes" Command="{Binding Performance}" Style="{StaticResource ModuleTab}" Margin="0,2,0,2"/>
           </WrapPanel>
