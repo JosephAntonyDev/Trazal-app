@@ -290,6 +290,16 @@
 
         <Grid>
           <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer.Style>
+              <Style TargetType="ScrollViewer">
+                <Setter Property="Visibility" Value="Visible"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding EmptyHistory}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </ScrollViewer.Style>
             <ItemsControl ItemsSource="{Binding HistoryEntries}" Margin="12,4">
               <ItemsControl.Style>
                 <Style TargetType="ItemsControl">

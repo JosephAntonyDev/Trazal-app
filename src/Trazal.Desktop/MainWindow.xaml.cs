@@ -10,6 +10,10 @@ namespace Trazal.Desktop
     public partial class MainWindow : Window
     {
         private IInputElement previousFocus;
+        static MainWindow()
+        {
+            ScrollChaining.Register();
+        }
         public MainWindow()
         {
             InitializeComponent();
