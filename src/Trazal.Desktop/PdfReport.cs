@@ -61,8 +61,13 @@ namespace Trazal.Desktop
             public void Create()
             {
                 NewPage("Curva S y desempeño");var p=report.Performance;
-                var values=new[]{p.Planned,p.Earned,p.Spent};var labels=new[]{"Programa (PV)","Ejecutado (EV)","Gastos (AC)"};
-                for(int i=0;i<3;i++){double x=32+i*(width/3);Text(labels[i],normal,muted,x,y);Text(Money(values[i]),heading,ink,x,y+19);}
+                var labels=new[]{report.Frozen?"Programa (PV)":"Borrador (PV)","Ejecutado (EV)","Gastos (AC)"};
+                var displays=new[]{
+                    report.Frozen?Money(p.Planned):"Sin línea base",
+                    report.Frozen&&p.HasProgress?Money(p.Earned):"Sin avances",
+                    Money(p.Spent)
+                };
+                for(int i=0;i<3;i++){double x=32+i*(width/3);Text(labels[i],normal,muted,x,y);Text(displays[i],heading,ink,x,y+19);}
                 y+=60;Text("SPI: "+(report.Frozen?PerformanceViewModel.Ratio(p.Spi):"Sin línea base")+"     CPI orientativo: "+(report.Frozen?PerformanceViewModel.Ratio(p.Cpi):"Sin línea base")+"     Importes sin IVA",bold,ink,32,y);y+=28;
                 Chart(32,y,width,205);y+=218;
                 Paragraph(WorkReport.Method,small,muted,32,y,width);
@@ -95,11 +100,17 @@ namespace Trazal.Desktop
                 for(int i=0;i<=3;i++){var d=first.AddDays(span*i/3);Text(d.ToString("dd/MM/yy"),small,muted,x(d)-20,y0+ph+8);}
                 var colors=new[]{XColor.FromArgb(65,151,201),XColor.FromArgb(125,132,138),XColor.FromArgb(222,99,84)};
                 var getters=new Func<CurvePoint,decimal?>[]{v=>v.Planned,v=>v.Earned,v=>v.Spent};
+                var legendLabels=new[]{report.Frozen?"Programa fijo":"Programa (borrador)","Ejecutado acumulado","Gastos acumulados"};
+                var enabled=new[]{report.Frozen&&p.HasProgram,report.Frozen&&p.HasProgress,p.HasExpenses};
                 for(int j=0;j<3;j++)
                 {
-                    var pen=new XPen(colors[j],1.8){DashStyle=j==0?XDashStyle.Solid:j==1?XDashStyle.Dash:XDashStyle.Dot};CurvePoint previous=null;
-                    foreach(var row in p.Points){var v=getters[j](row);if(!v.HasValue)break;if(previous!=null){double prevY=yy(getters[j](previous).Value);g.DrawLine(pen,x(previous.Date),prevY,x(row.Date),prevY);g.DrawLine(pen,x(row.Date),prevY,x(row.Date),yy(v.Value));}previous=row;}
-                    g.DrawLine(pen,left+j*200,top+h-8,left+j*200+23,top+h-8);Text(new[]{"Programa fijo","Ejecutado acumulado","Gastos acumulados"}[j],small,muted,left+j*200+30,top+h-15);
+                    var pen=new XPen(colors[j],1.8){DashStyle=j==0?XDashStyle.Solid:j==1?XDashStyle.Dash:XDashStyle.Dot};
+                    if(enabled[j])
+                    {
+                        CurvePoint previous=null;
+                        foreach(var row in p.Points){var v=getters[j](row);if(!v.HasValue)break;if(previous!=null){double prevY=yy(getters[j](previous).Value);g.DrawLine(pen,x(previous.Date),prevY,x(row.Date),prevY);g.DrawLine(pen,x(row.Date),prevY,x(row.Date),yy(v.Value));}previous=row;}
+                    }
+                    g.DrawLine(pen,left+j*200,top+h-8,left+j*200+23,top+h-8);Text(legendLabels[j],small,muted,left+j*200+30,top+h-15);
                 }
                 g.DrawLine(new XPen(XColors.Gray,0.8){DashStyle=XDashStyle.Dash},x(p.Cut),y0,x(p.Cut),y0+ph);
             }

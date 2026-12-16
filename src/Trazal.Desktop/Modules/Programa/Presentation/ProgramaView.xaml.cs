@@ -127,6 +127,7 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
     public sealed class ProgramDayBrushConverter : IValueConverter
     {
         private static readonly Brush PlannedBrush = CreateBrush(255, 193, 7);
+        private static readonly Brush MoneyOnlyBrush = CreateBrush(181, 224, 247);
         private static readonly Brush ProgressBrush = CreateBrush(220, 53, 69);
         private readonly DateTime date;
         private readonly bool progress;
@@ -137,7 +138,12 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
         {
             var row = value as ProgramRow;
             if (row == null) return Brushes.Transparent;
-            if (!progress) return row.PlannedQuantityOn(date) > 0 ? PlannedBrush : Brushes.Transparent;
+            if (!progress)
+            {
+                if (row.PlannedQuantityOn(date) > 0) return PlannedBrush;
+                if (row.HasIndependentMoney && row.PlannedAmountOn(date) > 0) return MoneyOnlyBrush;
+                return Brushes.Transparent;
+            }
 
             switch (row.ProgressStateOn(date))
             {
@@ -171,7 +177,9 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
             var row = value as ProgramRow;
             if (row == null) return "";
             var quantity = row.PlannedQuantityOn(date);
-            return quantity > 0 ? quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX")) : "";
+            if (quantity > 0) return quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX"));
+            if (row.HasIndependentMoney && row.PlannedAmountOn(date) > 0) return "$";
+            return "";
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
@@ -196,14 +204,19 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
                 {
                     case TimelineCellState.NoProgress: return label + " · sin registro de avance";
                     case TimelineCellState.ProgressRecorded: return label + " · avance registrado";
-                    default: return label + " · fuera del periodo de la obra";
+                    default: return label + " · fuera del periodo planeado de la obra";
                 }
             }
 
             var quantity = row.PlannedQuantityOn(date);
-            return quantity > 0
-                ? label + " · " + quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + row.Unit + " planeados"
-                : label + " · sin cantidad planeada";
+            var amount = row.PlannedAmountOn(date);
+            if (quantity > 0 && amount > 0)
+                return label + " · " + quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + row.Unit + " · " + ShellViewModel.Money(amount) + " sin IVA";
+            if (quantity > 0)
+                return label + " · " + quantity.ToString("0.####", CultureInfo.GetCultureInfo("es-MX")) + " " + row.Unit + " planeados";
+            if (amount > 0)
+                return label + " · Importe programado: " + ShellViewModel.Money(amount) + " sin IVA";
+            return label + " · sin cantidad ni importe planeado";
         }
 
         public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)

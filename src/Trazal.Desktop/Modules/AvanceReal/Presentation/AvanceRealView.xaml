@@ -6,6 +6,9 @@
 
     <DockPanel Margin="0,0,0,12">
       <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+        <Button Content="Programa" Command="{Binding ProgramCommand}" Margin="0,2,8,2" AutomationProperties.Name="Ver programa de obra"/>
+        <Button Content="Presupuesto" Command="{Binding BudgetCommand}" Margin="0,2,8,2" AutomationProperties.Name="Ver presupuesto"/>
+        <Button Content="Curva S" Command="{Binding CurveCommand}" Margin="0,2,10,2" AutomationProperties.Name="Ver Curva S"/>
         <Button Command="{Binding EditWorkCommand}" Margin="0,2,10,2" AutomationProperties.Name="Editar obra">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Path Style="{StaticResource IconPath}" Data="{StaticResource IconEdit}" Width="15" Height="15" Margin="0,0,8,0" />
@@ -34,7 +37,7 @@
         <WrapPanel VerticalAlignment="Center">
           <WrapPanel VerticalAlignment="Center" Margin="0,2,18,2" Visibility="{Binding HasMultipleWorks, Converter={StaticResource BoolVisibility}}">
             <TextBlock Text="Obra:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Muted}" FontSize="14"/>
-            <ComboBox ItemsSource="{Binding WorkTitles}" SelectedItem="{Binding WorkFilter}" MinWidth="230" MaxWidth="360" MinHeight="40" HorizontalAlignment="Left" AutomationProperties.Name="Seleccionar obra"/>
+            <ComboBox ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork, Mode=TwoWay}" DisplayMemberPath="Title" MinWidth="230" MaxWidth="360" MinHeight="40" HorizontalAlignment="Left" AutomationProperties.Name="Seleccionar obra"/>
           </WrapPanel>
           <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,2,16,2"
                   Visibility="{Binding HasSingleWork, Converter={StaticResource BoolVisibility}}">
@@ -42,7 +45,7 @@
           </Border>
           <WrapPanel VerticalAlignment="Center" Margin="0,2,16,2">
             <TextBlock Text="Fecha de corte:" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-            <DatePicker SelectedDate="{Binding CutDate}" DisplayDateStart="{Binding SelectedWork.StartDate}" DisplayDateEnd="{Binding SelectedWork.EndDate}" Width="168" MinHeight="40" AutomationProperties.Name="Fecha de corte"/>
+            <DatePicker SelectedDate="{Binding CutDate}" Width="168" MinHeight="40" AutomationProperties.Name="Fecha de corte"/>
           </WrapPanel>
           <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                   CornerRadius="6" Padding="10,7" VerticalAlignment="Center" Margin="0,2,0,2">
@@ -161,6 +164,9 @@
                 </DataGridTemplateColumn.CellTemplate>
               </DataGridTemplateColumn>
 
+              <DataGridTextColumn Header="Cant. plan" Binding="{Binding PlannedQuantity,StringFormat={}{0:#,##0.####}}" Width="105" ElementStyle="{StaticResource GridNumber}"/>
+              <DataGridTextColumn Header="Programado" Binding="{Binding PlannedAmount,StringFormat={}{0:C2}}" Width="135" ElementStyle="{StaticResource GridNumber}"/>
+              <DataGridTextColumn Header="Real − plan" Binding="{Binding Difference,StringFormat={}{0:C2}}" Width="128" ElementStyle="{StaticResource GridNumber}"/>
               <DataGridTemplateColumn Header="Valor ejecutado" Width="1.2*" MinWidth="145" HeaderStyle="{StaticResource RightColumnHeader}">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>

@@ -1,5 +1,8 @@
 using System.Windows.Input;
+using Trazal.Core;
+using Trazal.Desktop.Modules.AvanceReal.Presentation;
 using Trazal.Desktop.Modules.FlujoEfectivo.Presentation;
+using Trazal.Desktop.Modules.Presupuesto.Presentation;
 
 namespace Trazal.Desktop
 {
@@ -10,13 +13,21 @@ namespace Trazal.Desktop
 
         internal void ConfigureFlujoEfectivo()
         {
-            ShowFlujoEfectivo = new ActionCommand(_ => Safe(OpenFlujo));
+            ShowFlujoEfectivo = new ActionCommand(_ => Safe(() => OpenFlujo()));
         }
 
-        private void OpenFlujo()
+        public void OpenFlujo(Work work = null)
         {
-            Page = new FlujoViewModel(this, store);
-            Location = "Gastos al corte";
+            var selected = work
+                ?? (Page as WorkViewModel)?.Work
+                ?? (Page as ExpensesViewModel)?.Work
+                ?? (Page as ProgramViewModel)?.Work
+                ?? (Page as AvanceRealViewModel)?.SelectedWork
+                ?? (Page as PerformanceViewModel)?.SelectedWork
+                ?? (Page as BudgetViewModel)?.SelectedWork
+                ?? (Page as FlujoViewModel)?.SelectedWork;
+            Page = new FlujoViewModel(this, store, selected);
+            Location = "Flujo de efectivo";
         }
     }
 }

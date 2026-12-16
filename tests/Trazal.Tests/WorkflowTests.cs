@@ -82,7 +82,7 @@ namespace Trazal.Tests
                 var shell=new ShellViewModel(db);shell.OpenProgram(w,true,b.Id);var view=(ProgramViewModel)shell.Page;shell.RecordProgress(view);var form=shell.Dialog;form.Fields.Single(f=>f.Key=="mode").Value="Porcentaje adicional";var q=form.Fields.Single(f=>f.Key=="quantity");q.Value="100.01";Equal(false,form.Save.CanExecute(null));q.Value="33.3333";Equal(true,form.Save.CanExecute(null));form.Save.Execute(null);Equal(0.999999m,db.GetProgress(w.Id).Single(p=>p.ConceptId==b.Id).Quantity);Equal(103m,db.GetPlan(w.Id).Sum(d=>d.Quantity));
             });
             var multiCutStore=new LocalStore(Path.Combine(folder,"multiple-workflow-cuts.db"));
-            var multiCutStart=DateTime.Today.AddDays(-3);
+            var multiCutStart=DateTime.Today.AddDays(-5);
             var multiCutEnd=DateTime.Today.AddDays(2);
             var multiCutWork=new Work{Title="Cortes sucesivos",Type=Work.Types[0],StartDate=multiCutStart,EndDate=multiCutEnd};
             multiCutStore.SaveWork(multiCutWork);
@@ -92,15 +92,13 @@ namespace Trazal.Tests
             multiCutStore.SaveConcept(multiCutConcept);
             multiCutStore.SavePlan(multiCutWork.Id,multiCutConcept.Id,Scheduling.Distribute(multiCutConcept,multiCutStart,multiCutEnd));
             multiCutStore.FreezeProgram(multiCutWork.Id);
-            Check("Captura por obra conserva varios cortes hasta completar el concepto",()=>{
+            Check("Captura por obra conserva varios cortes hasta completar el concepto y bloquea mañana",()=>{
                 var shell=new ShellViewModel(multiCutStore);
                 shell.OpenProgram(multiCutWork,true,multiCutConcept.Id,multiCutStart);
                 shell.RecordProgress((ProgramViewModel)shell.Page);
                 var first=shell.Dialog;
                 Equal(multiCutStart.ToString("yyyy-MM-dd"),first.Fields.Single(field=>field.Key=="date").Value);
-                Equal(multiCutStart,first.Fields.Single(field=>field.Key=="date").DateMinimum.Value);
-                Equal(multiCutEnd,first.Fields.Single(field=>field.Key=="date").DateMaximum.Value);
-                Equal(true,first.Fields.Single(field=>field.Key=="date").Help.Contains("periodo de la obra"));
+                Equal(DateTime.Today,first.Fields.Single(field=>field.Key=="date").DateMaximum.Value);
                 first.Fields.Single(field=>field.Key=="mode").Value="Porcentaje adicional";
                 first.Fields.Single(field=>field.Key=="quantity").Value="10";
                 first.Fields.Single(field=>field.Key=="date").Value=multiCutStart.AddDays(1).ToString("yyyy-MM-dd");

@@ -21,7 +21,10 @@ namespace Trazal.Desktop
         public string Unit { get; set; }
         public string Quantity { get; set; }
         public string Price { get; set; }
-        public string Error { get; set; }
+        private string baseError = "";
+        private string error = "";
+        public string BaseError { get => baseError; set => baseError = value ?? ""; }
+        public string Error { get => error; set => Set(ref error, value ?? ""); }
         public Concept Concept { get; set; }
     }
     public sealed class ImportColumn : Observable
@@ -61,6 +64,7 @@ namespace Trazal.Desktop
         public string Summary=>Rows.Count==0 ? "Prepara la vista previa para revisar las filas." : Rows.Count(r=>r.Include)+" seleccionadas · "+Rows.Count(r=>!r.Include)+" omitidas · "+Rows.Count(r=>r.Include&&r.Error!="")+" con errores · Subtotal válido: "+ShellViewModel.Money(Rows.Where(r=>r.Include&&r.Error=="").Sum(r=>r.Concept.Amount));
         public string PreviewBlockingReason=>busy?"":PreviewValidationError();
         public bool HasPreviewBlockingReason=>!string.IsNullOrEmpty(PreviewBlockingReason);
+        private int existingConceptCount;
         public string ImportBlockingReason
         {
             get
@@ -69,6 +73,7 @@ namespace Trazal.Desktop
                 if(Rows.Count==0)return Sheet!=null&&!HasPreviewBlockingReason?"Pulsa «Preparar vista previa» para revisar las filas antes de importar.":"";
                 var selectedCount=Rows.Count(r=>r.Include);
                 if(selectedCount==0)return "Marca al menos una fila en la columna «Incluir» para habilitar «Importar selección».";
+                if(existingConceptCount + selectedCount > 2000)return "La selección supera el límite máximo de 2,000 conceptos por obra.";
                 var invalidCount=Rows.Count(r=>r.Include&&!string.IsNullOrEmpty(r.Error));
                 if(invalidCount>0)return (invalidCount==1?"Hay 1 fila seleccionada con error. ":"Hay "+invalidCount+" filas seleccionadas con errores. ")+"Desmárcalas en «Incluir» o corrige el archivo Excel.";
                 return Reviewed?"":"Marca la casilla de confirmación para habilitar «Importar selección».";
@@ -84,7 +89,7 @@ namespace Trazal.Desktop
             this.shell=shell;this.store=store;this.work=work;
             Choose=new ActionCommand(async _=>await ChooseFile(),_=>!busy);
             Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&string.IsNullOrEmpty(PreviewValidationError()));
-            Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&Rows.Any(r=>r.Include)&&Rows.All(r=>!r.Include||r.Error==""));
+            Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&Rows.Any(r=>r.Include)&&existingConceptCount+Rows.Count(r=>r.Include)<=2000&&Rows.All(r=>!r.Include||r.Error==""));
             Back=new ActionCommand(_=>shell.OpenWork(work),_=>!busy);
         }
         private string PreviewValidationError()
@@ -152,21 +157,41 @@ namespace Trazal.Desktop
                 if(Sheet==null||!int.TryParse(Header,out h)||h<1||h>Sheet.Rows.Count||!int.TryParse(First,out from)||!int.TryParse(Last,out to)||from<1||to<from||to>Sheet.Rows.Count)throw new ArgumentException("Revisa la fila del encabezado y la primera y última fila de datos.");
                 var cols=Columns.Select(c=>c.Index).ToArray();
                 if(cols.Length!=5||cols.Any(c=>c<0)||cols.Distinct().Count()!=5)throw new ArgumentException("Selecciona cinco columnas distintas.");
-                var existing=new HashSet<string>(store.GetConcepts(work.Id).Select(c=>c.Code),StringComparer.OrdinalIgnoreCase);
+                var existingList=store.GetConcepts(work.Id);
+                existingConceptCount=existingList.Count;
+                var existing=new HashSet<string>(existingList.Select(c=>c.Code.Trim()),StringComparer.OrdinalIgnoreCase);
                 for(int i=from-1;i<to;i++)
                 {
                     if(Sheet.Rows[i].All(string.IsNullOrWhiteSpace))continue;
                     var row=new ImportRow{Row=i+1,Code=Sheet.Cell(i,cols[0]),Description=Sheet.Cell(i,cols[1]),Unit=Sheet.Cell(i,cols[2]),Quantity=Sheet.Cell(i,cols[3]),Price=Sheet.Cell(i+(PriceNextRow?1:0),cols[4]),Error=""};
                     row.Include=!string.IsNullOrWhiteSpace(row.Code);
-                    try{row.Concept=ExcelCatalog.Parse(Sheet,i,cols,PriceNextRow,work.Id);row.Concept.PlannedStartDate=work.StartDate;row.Concept.PlannedEndDate=work.EndDate;if(existing.Contains(row.Code))row.Error="La clave ya existe en esta obra.";}
-                    catch(ArgumentException ex){row.Error=ex.Message;}
-                    row.PropertyChanged+=(_,__)=>{Reviewed=false;Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();};Rows.Add(row);
+                    try{row.Concept=ExcelCatalog.Parse(Sheet,i,cols,PriceNextRow,work.Id);row.Concept.PlannedStartDate=work.StartDate;row.Concept.PlannedEndDate=work.EndDate;if(existing.Contains((row.Code??"").Trim()))row.BaseError="La clave ya existe en esta obra.";}
+                    catch(ArgumentException ex){row.BaseError=ex.Message;}
+                    row.Error=row.BaseError;
+                    row.PropertyChanged+=(_,args)=>{if(args.PropertyName!=nameof(ImportRow.Include))return;Reviewed=false;RefreshDuplicateErrors();Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();};Rows.Add(row);
                 }
-                foreach(var group in Rows.Where(r=>!string.IsNullOrWhiteSpace(r.Code)).GroupBy(r=>r.Code,StringComparer.OrdinalIgnoreCase).Where(g=>g.Count()>1))
-                    foreach(var row in group)row.Error="Clave repetida en el archivo. Corrige el Excel antes de importar.";
+                RefreshDuplicateErrors();
                 Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();
             }
             catch(Exception ex){Error=ex.Message;}
+        }
+        private void RefreshDuplicateErrors()
+        {
+            var duplicateKeys=new HashSet<string>(
+                Rows.Where(r=>r.Include&&!string.IsNullOrWhiteSpace(r.Code))
+                    .GroupBy(r=>r.Code.Trim(),StringComparer.OrdinalIgnoreCase)
+                    .Where(g=>g.Count()>1)
+                    .Select(g=>g.Key),
+                StringComparer.OrdinalIgnoreCase);
+            foreach(var row in Rows)
+            {
+                var nextError=!string.IsNullOrEmpty(row.BaseError)
+                    ? row.BaseError
+                    : (row.Include && !string.IsNullOrWhiteSpace(row.Code) && duplicateKeys.Contains(row.Code.Trim())
+                        ? "Clave repetida en la selección. Desmarca una de las filas duplicadas o corrige el Excel."
+                        : "");
+                if(row.Error!=nextError){row.Error=nextError;}
+            }
         }
         private void Save()
         {
