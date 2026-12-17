@@ -24,6 +24,7 @@ namespace Trazal.Desktop
             Width = System.Math.Min(Width, area.Width);
             Height = System.Math.Min(Height, area.Height);
             SizeChanged += (_, __) => UpdateAdaptiveLayout(ActualWidth);
+            Loaded += (_, __) => UpdateAdaptiveLayout(ActualWidth);
             DataContextChanged += (_, e) => { if (e.OldValue is ShellViewModel old) { old.PropertyChanged -= OnChanged; old.Dispose(); } if (e.NewValue is ShellViewModel next) next.PropertyChanged += OnChanged; };
             Closed += (_, __) => (DataContext as ShellViewModel)?.Dispose();
             Closing += (_, e) => { if (DataContext is ShellViewModel shell && shell.IsBusy) e.Cancel = true; };
@@ -31,11 +32,15 @@ namespace Trazal.Desktop
         }
         private void UpdateAdaptiveLayout(double width)
         {
-            bool compact = width < 850;
+            if (width <= 0) return;
+            bool compact = width < 940;
             NavColumn.Width = new GridLength(compact ? 0 : 218);
             NavigationPane.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             CompactNavigation.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
-            WelcomeText.Visibility = width < 900 ? Visibility.Collapsed : Visibility.Visible;
+            WelcomeText.Visibility = width < 1040 ? Visibility.Collapsed : Visibility.Visible;
+            if (TopHeaderBorder != null) TopHeaderBorder.Padding = new Thickness(compact ? 18 : 28, 0, compact ? 18 : 28, 0);
+            if (StatusBarBorder != null) StatusBarBorder.Padding = new Thickness(compact ? 16 : 24, 0, compact ? 16 : 24, 0);
+            if (LocalModeText != null) LocalModeText.Visibility = width < 640 ? Visibility.Collapsed : Visibility.Visible;
         }
         private void Navigation_Click(object sender, RoutedEventArgs e)
         {

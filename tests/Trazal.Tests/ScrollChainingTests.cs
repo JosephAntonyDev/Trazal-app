@@ -368,6 +368,129 @@ namespace Trazal.Tests
                     shell.Dispose();
                 }
             });
+
+            Check("AdaptiveBar mantiene fila única en ancho amplio y apila sin aplastar textos en ancho reducido", () =>
+            {
+                var bar = new AdaptiveBar { MinimumPrimaryWidth = 260, Gap = 16, RowGap = 10 };
+                var title = new TextBlock { Text = "Flujo de efectivo y resultados operativos de la obra", FontSize = 28 };
+                var actions = new Border { Width = 320, Height = 40 };
+                bar.Children.Add(title);
+                bar.Children.Add(actions);
+
+                // Ancho amplio: caben lado a lado en la misma fila.
+                LayoutRoot(bar, 720, 200);
+                var actionsTopWide = actions.TranslatePoint(new Point(0, 0), bar);
+                if (actionsTopWide.X < 380 || actionsTopWide.Y > 40)
+                    throw new Exception("AdaptiveBar no colocó las acciones a la derecha en ancho amplio.");
+                if (title.ActualWidth < 260)
+                    throw new Exception("AdaptiveBar redujo el bloque principal por debajo de MinimumPrimaryWidth.");
+
+                // Ancho reducido: se apila a ancho completo sin aplastar el título.
+                LayoutRoot(bar, 460, 300);
+                var actionsTopNarrow = actions.TranslatePoint(new Point(0, 0), bar);
+                Equal(0d, actionsTopNarrow.X);
+                if (actionsTopNarrow.Y < title.ActualHeight)
+                    throw new Exception("AdaptiveBar no apiló el bloque secundario debajo del título en ancho estrecho.");
+                Equal(460d, title.ActualWidth);
+            });
+
+            Check("Responsividad en ventanas mínimas e intermedias evita recortes verticales, textos aplastados y modales colapsados", () =>
+            {
+                var store = new LocalStore(Path.Combine(folder, "responsive-views.db"));
+                var start = DateTime.Today.AddDays(-8);
+                var end = DateTime.Today;
+                var work = new Work
+                {
+                    Title = "Rehabilitación integral de pavimentación hidráulica norte",
+                    Type = Work.Types[0],
+                    StartDate = start,
+                    EndDate = end,
+                    Scope = "450 m² de concreto hidráulico y guarniciones",
+                    Vat = 16
+                };
+                var draftWork = new Work
+                {
+                    Title = "Construcción de colector pluvial sur",
+                    Type = Work.Types[1],
+                    StartDate = start,
+                    EndDate = end
+                };
+                store.SaveWork(work);
+                store.SaveWork(draftWork);
+                var concept = new Concept
+                {
+                    WorkId = work.Id,
+                    Code = "PRE-01",
+                    Description = "Trazo y nivelación topográfica",
+                    Unit = "m²",
+                    Quantity = 50,
+                    UnitPrice = 180,
+                    PlannedStartDate = start,
+                    PlannedEndDate = end
+                };
+                store.SaveConcept(concept);
+                store.SavePlan(work.Id, concept.Id, Scheduling.Distribute(concept, start, end));
+                store.FreezeProgram(work.Id);
+                store.SaveExpense(new Expense { WorkId = work.Id, Date = start.AddDays(1), Category = "Materiales", Description = "Cemento", Amount = 1200, Vat = 16 });
+
+                var shell = new ShellViewModel(store);
+                var window = new MainWindow { DataContext = shell };
+                var root = (UIElement)window.Content;
+                var viewport = (ScrollViewer)window.FindName("PageViewport");
+                var host = (PageViewportHost)viewport.Content;
+                var modalBounds = (FrameworkElement)window.FindName("ModalBounds");
+
+                try
+                {
+                    // 1. Importar catálogo y obra en borrador en ventana compacta (664x401 ~ 680x440): sin recorte vertical.
+                    shell.OpenImport(draftWork);
+                    var importVm = (ImportViewModel)shell.Page;
+                    var sheet = new CatalogSheet { Name = "Catálogo", Width = 5 };
+                    sheet.Rows.Add(new[] { "Clave", "Descripción", "Unidad", "Cantidad", "P. Unitario" });
+                    sheet.Rows.Add(new[] { "EX-01", "Excavación", "m³", "10", "" });
+                    importVm.LoadSheets(new List<CatalogSheet> { sheet });
+                    importVm.BuildPreview();
+                    LayoutRoot(root, 664, 401);
+                    var importChild = (FrameworkElement)VisualTreeHelper.GetChild(host, 0);
+                    importChild.Measure(new Size(host.ActualWidth, double.PositiveInfinity));
+                    if (importChild.DesiredSize.Height > host.ActualHeight + 2)
+                        throw new Exception("PageViewportHost recortó verticalmente la vista Importar catálogo.");
+
+                    shell.OpenWork(draftWork);
+                    LayoutRoot(root, 664, 401);
+                    var draftChild = (FrameworkElement)VisualTreeHelper.GetChild(host, 0);
+                    draftChild.Measure(new Size(host.ActualWidth, double.PositiveInfinity));
+                    if (draftChild.DesiredSize.Height > host.ActualHeight + 2)
+                        throw new Exception("PageViewportHost recortó el estado vacío del presupuesto de obra.");
+
+                    // 2. Flujo de efectivo en ancho compacto: encabezados nunca aplastados y marca de agua de fecha en una línea.
+                    shell.OpenFlujo(work);
+                    LayoutRoot(root, 664, 401);
+                    var pnlHeading = FindDescendant<TextBlock>(host, tb => tb.Text != null && tb.Text.StartsWith("Estado de pérdidas y ganancias"));
+                    if (pnlHeading == null || pnlHeading.ActualWidth < 240)
+                        throw new Exception("El encabezado de pérdidas y ganancias quedó aplastado en ancho compacto.");
+                    var dateWatermark = FindDescendant<TextBlock>(host, tb => tb.Text != null && tb.Text.IndexOf("fecha", StringComparison.OrdinalIgnoreCase) >= 0 && tb.FontSize <= 14);
+                    if (dateWatermark != null && dateWatermark.ActualHeight > 26)
+                        throw new Exception("La marca de agua del DatePicker se partió en varias líneas.");
+
+                    // 3. Modales en altura mínima (680x440): área de campos siempre visible y utilizable.
+                    shell.DeleteWork(draftWork);
+                    LayoutRoot(root, 664, 401);
+                    var deleteFieldsViewer = FindDescendant<ScrollViewer>(modalBounds);
+                    if (deleteFieldsViewer == null || deleteFieldsViewer.ActualHeight < 85)
+                        throw new Exception("El formulario modal de eliminación colapsó en altura mínima.");
+
+                    shell.EditWork(work);
+                    LayoutRoot(root, 664, 401);
+                    var editFieldsViewer = FindDescendant<ScrollViewer>(modalBounds);
+                    if (editFieldsViewer == null || editFieldsViewer.ActualHeight < 150)
+                        throw new Exception("El formulario modal de edición colapsó sus campos en altura mínima.");
+                }
+                finally
+                {
+                    shell.Dispose();
+                }
+            });
         }
     }
 }

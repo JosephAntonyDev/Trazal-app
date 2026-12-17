@@ -4,8 +4,16 @@
              xmlns:vm="clr-namespace:Trazal.Desktop">
   <StackPanel Margin="32,22,32,28">
 
-    <DockPanel Margin="0,0,0,12">
-      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+    <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="16" RowGap="10" Margin="0,0,0,12">
+      <StackPanel>
+        <TextBlock Text="{Binding ScopeHeader}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
+        <WrapPanel>
+          <TextBlock Text="Avance real" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/>
+          <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center"
+                  ToolTip="Captura el avance medido de la obra a la fecha de corte. Los cortes son acumulados por fecha y se comparan con el programa fijado."/>
+        </WrapPanel>
+      </StackPanel>
+      <WrapPanel VerticalAlignment="Center">
         <Button Content="Programa" Command="{Binding ProgramCommand}" Margin="0,2,8,2" AutomationProperties.Name="Ver programa de obra"/>
         <Button Content="Presupuesto" Command="{Binding BudgetCommand}" Margin="0,2,8,2" AutomationProperties.Name="Ver presupuesto"/>
         <Button Content="Curva S" Command="{Binding CurveCommand}" Margin="0,2,10,2" AutomationProperties.Name="Ver Curva S"/>
@@ -22,15 +30,7 @@
           </StackPanel>
         </Button>
       </WrapPanel>
-      <StackPanel>
-        <TextBlock Text="{Binding ScopeHeader}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
-        <WrapPanel>
-          <TextBlock Text="Avance real" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/>
-          <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center"
-                  ToolTip="Captura el avance medido de la obra a la fecha de corte. Los cortes son acumulados por fecha y se comparan con el programa fijado."/>
-        </WrapPanel>
-      </StackPanel>
-    </DockPanel>
+    </vm:AdaptiveBar>
 
     <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,14">
       <StackPanel>
@@ -57,17 +57,17 @@
       </StackPanel>
     </Border>
 
-    <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="210" Gap="14" Margin="0,0,0,14">
+    <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="235" Gap="14" Margin="0,0,0,14">
       <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,14">
         <StackPanel>
           <TextBlock Text="AVANCE FÍSICO GLOBAL AL CORTE" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
-          <StackPanel Orientation="Horizontal" Margin="0,6,0,6">
-            <TextBlock Text="{Binding GlobalPercentDisplay}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,0" TextWrapping="NoWrap"/>
-            <Grid Width="160" Height="9" VerticalAlignment="Center">
+          <WrapPanel Margin="0,6,0,4">
+            <TextBlock Text="{Binding GlobalPercentDisplay}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,4" TextWrapping="NoWrap"/>
+            <Grid Width="160" Height="9" VerticalAlignment="Center" Margin="0,2,0,4">
               <Border Background="{DynamicResource Line}" CornerRadius="4.5"/>
               <Border Background="#6C8056" CornerRadius="4.5" HorizontalAlignment="Left" Width="{Binding GlobalProgressBarWidth}"/>
             </Grid>
-          </StackPanel>
+          </WrapPanel>
           <TextBlock Text="Ponderado por importe presupuestado" FontSize="12" Foreground="{DynamicResource Muted}"/>
         </StackPanel>
       </Border>
@@ -203,8 +203,13 @@
             Visibility="{Binding IsCalendarTab, Converter={StaticResource BoolVisibility}}">
       <StackPanel>
         <Border Background="{DynamicResource Tint}" Padding="18,12">
-          <DockPanel>
-            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+          <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="12" RowGap="8">
+            <StackPanel>
+              <TextBlock Text="Calendario diario de avance" FontSize="16" FontWeight="SemiBold"/>
+              <TextBlock Text="Cada columna representa un día del periodo de la obra y marca en rojo las fechas con medición registrada."
+                         Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <WrapPanel VerticalAlignment="Center">
               <Border Background="#FFFFC107" CornerRadius="3" Padding="8,4" Margin="0,2,8,2">
                 <TextBlock Text="Sin registro" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource InkOnYellow}" TextWrapping="NoWrap"/>
               </Border>
@@ -212,12 +217,7 @@
                 <TextBlock Text="Avance registrado" FontSize="12" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"/>
               </Border>
             </WrapPanel>
-            <StackPanel>
-              <TextBlock Text="Calendario diario de avance" FontSize="16" FontWeight="SemiBold"/>
-              <TextBlock Text="Cada columna representa un día del periodo de la obra y marca en rojo las fechas con medición registrada."
-                         Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
-            </StackPanel>
-          </DockPanel>
+          </vm:AdaptiveBar>
         </Border>
         <Grid>
           <DataGrid x:Name="TimelineGrid"
