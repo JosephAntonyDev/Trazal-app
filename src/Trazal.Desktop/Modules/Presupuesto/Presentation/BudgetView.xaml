@@ -9,8 +9,13 @@
       <RowDefinition Height="*" MinHeight="200" />
     </Grid.RowDefinitions>
 
-    <DockPanel Margin="0,0,0,14">
-      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+    <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="16" RowGap="10" Margin="0,0,0,14">
+      <StackPanel>
+        <TextBlock Text="Presupuesto" Style="{StaticResource Heading}" Margin="0,0,0,2" />
+        <TextBlock Text="Catálogo general de conceptos, precios unitarios e importes sin IVA por obra."
+                   Foreground="{DynamicResource Muted}" FontSize="14" />
+      </StackPanel>
+      <WrapPanel VerticalAlignment="Center">
         <Button Command="{Binding Import}"
                 Margin="0,2,10,2"
                 ToolTip="Selecciona una obra en borrador en el filtro para importar conceptos desde Excel."
@@ -30,12 +35,7 @@
           </StackPanel>
         </Button>
       </WrapPanel>
-      <StackPanel>
-        <TextBlock Text="Presupuesto" Style="{StaticResource Heading}" Margin="0,0,0,2" />
-        <TextBlock Text="Catálogo general de conceptos, precios unitarios e importes sin IVA por obra."
-                   Foreground="{DynamicResource Muted}" FontSize="14" />
-      </StackPanel>
-    </DockPanel>
+    </vm:AdaptiveBar>
 
     <vm:SplitPanel Grid.Row="1" PrimaryRatio="0.66" Breakpoint="800" Gap="14" Margin="0,0,0,14">
       <Border Style="{StaticResource Card}" Padding="16,12">
@@ -80,8 +80,9 @@
           <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
         <Border Background="{DynamicResource Tint}" Padding="16,11">
-          <DockPanel>
-            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+          <vm:AdaptiveBar MinimumPrimaryWidth="200" Gap="12" RowGap="8">
+            <TextBlock Text="Catálogo de conceptos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <WrapPanel VerticalAlignment="Center">
               <CheckBox IsChecked="{Binding ShowTimeline}" Content="Mostrar calendario diario de avances" FontSize="14" VerticalAlignment="Center" Margin="0,2,12,2"/>
               <WrapPanel VerticalAlignment="Center" Visibility="{Binding ShowTimeline, Converter={StaticResource BoolVisibility}}">
                 <Border Background="#FFFFC107" CornerRadius="3" Padding="8,4" Margin="0,2,8,2">
@@ -92,8 +93,7 @@
                 </Border>
               </WrapPanel>
             </WrapPanel>
-            <TextBlock Text="Catálogo de conceptos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          </DockPanel>
+          </vm:AdaptiveBar>
         </Border>
         <Grid Grid.Row="1">
           <DataGrid x:Name="ConceptGrid"

@@ -83,6 +83,7 @@
     <Compile Include="Theme.cs" />
     <Compile Include="ResponsivePanel.cs" />
     <Compile Include="FormInput.cs" />
+    <Compile Include="ScrollChaining.cs" />
     <Compile Include="AssemblyInfo.cs" />
     <None Include="App.config" />
     <None Include="app.manifest" />

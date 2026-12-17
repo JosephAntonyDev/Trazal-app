@@ -15,6 +15,7 @@ namespace Trazal.Desktop
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            ScrollChaining.Register();
             var culture = CultureInfo.GetCultureInfo("es-MX");
             Thread.CurrentThread.CurrentCulture = culture;
             Thread.CurrentThread.CurrentUICulture = culture;
