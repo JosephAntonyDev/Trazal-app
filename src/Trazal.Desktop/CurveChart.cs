@@ -54,7 +54,8 @@ namespace Trazal.Desktop
             }
             Label(dc, "MXN sin IVA", 8, 0);
             var totalDays = (Snapshot.Points.Last().Date - Snapshot.Points[0].Date).TotalDays;
-            var ticks = Math.Min(3, Math.Max(1, (int)Math.Round(totalDays)));
+            var maxTicksByWidth = Math.Max(1, (int)(WidthPlot / 85.0));
+            var ticks = Math.Min(3, Math.Min(maxTicksByWidth, Math.Max(1, (int)Math.Round(totalDays))));
             for (int i = 0; i <= ticks; i++)
             {
                 var date = Snapshot.Points[0].Date.AddDays(totalDays * i / ticks);

@@ -650,7 +650,7 @@
         <ControlTemplate TargetType="PasswordBox">
           <Grid>
             <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6">
-              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch" />
+              <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Stretch" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden" />
             </Border>
             <Border x:Name="FocusRing" CornerRadius="6" BorderBrush="#A68E22" BorderThickness="2" Visibility="Collapsed" IsHitTestVisible="False" />
           </Grid>

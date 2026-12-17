@@ -3,11 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Trazal.Desktop">
   <StackPanel Margin="28,22,28,28">
-    <DockPanel Margin="0,0,0,12">
-      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="14,0,0,0">
-        <Button Content="{Binding SwitchLabel}" Command="{Binding Switch}" Margin="0,2,10,2"/>
-        <Button Content="Presupuesto" Command="{Binding Back}" Margin="0,2,0,2"/>
-      </WrapPanel>
+    <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="14" RowGap="10" Margin="0,0,0,12">
       <StackPanel>
         <TextBlock Text="{Binding Work.Title}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
         <WrapPanel>
@@ -19,12 +15,34 @@
           </Button>
         </WrapPanel>
       </StackPanel>
-    </DockPanel>
+      <WrapPanel VerticalAlignment="Center">
+        <Button Content="{Binding SwitchLabel}" Command="{Binding Switch}" Margin="0,2,10,2"/>
+        <Button Content="Presupuesto" Command="{Binding Back}" Margin="0,2,0,2"/>
+      </WrapPanel>
+    </vm:AdaptiveBar>
 
     <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,10">
       <StackPanel>
-        <DockPanel>
-          <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
+        <vm:AdaptiveBar MinimumPrimaryWidth="380" Gap="12" RowGap="8">
+          <WrapPanel VerticalAlignment="Center">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,16,2"
+                        Visibility="{Binding WorkSelectorVisible, Converter={StaticResource BoolVisibility}}">
+              <TextBlock Text="Obra:" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap" Margin="0,0,8,0"/>
+              <ComboBox ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork, Mode=TwoWay}"
+                        DisplayMemberPath="Title" MinWidth="200" MaxWidth="310" MinHeight="40"
+                        AutomationProperties.Name="Seleccionar obra para el programa"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
+              <TextBlock Text="Corte:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
+              <DatePicker SelectedDate="{Binding Cut}"
+                          Width="162" MinHeight="40" AutomationProperties.Name="Fecha de corte del programa"/>
+            </StackPanel>
+            <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7" VerticalAlignment="Center" Margin="0,2,0,2">
+              <TextBlock Text="{Binding CompactStatus}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
+            </Border>
+          </WrapPanel>
+
+          <WrapPanel VerticalAlignment="Center">
             <Button Command="{Binding AddConcept}"
                     Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Agregar concepto">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -50,25 +68,7 @@
               </StackPanel>
             </Button>
           </WrapPanel>
-
-          <WrapPanel VerticalAlignment="Center">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,16,2"
-                        Visibility="{Binding WorkSelectorVisible, Converter={StaticResource BoolVisibility}}">
-              <TextBlock Text="Obra:" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-              <ComboBox ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork, Mode=TwoWay}"
-                        DisplayMemberPath="Title" MinWidth="210" MaxWidth="320" MinHeight="40"
-                        AutomationProperties.Name="Seleccionar obra para el programa"/>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,14,2">
-              <TextBlock Text="Corte:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" Margin="0,0,8,0"/>
-              <DatePicker SelectedDate="{Binding Cut}"
-                          Width="162" MinHeight="40" AutomationProperties.Name="Fecha de corte del programa"/>
-            </StackPanel>
-            <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7" VerticalAlignment="Center" Margin="0,2,0,2">
-              <TextBlock Text="{Binding CompactStatus}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
-            </Border>
-          </WrapPanel>
-        </DockPanel>
+        </vm:AdaptiveBar>
         <TextBlock Text="{Binding ActionGuidance}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,8,0,0"
                    Visibility="{Binding HasActionGuidance, Converter={StaticResource BoolVisibility}}"/>
       </StackPanel>
@@ -78,10 +78,10 @@
       <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
         <StackPanel>
           <Border Background="{DynamicResource Tint}" Padding="16,10">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Right" Text="Selecciona una fila para ver el detalle debajo" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"/>
+            <vm:AdaptiveBar MinimumPrimaryWidth="220" Gap="10" RowGap="4">
               <TextBlock Text="Conceptos y calendario de la obra" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
-            </DockPanel>
+              <TextBlock Text="Selecciona una fila para ver el detalle debajo" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+            </vm:AdaptiveBar>
           </Border>
           <Grid>
             <DataGrid x:Name="PlanGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Trazal.Desktop.Modules.Presupuesto.Presentation;
 
 namespace Trazal.Desktop
@@ -26,6 +27,364 @@ namespace Trazal.Desktop
         }
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, System.Globalization.CultureInfo culture)
             => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// Calcula la altura máxima de la tarjeta modal dejando margen respecto a la ventana,
+    /// pero garantizando una altura mínima utilizable en pantallas muy bajas para que los campos
+    /// del formulario nunca colapsen (el ScrollViewer exterior del modal absorbe el excedente).
+    /// </summary>
+    public sealed class ModalCardMaxHeightConverter : System.Windows.Data.IValueConverter
+    {
+        public object Convert(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+        {
+            var viewport = value is double vh && vh > 0 ? vh : 600d;
+            return Math.Max(460d, viewport - 32d);
+        }
+
+        public object ConvertBack(object value, Type targetType, object parameter, System.Globalization.CultureInfo culture)
+            => throw new NotSupportedException();
+    }
+
+    /// <summary>
+    /// Contenedor adaptable para PageViewport:
+    /// - En páginas continuas (StackPanel), mide con altura libre para que PageViewport sea el único scroll.
+    /// - En páginas con tabla principal en fila '*' (Work, Budget, Import, Sync), mide la altura real envuelta
+    ///   de los encabezados, filtros y pies al ancho actual más una altura mínima cómoda para la tabla,
+    ///   evitando cualquier recorte vertical cuando los controles se apilan en ventanas estrechas.
+    /// </summary>
+    public sealed class PageViewportHost : ContentControl
+    {
+        private const double DefaultStarRowMinHeight = 210d;
+
+        public static readonly DependencyProperty ViewportHeightProperty = DependencyProperty.Register(
+            nameof(ViewportHeight),
+            typeof(double),
+            typeof(PageViewportHost),
+            new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+        public double ViewportHeight
+        {
+            get => (double)GetValue(ViewportHeightProperty);
+            set => SetValue(ViewportHeightProperty, value);
+        }
+
+        private bool IsBoundedGridPage()
+        {
+            var page = Content;
+            return page is WorkViewModel
+                || page is BudgetViewModel
+                || page is ImportViewModel
+                || page is SyncViewModel;
+        }
+
+        protected override Size MeasureOverride(Size constraint)
+        {
+            if (!IsBoundedGridPage() || double.IsInfinity(constraint.Width) || constraint.Width <= 0)
+                return base.MeasureOverride(constraint);
+
+            double width = constraint.Width;
+            double viewport = ViewportHeight > 0 ? ViewportHeight : 0d;
+
+            // Primera medición para materializar la plantilla visual si acaba de cambiar la página.
+            base.MeasureOverride(new Size(width, Math.Max(1d, viewport > 0 ? viewport : 600d)));
+
+            var pageGrid = FindPageRootGrid(this);
+            if (pageGrid == null || pageGrid.RowDefinitions.Count == 0)
+            {
+                double fallback = Math.Max(viewport, 560d);
+                base.MeasureOverride(new Size(width, fallback));
+                return new Size(width, fallback);
+            }
+
+            double innerWidth = Math.Max(0d, width - pageGrid.Margin.Left - pageGrid.Margin.Right);
+            double requiredHeight = MeasureRequiredGridHeight(pageGrid, innerWidth);
+
+            double targetHeight = Math.Max(viewport, Math.Ceiling(requiredHeight));
+            base.MeasureOverride(new Size(width, targetHeight));
+            return new Size(width, targetHeight);
+        }
+
+        private static double MeasureRequiredGridHeight(Grid grid, double availableWidth)
+        {
+            int rowCount = grid.RowDefinitions.Count;
+            var rowHeights = new double[rowCount];
+            for (int r = 0; r < rowCount; r++)
+            {
+                var def = grid.RowDefinitions[r];
+                rowHeights[r] = def.Height.IsAbsolute ? Math.Max(def.Height.Value, def.MinHeight) : def.MinHeight;
+            }
+
+            int childCount = VisualTreeHelper.GetChildrenCount(grid);
+            for (int i = 0; i < childCount; i++)
+            {
+                var child = VisualTreeHelper.GetChild(grid, i) as UIElement;
+                if (child == null || child.Visibility == Visibility.Collapsed)
+                    continue;
+
+                int row = rowCount > 0 ? Math.Max(0, Math.Min(rowCount - 1, Grid.GetRow(child))) : 0;
+                bool isStar = rowCount == 0 || grid.RowDefinitions[row].Height.IsStar;
+
+                double needed;
+                if (!isStar)
+                {
+                    child.Measure(new Size(availableWidth, double.PositiveInfinity));
+                    needed = child.DesiredSize.Height;
+                }
+                else
+                {
+                    needed = MeasureStarCellMinimumHeight(child, availableWidth);
+                }
+
+                if (rowCount > 0 && needed > rowHeights[row])
+                    rowHeights[row] = needed;
+            }
+
+            double total = grid.Margin.Top + grid.Margin.Bottom;
+            for (int r = 0; r < rowCount; r++)
+                total += rowHeights[r];
+            return total;
+        }
+
+        private static double MeasureStarCellMinimumHeight(UIElement starChild, double availableWidth)
+        {
+            var visibleGrid = FindVisibleDataGrid(starChild);
+            if (visibleGrid == null)
+            {
+                // Estado vacío (sin DataGrid visible): medir la altura real completa del mensaje/botón vacío.
+                starChild.Measure(new Size(availableWidth, double.PositiveInfinity));
+                return Math.Max(DefaultStarRowMinHeight, starChild.DesiredSize.Height);
+            }
+
+            // Si hay un Grid interno (p. ej. encabezado de tarjeta Auto + fila '*' con el DataGrid),
+            // sumar la altura real del encabezado envuelto más el mínimo cómodo para las filas del DataGrid.
+            var innerGrid = FindInnerStarLayoutGrid(starChild);
+            if (innerGrid != null)
+            {
+                double borderAllowance = 4d;
+                if (starChild is Border cardBorder)
+                    borderAllowance = cardBorder.BorderThickness.Top + cardBorder.BorderThickness.Bottom + cardBorder.Padding.Top + cardBorder.Padding.Bottom + cardBorder.Margin.Top + cardBorder.Margin.Bottom;
+
+                double innerWidth = Math.Max(0d, availableWidth - (starChild is Border b ? b.BorderThickness.Left + b.BorderThickness.Right + b.Padding.Left + b.Padding.Right + b.Margin.Left + b.Margin.Right : 0d));
+                return borderAllowance + MeasureRequiredGridHeight(innerGrid, innerWidth);
+            }
+
+            return DefaultStarRowMinHeight;
+        }
+
+        private static DataGrid FindVisibleDataGrid(DependencyObject root)
+        {
+            if (root == null) return null;
+            if (root is UIElement ui && ui.Visibility != Visibility.Visible) return null;
+            if (root is DataGrid dg) return dg;
+
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var found = FindVisibleDataGrid(VisualTreeHelper.GetChild(root, i));
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        private static Grid FindInnerStarLayoutGrid(DependencyObject root)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is DataGrid) return null;
+                if (child is Grid g && g.RowDefinitions.Count > 1) return g;
+                var nested = FindInnerStarLayoutGrid(child);
+                if (nested != null) return nested;
+            }
+            return null;
+        }
+
+        private static Grid FindPageRootGrid(DependencyObject root)
+        {
+            int count = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < count; i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is Grid grid && grid.RowDefinitions.Count > 0)
+                    return grid;
+
+                var nested = FindPageRootGrid(child);
+                if (nested != null)
+                    return nested;
+            }
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Barra adaptable de dos zonas (bloque principal a la izquierda y acciones/contadores a la derecha).
+    /// Si el ancho disponible permite que el bloque principal conserve al menos MinimumPrimaryWidth,
+    /// los coloca en la misma fila; de lo contrario, apila las acciones debajo a ancho completo.
+    /// </summary>
+    public sealed class AdaptiveBar : Panel
+    {
+        private double measuredPrimaryNaturalWidth;
+
+        public double Gap { get; set; } = 16;
+        public double RowGap { get; set; } = 10;
+        public double MinimumPrimaryWidth { get; set; } = 240;
+
+        private void ResolveSlots(out UIElement primary, out UIElement secondary, List<UIElement> extras)
+        {
+            primary = null;
+            secondary = null;
+            var visible = new List<UIElement>(InternalChildren.Count);
+            for (int i = 0; i < InternalChildren.Count; i++)
+            {
+                var child = InternalChildren[i];
+                if (child != null && child.Visibility != Visibility.Collapsed)
+                    visible.Add(child);
+            }
+            if (visible.Count == 0)
+                return;
+            if (visible.Count == 1)
+            {
+                primary = visible[0];
+                return;
+            }
+
+            if (DockPanel.GetDock(visible[0]) == Dock.Right && DockPanel.GetDock(visible[1]) != Dock.Right)
+            {
+                secondary = visible[0];
+                primary = visible[1];
+            }
+            else
+            {
+                primary = visible[0];
+                secondary = visible[1];
+            }
+
+            for (int i = 2; i < visible.Count; i++)
+                extras.Add(visible[i]);
+        }
+
+        protected override Size MeasureOverride(Size availableSize)
+        {
+            var extras = new List<UIElement>();
+            UIElement primary, secondary;
+            ResolveSlots(out primary, out secondary, extras);
+            if (primary == null)
+                return new Size(0, 0);
+
+            double width = double.IsInfinity(availableSize.Width) ? 1000d : Math.Max(0d, availableSize.Width);
+            if (secondary == null)
+            {
+                primary.Measure(new Size(width, double.PositiveInfinity));
+                measuredPrimaryNaturalWidth = primary.DesiredSize.Width;
+                double singleHeight = primary.DesiredSize.Height;
+                for (int i = 0; i < extras.Count; i++)
+                {
+                    extras[i].Measure(new Size(width, double.PositiveInfinity));
+                    singleHeight += RowGap + extras[i].DesiredSize.Height;
+                }
+                return new Size(double.IsInfinity(availableSize.Width) ? primary.DesiredSize.Width : width, singleHeight);
+            }
+
+            primary.Measure(new Size(width, double.PositiveInfinity));
+            measuredPrimaryNaturalWidth = primary.DesiredSize.Width;
+            secondary.Measure(new Size(width, double.PositiveInfinity));
+
+            double requiredPrimary = Math.Min(measuredPrimaryNaturalWidth, MinimumPrimaryWidth);
+            double remainingForPrimary = width - Gap - secondary.DesiredSize.Width;
+
+            double totalHeight;
+            if (remainingForPrimary >= requiredPrimary && secondary.DesiredSize.Width <= width)
+            {
+                primary.Measure(new Size(remainingForPrimary, double.PositiveInfinity));
+                totalHeight = Math.Max(primary.DesiredSize.Height, secondary.DesiredSize.Height);
+            }
+            else
+            {
+                totalHeight = primary.DesiredSize.Height + RowGap + secondary.DesiredSize.Height;
+            }
+
+            for (int i = 0; i < extras.Count; i++)
+            {
+                extras[i].Measure(new Size(width, double.PositiveInfinity));
+                totalHeight += RowGap + extras[i].DesiredSize.Height;
+            }
+
+            double desiredWidth = double.IsInfinity(availableSize.Width)
+                ? measuredPrimaryNaturalWidth + Gap + secondary.DesiredSize.Width
+                : width;
+            return new Size(desiredWidth, totalHeight);
+        }
+
+        protected override Size ArrangeOverride(Size finalSize)
+        {
+            var extras = new List<UIElement>();
+            UIElement primary, secondary;
+            ResolveSlots(out primary, out secondary, extras);
+            if (primary == null)
+                return new Size(finalSize.Width, 0);
+
+            double width = Math.Max(0d, finalSize.Width);
+            double y = 0d;
+
+            if (secondary == null)
+            {
+                double ph = primary.DesiredSize.Height;
+                primary.Arrange(new Rect(0, 0, width, ph));
+                y = ph;
+            }
+            else
+            {
+                double secW = secondary.DesiredSize.Width;
+                double remaining = width - Gap - secW;
+                double naturalPrimary = measuredPrimaryNaturalWidth > 0 ? measuredPrimaryNaturalWidth : primary.DesiredSize.Width;
+                double requiredPrimary = Math.Min(naturalPrimary, MinimumPrimaryWidth);
+
+                if (remaining >= requiredPrimary && secW <= width)
+                {
+                    double rowHeight = Math.Max(primary.DesiredSize.Height, secondary.DesiredSize.Height);
+                    double py = AlignOffset(primary, rowHeight, primary.DesiredSize.Height);
+                    double sy = AlignOffset(secondary, rowHeight, secondary.DesiredSize.Height);
+                    primary.Arrange(new Rect(0, py, remaining, primary.DesiredSize.Height));
+                    secondary.Arrange(new Rect(width - secW, sy, secW, secondary.DesiredSize.Height));
+                    y = rowHeight;
+                }
+                else
+                {
+                    double ph = primary.DesiredSize.Height;
+                    primary.Arrange(new Rect(0, 0, width, ph));
+                    y = ph + RowGap;
+                    double sh = secondary.DesiredSize.Height;
+                    double stackedSecondaryWidth = secondary is FrameworkElement sfe && sfe.HorizontalAlignment == HorizontalAlignment.Right
+                        ? width
+                        : Math.Min(width, secondary.DesiredSize.Width);
+                    secondary.Arrange(new Rect(0, y, stackedSecondaryWidth, sh));
+                    y += sh;
+                }
+            }
+
+            for (int i = 0; i < extras.Count; i++)
+            {
+                y += RowGap;
+                double eh = extras[i].DesiredSize.Height;
+                extras[i].Arrange(new Rect(0, y, width, eh));
+                y += eh;
+            }
+
+            return new Size(finalSize.Width, y);
+        }
+
+        private static double AlignOffset(UIElement element, double rowHeight, double childHeight)
+        {
+            var fe = element as FrameworkElement;
+            if (fe != null)
+            {
+                if (fe.VerticalAlignment == VerticalAlignment.Top) return 0d;
+                if (fe.VerticalAlignment == VerticalAlignment.Bottom) return Math.Max(0d, rowHeight - childHeight);
+            }
+            return Math.Max(0d, (rowHeight - childHeight) / 2.0);
+        }
     }
 
     // Equal-width cards/fields, skipping collapsed elements and leaving no empty gutter at intermediate window sizes.

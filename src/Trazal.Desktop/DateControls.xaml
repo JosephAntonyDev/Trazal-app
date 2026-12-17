@@ -99,7 +99,13 @@
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePickerTextBox">
       <Grid Background="Transparent">
         <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
-        <ContentControl x:Name="PART_Watermark" Content="Selecciona una fecha" Margin="12,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Opacity="0.72" IsHitTestVisible="False" Visibility="Collapsed"/>
+        <ContentControl x:Name="PART_Watermark" Margin="12,0,4,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Opacity="0.72" IsHitTestVisible="False" Visibility="Collapsed">
+          <ContentControl.ContentTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding}" FontSize="13.5" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
       </Grid>
       <ControlTemplate.Triggers>
         <Trigger Property="Text" Value=""><Setter TargetName="PART_Watermark" Property="Visibility" Value="Visible"/></Trigger>

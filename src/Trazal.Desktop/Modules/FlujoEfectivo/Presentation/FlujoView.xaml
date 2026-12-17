@@ -3,8 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Trazal.Desktop">
   <StackPanel Margin="32,22,32,32">
-    <DockPanel Margin="0,0,0,14">
-      <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="16,0,0,0">
+    <vm:AdaptiveBar MinimumPrimaryWidth="280" Gap="16" RowGap="10" Margin="0,0,0,14">
+      <StackPanel>
+        <TextBlock Text="CONTROL FINANCIERO Y OPERATIVO AL CORTE" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
+        <WrapPanel>
+          <TextBlock Text="Flujo de efectivo y resultados" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
+          <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center" AutomationProperties.Name="Ayuda de flujo de efectivo"
+                  ToolTip="Registra cobros (anticipos y estimaciones) y egresos clasificados en costo directo e indirectos de oficina central y de campo. El flujo de caja muestra base, IVA y total; el estado de pérdidas y ganancias compara ventas sin IVA contra costo directo y gastos de operación."/>
+        </WrapPanel>
+      </StackPanel>
+      <WrapPanel VerticalAlignment="Center">
         <Button Content="Filtrar por rubro" Command="{Binding ExpensesCommand}" Margin="0,2,10,2" AutomationProperties.Name="Filtrar gastos por rubro"/>
         <Button Content="Registrar ingreso" Command="{Binding AddIncome}" Margin="0,2,10,2" AutomationProperties.Name="Registrar ingreso"/>
         <Button Style="{StaticResource Primary}" Command="{Binding AddExpense}" Margin="0,2,0,2" AutomationProperties.Name="Registrar gasto">
@@ -14,25 +22,16 @@
           </StackPanel>
         </Button>
       </WrapPanel>
-      <StackPanel>
-        <TextBlock Text="CONTROL FINANCIERO Y OPERATIVO AL CORTE" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"/>
-        <WrapPanel>
-          <TextBlock Text="Flujo de efectivo y resultados" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
-          <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center" AutomationProperties.Name="Ayuda de flujo de efectivo"
-                  ToolTip="Registra cobros (anticipos y estimaciones) y egresos clasificados en costo directo e indirectos de oficina central y de campo. El flujo de caja muestra base, IVA y total; el estado de pérdidas y ganancias compara ventas sin IVA contra costo directo y gastos de operación."/>
-        </WrapPanel>
-      </StackPanel>
-    </DockPanel>
+    </vm:AdaptiveBar>
 
     <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,16">
       <StackPanel>
-        <DockPanel>
-          <TextBlock DockPanel.Dock="Right" Text="{Binding CountDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="14,2,0,2"/>
+        <vm:AdaptiveBar MinimumPrimaryWidth="420" Gap="14" RowGap="8">
           <WrapPanel VerticalAlignment="Center">
             <WrapPanel VerticalAlignment="Center" Margin="0,2,18,2" Visibility="{Binding HasMultipleWorks, Converter={StaticResource BoolVisibility}}">
               <TextBlock Text="Obra:" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource Muted}" FontSize="14"/>
               <ComboBox ItemsSource="{Binding Works}" SelectedItem="{Binding SelectedWork, Mode=TwoWay}" DisplayMemberPath="Title"
-                        MinWidth="240" MaxWidth="380" MinHeight="40" HorizontalAlignment="Left"
+                        MinWidth="220" MaxWidth="360" MinHeight="40" HorizontalAlignment="Left"
                         AutomationProperties.Name="Seleccionar obra"/>
             </WrapPanel>
             <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="10,7" Margin="0,2,18,2"
@@ -40,13 +39,18 @@
               <TextBlock Text="{Binding SelectedWork.Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
             </Border>
             <WrapPanel VerticalAlignment="Center" Margin="0,2,0,2">
-              <TextBlock Text="Desde:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,8,0"/>
-              <DatePicker SelectedDate="{Binding From, Mode=TwoWay}" DisplayDateEnd="{Binding CutDate}" Width="155" MinHeight="40" Margin="0,0,12,0" AutomationProperties.Name="Inicio del periodo"/>
-              <TextBlock Text="Fecha de corte:" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-              <DatePicker DisplayDateStart="{Binding From}" SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="170" MinHeight="40" AutomationProperties.Name="Fecha de corte de gastos"/>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,12,2">
+                <TextBlock Text="Desde:" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,0,8,0" TextWrapping="NoWrap"/>
+                <DatePicker SelectedDate="{Binding From, Mode=TwoWay}" DisplayDateEnd="{Binding CutDate}" Width="162" MinHeight="40" AutomationProperties.Name="Inicio del periodo"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,2">
+                <TextBlock Text="Fecha de corte:" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,8,0" TextWrapping="NoWrap"/>
+                <DatePicker DisplayDateStart="{Binding From}" SelectedDate="{Binding CutDate, Mode=TwoWay}" Width="168" MinHeight="40" AutomationProperties.Name="Fecha de corte de gastos"/>
+              </StackPanel>
             </WrapPanel>
           </WrapPanel>
-        </DockPanel>
+          <TextBlock Text="{Binding CountDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+        </vm:AdaptiveBar>
         <TextBlock Text="{Binding RangeWarning}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,8,0,0"
                    Visibility="{Binding HasInvalidRange, Converter={StaticResource BoolVisibility}}"/>
       </StackPanel>
@@ -134,28 +138,29 @@
     <!-- Estado de Pérdidas y Ganancias: Cascada completa -->
     <Border Style="{StaticResource Card}" Padding="18,16" Margin="0,0,0,16">
       <StackPanel>
-        <DockPanel Margin="0,0,0,10">
-          <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0">
-            <Button Content="Usar cobros del periodo" Command="{Binding UsePeriodCollectedSales}" MinHeight="32" Padding="10,4" FontSize="12.5" Margin="0,2,8,2"/>
-            <Button Content="Usar cobros acumulados" Command="{Binding UseAccumulatedCollectedSales}" MinHeight="32" Padding="10,4" FontSize="12.5" Margin="0,2,8,2"/>
-            <Button Content="Usar valor ejecutado (EV)" Command="{Binding UseEarnedValueSales}" MinHeight="32" Padding="10,4" FontSize="12.5" Margin="0,2,0,2"/>
-          </WrapPanel>
+        <vm:AdaptiveBar MinimumPrimaryWidth="280" Gap="14" RowGap="8" Margin="0,0,0,10">
           <StackPanel>
             <TextBlock Text="Estado de pérdidas y ganancias del periodo (sin IVA)" FontSize="16" FontWeight="SemiBold"/>
             <TextBlock Text="Cascada operativa: Ventas reconocidas − Costo directo = Utilidad bruta − Gastos de operación = Utilidad o pérdida de operación."
                        Foreground="{DynamicResource Muted}" FontSize="12.5" TextWrapping="Wrap" Margin="0,2,0,0"/>
           </StackPanel>
-        </DockPanel>
+          <WrapPanel VerticalAlignment="Center">
+            <Button Content="Usar cobros del periodo" Command="{Binding UsePeriodCollectedSales}" MinHeight="32" Padding="10,4" FontSize="12.5" Margin="0,2,8,2"/>
+            <Button Content="Usar cobros acumulados" Command="{Binding UseAccumulatedCollectedSales}" MinHeight="32" Padding="10,4" FontSize="12.5" Margin="0,2,8,2"/>
+            <Button Content="Usar valor ejecutado (EV)" Command="{Binding UseEarnedValueSales}" MinHeight="32" Padding="10,4" FontSize="12.5" Margin="0,2,0,2"/>
+          </WrapPanel>
+        </vm:AdaptiveBar>
 
         <WrapPanel VerticalAlignment="Center" Margin="0,0,0,10">
-          <TextBlock Text="Ventas reconocidas sin IVA (MXN):" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <TextBlock Text="Ventas reconocidas sin IVA (MXN):" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2,10,4"/>
           <TextBox Width="210" MaxLength="24"
+                   Margin="0,2,14,4"
                    Text="{Binding Sales, UpdateSourceTrigger=PropertyChanged}"
                    vm:FormInput.Mode="Decimal"
                    vm:FormInput.Warning="{Binding SalesInputWarning, Mode=TwoWay}"
                    vm:FormInput.Placeholder="Ej. 500000.00"
                    AutomationProperties.Name="Ventas reconocidas sin IVA"/>
-          <TextBlock Text="{Binding ResultDisplay}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="14,0,0,0" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding ResultDisplay}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2,0,4" TextWrapping="Wrap"/>
         </WrapPanel>
         <TextBlock Text="{Binding SalesInputWarning}" Foreground="{DynamicResource Danger}" FontSize="12.5" Margin="0,0,0,8"
                    Visibility="{Binding HasSalesInputWarning, Converter={StaticResource BoolVisibility}}"/>
@@ -163,18 +168,18 @@
         <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="14,10">
           <StackPanel>
             <DockPanel Margin="0,3">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementSalesDisplay}" FontWeight="SemiBold" FontSize="14"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementSalesDisplay}" FontWeight="SemiBold" FontSize="14" TextWrapping="NoWrap" Margin="14,0,0,0"/>
               <TextBlock Text="(+) Ventas reconocidas (sin IVA)" FontSize="13.5"/>
             </DockPanel>
             <DockPanel Margin="0,3">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementDirectDisplay}" FontSize="14"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementDirectDisplay}" FontSize="14" TextWrapping="NoWrap" Margin="14,0,0,0"/>
               <TextBlock Text="(−) Costo de venta · Costo directo (materiales, mano de obra, maquinaria, equipo y subcontratos)" Foreground="{DynamicResource Muted}" FontSize="13.5" TextWrapping="Wrap"/>
             </DockPanel>
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1" Padding="0,7" Margin="0,6">
               <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                  <TextBlock Text="{Binding StatementGrossMarginDisplay}" Foreground="{DynamicResource Muted}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                  <TextBlock Text="{Binding StatementGrossProfitDisplay}" FontWeight="SemiBold" FontSize="15">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="14,0,0,0">
+                  <TextBlock Text="{Binding StatementGrossMarginDisplay}" Foreground="{DynamicResource Muted}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="NoWrap"/>
+                  <TextBlock Text="{Binding StatementGrossProfitDisplay}" FontWeight="SemiBold" FontSize="15" TextWrapping="NoWrap">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                         <Style.Triggers>
@@ -190,28 +195,28 @@
               </DockPanel>
             </Border>
             <DockPanel Margin="0,3">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementOperatingExpensesDisplay}" FontSize="14"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementOperatingExpensesDisplay}" FontSize="14" TextWrapping="NoWrap" Margin="14,0,0,0"/>
               <TextBlock Text="(−) Gastos de operación totales (oficina central + oficina de campo)" FontSize="13.5"/>
             </DockPanel>
             <DockPanel Margin="16,2,0,2">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementCentralDisplay}" Foreground="{DynamicResource Muted}" FontSize="13"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementCentralDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" Margin="14,0,0,0"/>
               <TextBlock Text="· Gastos de administración · Oficina central" Foreground="{DynamicResource Muted}" FontSize="13"/>
             </DockPanel>
             <DockPanel Margin="16,2,0,2">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementFieldDisplay}" Foreground="{DynamicResource Muted}" FontSize="13"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementFieldDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" Margin="14,0,0,0"/>
               <TextBlock Text="· Gastos de operación · Oficina de campo" Foreground="{DynamicResource Muted}" FontSize="13"/>
             </DockPanel>
             <DockPanel Margin="0,3" Visibility="{Binding HasPendingCosts, Converter={StaticResource BoolVisibility}}">
-              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementPendingDisplay}" Foreground="{DynamicResource Danger}" FontSize="13.5"/>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding StatementPendingDisplay}" Foreground="{DynamicResource Danger}" FontSize="13.5" TextWrapping="NoWrap" Margin="14,0,0,0"/>
               <TextBlock Text="(−) Gastos pendientes de clasificar (edítalos en la tabla inferior para asignarlos)" Foreground="{DynamicResource Danger}" FontSize="13"/>
             </DockPanel>
             <TextBlock Text="{Binding BondPenaltiesDisplay}" Foreground="{DynamicResource Danger}" FontSize="12.5" FontWeight="SemiBold" Margin="0,4,0,2"
                        Visibility="{Binding HasBondPenalties, Converter={StaticResource BoolVisibility}}"/>
             <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,8,0,2" Margin="0,6,0,0">
               <DockPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                  <TextBlock Text="{Binding StatementOperatingMarginDisplay}" Foreground="{DynamicResource Muted}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                  <TextBlock Text="{Binding StatementOperatingResultDisplay}" FontWeight="SemiBold" FontSize="17">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="14,0,0,0">
+                  <TextBlock Text="{Binding StatementOperatingMarginDisplay}" Foreground="{DynamicResource Muted}" FontSize="12.5" VerticalAlignment="Center" Margin="0,0,12,0" TextWrapping="NoWrap"/>
+                  <TextBlock Text="{Binding StatementOperatingResultDisplay}" FontWeight="SemiBold" FontSize="17" TextWrapping="NoWrap">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                         <Style.Triggers>

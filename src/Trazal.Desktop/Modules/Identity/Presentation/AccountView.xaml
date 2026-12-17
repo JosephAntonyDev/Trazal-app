@@ -10,14 +10,14 @@
      <Border Style="{StaticResource Card}" Padding="24,20" VerticalAlignment="Top">
        <StackPanel>
          <StackPanel Visibility="{Binding SignedOut,Converter={StaticResource BoolVisibility}}" IsEnabled="{Binding CanEdit}">
-           <DockPanel Margin="0,0,0,16">
-             <TextBlock DockPanel.Dock="Right" Text="* Campos obligatorios" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0"/>
+           <vm:AdaptiveBar MinimumPrimaryWidth="260" Gap="10" RowGap="6" Margin="0,0,0,16">
              <WrapPanel>
                <Button Content="Iniciar sesión" Command="{Binding LoginMode}" Style="{StaticResource TabPill}" Tag="{Binding IsLoginMode}" Margin="0,0,8,6"/>
                <Button Content="Crear cuenta" Command="{Binding RegisterMode}" Style="{StaticResource TabPill}" Tag="{Binding IsRegistration}" Margin="0,0,8,6"/>
                <Button Content="Olvidé mi contraseña" Command="{Binding ResetMode}" Style="{StaticResource TabPill}" Tag="{Binding IsResetMode}" Margin="0,0,0,6"/>
              </WrapPanel>
-           </DockPanel>
+             <TextBlock Text="* Campos obligatorios" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+           </vm:AdaptiveBar>
            <Button Content="Continuar con Google" Command="{Binding GoogleSignIn}" HorizontalAlignment="Stretch" MinHeight="46" AutomationProperties.Name="Continuar con Google en el navegador"/>
            <TextBlock Text="{Binding GoogleHint}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,6,0,14" TextWrapping="Wrap"/>
            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,0,0,14">
