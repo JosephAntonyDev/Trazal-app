@@ -535,6 +535,10 @@
             <TextBlock Text="{Binding RoundingNotice}" Foreground="{DynamicResource Danger}" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding HasRoundingNotice,Converter={StaticResource BoolVisibility}}"/>
           </StackPanel>
           <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Right" IsEnabled="{Binding HasPreview}">
+            <Button Content="Desmarcar filas con errores" Command="{Binding DeselectErrors}"
+                    Visibility="{Binding HasSelectedErrors,Converter={StaticResource BoolVisibility}}"
+                    ToolTip="Se omiten todas las filas resaltadas, incluidas las que comparten clave. Puedes volver a marcarlas."
+                    Padding="12,7" MinHeight="40" VerticalAlignment="Center" Margin="0,2,18,2"/>
             <CheckBox IsChecked="{Binding Reviewed}" VerticalAlignment="Center" Margin="0,2,16,2">
               <TextBlock Text="Revisé las filas, los precios y el subtotal." MaxWidth="240"/>
             </CheckBox>

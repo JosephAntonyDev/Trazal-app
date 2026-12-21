@@ -74,6 +74,42 @@ namespace Trazal.Tests
                 Equal(false, view.Import.CanExecute(null));
                 Equal("2,3,4,5,6", string.Join(",", view.Rows.Select(r => r.Row)));
             });
+            Check("Desmarcar errores excluye todos los duplicados y conserva advertencias, filas válidas y omitidas", () =>
+            {
+                var data = new CatalogSheet { Name = "Lote", Width = 5 };
+                data.Rows.Add(sheet.Rows[0]);
+                data.Rows.Add(new[] { "R1", "Válida", "m", "2", "50" });
+                data.Rows.Add(new[] { "R2", "Redondeo", "m", "517.44", "1840197.06" });
+                data.Rows.Add(new[] { "R3", "Omitida", "m", "2", "60" });
+                data.Rows.Add(new[] { "REP", "Primera", "m", "1", "20" });
+                data.Rows.Add(new[] { "rep", "Segunda", "m", "2", "30" });
+                for (int i = 0; i < 300; i++)
+                    data.Rows.Add(new[] { "ERR-" + i, "Sin importe", "m", "1", "" });
+                var view = new ImportViewModel(null, db, w);
+                view.LoadSheets(new List<CatalogSheet> { data });
+                view.PriceIsTotal = true;
+                view.BuildPreview();
+                view.Rows[2].Include = false;
+                view.Reviewed = true;
+                Equal(true, view.DeselectErrors.CanExecute(null));
+                view.DeselectErrors.Execute(null);
+                Equal("R1,R2", string.Join(",", view.Rows.Where(r => r.Include).Select(r => r.Code)));
+                Equal(true, view.HasRoundingNotice);
+                Equal(false, view.Reviewed);
+                Equal(false, view.Import.CanExecute(null));
+                Equal(false, view.DeselectErrors.CanExecute(null));
+                view.Reviewed = true;
+                Equal(true, view.Import.CanExecute(null));
+                view.Rows[3].Include = true;
+                Equal(false, view.HasSelectedErrors);
+                view.Rows[4].Include = true;
+                Equal(true, view.HasSelectedErrors);
+                view.Rows[0].Include = view.Rows[1].Include = false;
+                view.DeselectErrors.Execute(null);
+                Equal(0, view.Rows.Count(r => r.Include));
+                view.Reviewed = true;
+                Equal(false, view.Import.CanExecute(null));
+            });
             Check("Programa de montos usa el importe bajo término y avisa si el redondeo cambia el total", () =>
             {
                 var data = new CatalogSheet { Name = "Programa", Width = 7 };
