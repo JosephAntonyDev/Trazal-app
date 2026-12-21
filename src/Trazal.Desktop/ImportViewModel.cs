@@ -126,6 +126,9 @@ namespace Trazal.Desktop
         public string ValidSubtotal => ShellViewModel.Money(Rows.Where(r => r.Include && r.Error == "").Sum(r => r.Concept.Amount));
         public string Summary => !HasPreview ? "Prepara la vista previa para revisar las filas." :
             $"{Rows.Count(r => r.Include)} seleccionadas  ·  {Rows.Count(r => !r.Include)} omitidas  ·  {Rows.Count(r => r.BlocksImport)} con errores";
+        private bool clearingErrors;
+        public bool HasSelectedErrors => Rows.Any(r => r.BlocksImport);
+        public ICommand DeselectErrors { get; }
         public ICommand ToggleSettings { get; }
         public string PreviewBlockingReason=>busy?"":PreviewValidationError();
         public bool HasPreviewBlockingReason=>!string.IsNullOrEmpty(PreviewBlockingReason);
@@ -156,6 +159,7 @@ namespace Trazal.Desktop
             PreviewRows = new ListCollectionView(Rows);
             PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Priority), ListSortDirection.Ascending));
             PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Row), ListSortDirection.Ascending));
+            DeselectErrors = new ActionCommand(_ => DeselectInvalidRows(), _ => Ready && HasSelectedErrors);
             ToggleSettings = new ActionCommand(_ => SettingsOpen = !SettingsOpen, _ => HasPreview && Ready);
             Choose=new ActionCommand(async _=>await ChooseFile(),_=>!busy);
             Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&string.IsNullOrEmpty(PreviewValidationError()));
@@ -250,6 +254,7 @@ namespace Trazal.Desktop
             Notify(nameof(PreviewSource));
             Notify(nameof(Summary));
             Notify(nameof(ValidSubtotal));
+            Notify(nameof(HasSelectedErrors));
             NotifyBlocking();
             CommandManager.InvalidateRequerySuggested();
         }
@@ -292,10 +297,8 @@ namespace Trazal.Desktop
                     row.Error=row.BaseError;
                     row.PropertyChanged += (_, args) =>
                     {
-                        if (args.PropertyName != nameof(ImportRow.Include)) return;
-                        Reviewed = false;
-                        RefreshDuplicateErrors();
-                        NotifyPreview();
+                        if (args.PropertyName == nameof(ImportRow.Include) && !clearingErrors)
+                            SelectionChanged();
                     };
                     Rows.Add(row);
                 }
@@ -309,6 +312,30 @@ namespace Trazal.Desktop
                 Error = ex.Message;
             }
         }
+        private void DeselectInvalidRows()
+        {
+            // Freeze the group before revalidating so every occurrence of a duplicate is omitted.
+            var invalid = Rows.Where(r => r.BlocksImport).ToList();
+            if (!Ready || invalid.Count == 0) return;
+            clearingErrors = true;
+            try
+            {
+                foreach (var row in invalid) row.Include = false;
+            }
+            finally
+            {
+                clearingErrors = false;
+                SelectionChanged();
+            }
+        }
+
+        private void SelectionChanged()
+        {
+            Reviewed = false;
+            RefreshDuplicateErrors();
+            NotifyPreview();
+        }
+
         private void RefreshDuplicateErrors()
         {
             var duplicates = Rows.Where(r => r.Include && !string.IsNullOrWhiteSpace(r.Code))
