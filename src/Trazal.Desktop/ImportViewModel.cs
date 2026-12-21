@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Globalization;
+using System.Windows.Data;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,7 +17,11 @@ namespace Trazal.Desktop
     public sealed class ImportRow : Observable
     {
         private bool include;
-        public bool Include { get=>include; set=>Set(ref include,value); }
+        public bool Include
+        {
+            get => include;
+            set { if (Set(ref include, value)) NotifyReview(); }
+        }
         public int Row { get; set; }
         public string Code { get; set; }
         public string Description { get; set; }
@@ -24,12 +31,29 @@ namespace Trazal.Desktop
         private string baseError = "";
         private string error = "";
         public string BaseError { get => baseError; set => baseError = value ?? ""; }
-        public string Error { get => error; set => Set(ref error, value ?? ""); }
+        public string Error
+        {
+            get => error;
+            set { if (Set(ref error, value ?? "")) NotifyReview(); }
+        }
+        public string Warning { get; set; } = "";
+        public bool BlocksImport => Include && Error.Length > 0;
+        public int Priority => !Include ? 3 : BlocksImport ? 0 : Warning.Length > 0 ? 1 : 2;
+        public string Review => !Include ? "Omitida" : BlocksImport ? Error : Warning;
+        public string Amount => Concept == null ? "" : ShellViewModel.Money(Concept.Amount);
+
+        private void NotifyReview()
+        {
+            Notify(nameof(BlocksImport));
+            Notify(nameof(Priority));
+            Notify(nameof(Review));
+        }
         public Concept Concept { get; set; }
     }
     public sealed class ImportColumn : Observable
     {
-        public string Label { get; set; }
+        private string label;
+        public string Label { get => label; set => Set(ref label, value); }
         public string[] Choices { get; set; }
         private int index=-1;
         public int Index {get=>index;set=>Set(ref index,value);}
@@ -42,7 +66,7 @@ namespace Trazal.Desktop
         private List<CatalogSheet> sheets=new List<CatalogSheet>();
         private CatalogSheet sheet;
         private string fileName="Selecciona un archivo .xlsx o .xls",error="",header="1",first="2",last="",rowInputWarning="";
-        private bool nextRow,busy,reviewed;
+        private bool nextRow,priceIsTotal,busy,reviewed;
         public string Title=>work.Title;
         public string FileName{get=>fileName;private set=>Set(ref fileName,value);}
         public string Error{get=>error;private set{if(Set(ref error,value)){Notify(nameof(HasError));NotifyBlocking();}}}
@@ -55,10 +79,34 @@ namespace Trazal.Desktop
         public bool HasSheetRangeHelp=>!string.IsNullOrEmpty(SheetRangeHelp);
         public ObservableCollection<ImportColumn> Columns{get;}=new ObservableCollection<ImportColumn>();
         public ObservableCollection<ImportRow> Rows{get;}=new ObservableCollection<ImportRow>();
+        public ListCollectionView PreviewRows { get; }
         public string Header{get=>header;set{if(Set(ref header,value)){SetColumns();InvalidatePreview();}}}
         public string First{get=>first;set{if(Set(ref first,value))InvalidatePreview();}}
         public string Last{get=>last;set{if(Set(ref last,value))InvalidatePreview();}}
         public bool PriceNextRow{get=>nextRow;set{if(Set(ref nextRow,value))InvalidatePreview();}}
+        public bool PriceIsTotal
+        {
+            get => priceIsTotal;
+            set
+            {
+                if (!Set(ref priceIsTotal, value)) return;
+                if (Columns.Count == 5) Columns[4].Label = PriceLabel;
+                InvalidatePreview();
+            }
+        }
+        private string PriceLabel => PriceIsTotal ? "Importe del concepto *" : "Precio unitario sin IVA *";
+        public string RoundingNotice
+        {
+            get
+            {
+                var rows = Rows.Where(r => r.Include && r.Error == "" && r.Warning != "").Select(r => r.Row).ToList();
+                if (rows.Count == 0) return "";
+                return "El redondeo del precio unitario cambia el importe de " +
+                    (rows.Count == 1 ? "la fila " : "las filas ") + string.Join(", ", rows.Take(5)) +
+                    (rows.Count > 5 ? "…" : "") + ". Revisa la diferencia antes de confirmar.";
+            }
+        }
+        public bool HasRoundingNotice => RoundingNotice != "";
         public bool Reviewed{get=>reviewed;set{if(Set(ref reviewed,value)){NotifyBlocking();CommandManager.InvalidateRequerySuggested();}}}
         public bool Ready=>!busy;
         public string Summary=>Rows.Count==0 ? "Prepara la vista previa para revisar las filas." : Rows.Count(r=>r.Include)+" seleccionadas · "+Rows.Count(r=>!r.Include)+" omitidas · "+Rows.Count(r=>r.Include&&r.Error!="")+" con errores · Subtotal válido: "+ShellViewModel.Money(Rows.Where(r=>r.Include&&r.Error=="").Sum(r=>r.Concept.Amount));
@@ -75,7 +123,7 @@ namespace Trazal.Desktop
                 if(selectedCount==0)return "Marca al menos una fila en la columna «Incluir» para habilitar «Importar selección».";
                 if(existingConceptCount + selectedCount > 2000)return "La selección supera el límite máximo de 2,000 conceptos por obra.";
                 var invalidCount=Rows.Count(r=>r.Include&&!string.IsNullOrEmpty(r.Error));
-                if(invalidCount>0)return (invalidCount==1?"Hay 1 fila seleccionada con error. ":"Hay "+invalidCount+" filas seleccionadas con errores. ")+"Desmárcalas en «Incluir» o corrige el archivo Excel.";
+                if(invalidCount>0)return (invalidCount==1?"Hay 1 fila seleccionada con error. ":"Hay "+invalidCount+" filas seleccionadas con errores. ")+"Revisa las filas resaltadas al inicio de la tabla.";
                 return Reviewed?"":"Marca la casilla de confirmación para habilitar «Importar selección».";
             }
         }
@@ -87,6 +135,10 @@ namespace Trazal.Desktop
         public ImportViewModel(ShellViewModel shell,LocalStore store,Work work)
         {
             this.shell=shell;this.store=store;this.work=work;
+            // Keep the source order for saving. Only the preview groups rows by review priority.
+            PreviewRows = new ListCollectionView(Rows);
+            PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Priority), ListSortDirection.Ascending));
+            PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Row), ListSortDirection.Ascending));
             Choose=new ActionCommand(async _=>await ChooseFile(),_=>!busy);
             Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&string.IsNullOrEmpty(PreviewValidationError()));
             Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&Rows.Any(r=>r.Include)&&existingConceptCount+Rows.Count(r=>r.Include)<=2000&&Rows.All(r=>!r.Include||r.Error==""));
@@ -109,6 +161,8 @@ namespace Trazal.Desktop
         {
             Notify(nameof(PreviewBlockingReason));
             Notify(nameof(HasPreviewBlockingReason));
+            Notify(nameof(RoundingNotice));
+            Notify(nameof(HasRoundingNotice));
             Notify(nameof(ImportBlockingReason));
             Notify(nameof(HasImportBlockingReason));
         }
@@ -129,19 +183,35 @@ namespace Trazal.Desktop
             if(Sheet==null)return;
             int row=Sheet.Rows.FindIndex(r=>r.Any(v=>ExcelCatalog.Normalize(v)=="CODIGO"||ExcelCatalog.Normalize(v)=="CLAVE")&&r.Any(v=>ExcelCatalog.Normalize(v).Contains("CANTIDAD")));
             Header=(Math.Max(0,row)+1).ToString();First=(Math.Max(0,row)+2).ToString();Last=Sheet.Rows.Count.ToString();
-            SetColumns(); PriceNextRow=false; InvalidatePreview();
+            SetColumns();
+            InvalidatePreview();
         }
         private void SetColumns()
         {
             if(Sheet==null)return;
             int h;if(!int.TryParse(Header,out h)||h<1||h>Sheet.Rows.Count)return;
             string[] aliases={"CLAVE|CODIGO","DESCRIPCION|CONCEPTO","UNIDAD","CANTIDAD|VOLUMEN","PRECIOUNITARIO|PUNITARIO|PU"};
-            string[] labels={"Clave *","Descripción *","Unidad *","Cantidad *","Precio unitario sin IVA *"};
+            // The execution schedule places the full amount directly below the end date.
+            var headers = Enumerable.Range(0, Sheet.Width)
+                .Select(i => ExcelCatalog.Normalize(Sheet.Cell(h-1, i))).ToArray();
+            var matches = aliases.Select(group =>
+            {
+                var names = group.Split('|');
+                return Array.FindIndex(headers, name => names.Any(a => name.StartsWith(a, StringComparison.Ordinal)));
+            }).ToArray();
+            var schedule = headers.Length >= 7 && headers[6] == "TERMINO" && headers[5] == "INICIO"
+                && matches[0] == 1 && matches[1] == 2 && matches[2] == 4 && matches[3] == 3 && matches[4] < 0
+                && Sheet.Rows.Take(h-1).Any(r => r.Length > 0 &&
+                    ExcelCatalog.Normalize(r[0]).StartsWith("PROGRAMADEMONTOS", StringComparison.Ordinal));
+            PriceNextRow = schedule;
+            PriceIsTotal = schedule;
+            string[] labels={"Clave *","Descripción *","Unidad *","Cantidad *",PriceLabel};
             var choices=Enumerable.Range(0,Sheet.Width).Select(i=>Letter(i)+" · "+Sheet.Cell(h-1,i)).ToArray();
             Columns.Clear();
             for(int i=0;i<5;i++)
             {
-                int found=Enumerable.Range(0,Sheet.Width).Where(c=>aliases[i].Split('|').Any(a=>ExcelCatalog.Normalize(Sheet.Cell(h-1,c)).StartsWith(a))).DefaultIfEmpty(-1).First();
+                int found = matches[i];
+                if (i == 4 && schedule) found = 6;
                 var column=new ImportColumn{Label=labels[i],Choices=choices,Index=found};
                 column.PropertyChanged+=(_,__)=>InvalidatePreview();Columns.Add(column);
             }
@@ -165,33 +235,54 @@ namespace Trazal.Desktop
                     if(Sheet.Rows[i].All(string.IsNullOrWhiteSpace))continue;
                     var row=new ImportRow{Row=i+1,Code=Sheet.Cell(i,cols[0]),Description=Sheet.Cell(i,cols[1]),Unit=Sheet.Cell(i,cols[2]),Quantity=Sheet.Cell(i,cols[3]),Price=Sheet.Cell(i+(PriceNextRow?1:0),cols[4]),Error=""};
                     row.Include=!string.IsNullOrWhiteSpace(row.Code);
-                    try{row.Concept=ExcelCatalog.Parse(Sheet,i,cols,PriceNextRow,work.Id);row.Concept.PlannedStartDate=work.StartDate;row.Concept.PlannedEndDate=work.EndDate;if(existing.Contains((row.Code??"").Trim()))row.BaseError="La clave ya existe en esta obra.";}
-                    catch(ArgumentException ex){row.BaseError=ex.Message;}
+                    try
+                    {
+                        row.Concept = ExcelCatalog.Parse(Sheet, i, cols, PriceNextRow, work.Id, PriceIsTotal);
+                        row.Concept.PlannedStartDate = work.StartDate;
+                        row.Concept.PlannedEndDate = work.EndDate;
+                        if (PriceIsTotal)
+                        {
+                            var original = Budget.Round(ExcelCatalog.Number(row.Price));
+                            row.Price = row.Concept.UnitPrice.ToString("#,##0.00##", CultureInfo.GetCultureInfo("es-MX"));
+                            if (original != row.Concept.Amount)
+                                row.Warning = "Redondeo de " + ShellViewModel.Money(original) + " a " + row.Amount + ".";
+                        }
+                        if (existing.Contains(row.Code.Trim())) row.BaseError = "La clave ya existe en esta obra.";
+                    }
+                    catch(ArgumentException ex)
+                    {
+                        row.BaseError = ex.Message;
+                        if (PriceIsTotal) row.Price = "";
+                    }
                     row.Error=row.BaseError;
                     row.PropertyChanged+=(_,args)=>{if(args.PropertyName!=nameof(ImportRow.Include))return;Reviewed=false;RefreshDuplicateErrors();Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();};Rows.Add(row);
                 }
                 RefreshDuplicateErrors();
                 Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();
             }
-            catch(Exception ex){Error=ex.Message;}
+            catch(Exception ex)
+            {
+                InvalidatePreview();
+                Error = ex.Message;
+            }
         }
         private void RefreshDuplicateErrors()
         {
-            var duplicateKeys=new HashSet<string>(
-                Rows.Where(r=>r.Include&&!string.IsNullOrWhiteSpace(r.Code))
-                    .GroupBy(r=>r.Code.Trim(),StringComparer.OrdinalIgnoreCase)
-                    .Where(g=>g.Count()>1)
-                    .Select(g=>g.Key),
-                StringComparer.OrdinalIgnoreCase);
-            foreach(var row in Rows)
+            var duplicates = Rows.Where(r => r.Include && !string.IsNullOrWhiteSpace(r.Code))
+                .GroupBy(r => r.Code.Trim(), StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .ToDictionary(g => g.Key, g => "Clave repetida en filas " +
+                    string.Join(", ", g.Take(5).Select(r => r.Row)) + (g.Count() > 5 ? "…" : "") +
+                    ". Si son partidas distintas, usa claves únicas.", StringComparer.OrdinalIgnoreCase);
+            foreach (var row in Rows)
             {
-                var nextError=!string.IsNullOrEmpty(row.BaseError)
-                    ? row.BaseError
-                    : (row.Include && !string.IsNullOrWhiteSpace(row.Code) && duplicateKeys.Contains(row.Code.Trim())
-                        ? "Clave repetida en la selección. Desmarca una de las filas duplicadas o corrige el Excel."
-                        : "");
-                if(row.Error!=nextError){row.Error=nextError;}
+                var error = row.BaseError;
+                if (error == "" && row.Include && !string.IsNullOrWhiteSpace(row.Code)
+                    && duplicates.TryGetValue(row.Code.Trim(), out var duplicate))
+                    error = duplicate;
+                row.Error = error;
             }
+            PreviewRows.Refresh();
         }
         private void Save()
         {
