@@ -6,7 +6,7 @@
 
     <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="16" RowGap="10" Margin="0,0,0,12">
       <StackPanel>
-        <TextBlock Text="{Binding ScopeHeader}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
+        <TextBlock Text="{Binding ScopeHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
         <WrapPanel>
           <TextBlock Text="Avance real" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/>
           <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center"
@@ -49,10 +49,10 @@
           </WrapPanel>
           <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                   CornerRadius="6" Padding="10,7" VerticalAlignment="Center" Margin="0,2,0,2">
-            <TextBlock Text="{Binding FreezeStatus}" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+            <TextBlock Text="{Binding FreezeStatus}" FontSize="15" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap"/>
           </Border>
         </WrapPanel>
-        <TextBlock Text="{Binding CaptureGuidance}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,8,0,0"
+        <TextBlock Text="{Binding CaptureGuidance}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,8,0,0"
                    Visibility="{Binding HasCaptureGuidance, Converter={StaticResource BoolVisibility}}"/>
       </StackPanel>
     </Border>
@@ -60,7 +60,7 @@
     <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="235" Gap="14" Margin="0,0,0,14">
       <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,14">
         <StackPanel>
-          <TextBlock Text="AVANCE FÍSICO GLOBAL AL CORTE" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
+          <TextBlock Text="AVANCE FÍSICO GLOBAL AL CORTE" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}"/>
           <WrapPanel Margin="0,6,0,4">
             <TextBlock Text="{Binding GlobalPercentDisplay}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,14,4" TextWrapping="NoWrap"/>
             <Grid Width="160" Height="9" VerticalAlignment="Center" Margin="0,2,0,4">
@@ -68,21 +68,21 @@
               <Border Background="#6C8056" CornerRadius="4.5" HorizontalAlignment="Left" Width="{Binding GlobalProgressBarWidth}"/>
             </Grid>
           </WrapPanel>
-          <TextBlock Text="Ponderado por importe presupuestado" FontSize="12" Foreground="{DynamicResource Muted}"/>
+          <TextBlock Text="Ponderado por importe presupuestado" FontSize="14" Foreground="{DynamicResource Muted}"/>
         </StackPanel>
       </Border>
       <Border Style="{StaticResource Card}" Padding="18,14">
         <StackPanel>
-          <TextBlock Text="Valor ejecutado al corte · EV" FontSize="13" Foreground="{DynamicResource Muted}"/>
+          <TextBlock Text="Valor ejecutado al corte · EV" FontSize="15" Foreground="{DynamicResource Muted}"/>
           <TextBlock Text="{Binding TotalExecutedDisplay}" FontSize="23" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,4"/>
-          <TextBlock Text="{Binding TotalBudgetNote}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding TotalBudgetNote}" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
       </Border>
       <Border Style="{StaticResource Card}" Padding="18,14">
         <StackPanel>
-          <TextBlock Text="Partidas completadas (100 %)" FontSize="13" Foreground="{DynamicResource Muted}"/>
+          <TextBlock Text="Partidas completadas (100 %)" FontSize="15" Foreground="{DynamicResource Muted}"/>
           <TextBlock Text="{Binding CompletedConceptsDisplay}" FontSize="23" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,6,0,4"/>
-          <TextBlock Text="Conceptos concluidos al corte" FontSize="12" Foreground="{DynamicResource Muted}"/>
+          <TextBlock Text="Conceptos concluidos al corte" FontSize="14" Foreground="{DynamicResource Muted}"/>
         </StackPanel>
       </Border>
     </vm:ResponsivePanel>
@@ -134,9 +134,9 @@
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <StackPanel Margin="0,4">
-                      <TextBlock Text="{Binding Code}" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,0,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Code}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,0,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Text="{Binding Description}" FontWeight="SemiBold" Style="{StaticResource GridTextWrap}"/>
-                      <TextBlock Text="{Binding ActualDatesDisplay}" FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding ActualDatesDisplay}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>
@@ -207,14 +207,14 @@
             <StackPanel>
               <TextBlock Text="Calendario diario de avance" FontSize="16" FontWeight="SemiBold"/>
               <TextBlock Text="Cada columna representa un día del periodo de la obra y marca en rojo las fechas con medición registrada."
-                         Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                         Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,2,0,0" TextWrapping="Wrap"/>
             </StackPanel>
             <WrapPanel VerticalAlignment="Center">
               <Border Background="#FFFFC107" CornerRadius="3" Padding="8,4" Margin="0,2,8,2">
-                <TextBlock Text="Sin registro" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource InkOnYellow}" TextWrapping="NoWrap"/>
+                <TextBlock Text="Sin registro" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource InkOnYellow}" TextWrapping="NoWrap"/>
               </Border>
               <Border Background="#FFDC3545" CornerRadius="3" Padding="8,4" Margin="0,2,0,2">
-                <TextBlock Text="Avance registrado" FontSize="12" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"/>
+                <TextBlock Text="Avance registrado" FontSize="14" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"/>
               </Border>
             </WrapPanel>
           </vm:AdaptiveBar>
@@ -247,7 +247,7 @@
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <StackPanel Margin="0,3">
-                      <TextBlock Text="{Binding Code}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Code}" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Text="{Binding Description}" FontWeight="SemiBold" Style="{StaticResource GridTextWrap}" Margin="0,2,0,0"/>
                     </StackPanel>
                   </DataTemplate>
@@ -319,7 +319,7 @@
                                  Foreground="{DynamicResource Success}" VerticalAlignment="Center" Margin="14,0,8,0" FontSize="14" TextWrapping="NoWrap"/>
                       <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding ConceptDescription}" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,4"/>
-                        <TextBlock Text="{Binding DateDisplay}" Foreground="{DynamicResource Muted}" FontSize="13"/>
+                        <TextBlock Text="{Binding DateDisplay}" Foreground="{DynamicResource Muted}" FontSize="15"/>
                       </StackPanel>
                     </DockPanel>
                   </Border>
