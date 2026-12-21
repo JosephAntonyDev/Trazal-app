@@ -109,19 +109,7 @@ namespace Trazal.Desktop.Modules.Programa.Presentation
         }
 
         private void Help_Click(object sender, RoutedEventArgs e)
-        {
-            var button = sender as Button;
-            if (button == null) return;
-            var tip = button.ToolTip as ToolTip;
-            if (tip == null)
-            {
-                tip = new ToolTip { Content = button.ToolTip is string text ? new TextBlock { Text = text } : button.ToolTip };
-                button.ToolTip = tip;
-            }
-            tip.PlacementTarget = button;
-            tip.StaysOpen = false;
-            tip.IsOpen = true;
-        }
+            => HelpPopover.Show(sender);
     }
 
     public sealed class ProgramDayBrushConverter : IValueConverter

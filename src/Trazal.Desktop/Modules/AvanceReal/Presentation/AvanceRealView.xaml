@@ -24,9 +24,9 @@
           </StackPanel>
         </Button>
         <Button Command="{Binding CaptureCommand}" Style="{StaticResource Primary}" Margin="0,2,0,2" AutomationProperties.Name="Capturar avance">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="0,0,8,0" />
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
             <TextBlock Text="Capturar avance" VerticalAlignment="Center" />
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="8,0,0,0" />
           </StackPanel>
         </Button>
       </WrapPanel>

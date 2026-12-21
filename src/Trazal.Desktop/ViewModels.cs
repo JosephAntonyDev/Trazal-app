@@ -253,7 +253,7 @@ namespace Trazal.Desktop
         public string Total => Totals.Total.HasValue ? ShellViewModel.Money(Totals.Total.Value) : "IVA pendiente";
         public string TaxLabel => Work.Vat.HasValue ? "IVA · " + Work.Vat.Value.ToString("0.##") + " %" : "IVA";
         public string PeriodDisplay => Work.StartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Work.EndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
-        public string BaselineBadge => Frozen ? "🔒 Línea base fijada · catálogo protegido" : "Borrador · catálogo editable";
+        public string BaselineBadge => Frozen ? "🔒 Programa fijado · editable" : "Borrador · catálogo editable";
         public string ConceptCountDisplay => Concepts.Count + (Concepts.Count == 1 ? " concepto registrado" : " conceptos registrados");
         public bool Empty => Concepts.Count == 0;
         public ICommand Expenses { get; }
@@ -272,13 +272,13 @@ namespace Trazal.Desktop
             Work = work; Concepts = concepts; Totals = Budget.Calculate(concepts, work.Vat);
             Expenses = new ActionCommand(_ => shell.OpenExpenses(work));
             CashFlow = new ActionCommand(_ => shell.OpenFlujo(work));
-            Import = new ActionCommand(_ => shell.OpenImport(work), _ => !Frozen);
+            Import = new ActionCommand(_ => shell.OpenImport(work));
             Program = new ActionCommand(_ => shell.OpenProgram(work));
             Progress = new ActionCommand(_ => shell.OpenAvanceReal(work));
             Performance = new ActionCommand(_ => shell.OpenPerformance(work));
-            Add = new ActionCommand(_ => shell.EditConcept(work, null), _ => !Frozen);
+            Add = new ActionCommand(_ => shell.EditConcept(work, null));
             Edit = new ActionCommand(_ => shell.EditWork(work));
-            EditConcept = new ActionCommand(c => shell.EditConcept(work, (Concept)c), _ => !Frozen);
+            EditConcept = new ActionCommand(c => shell.EditConcept(work, (Concept)c));
         }
     }
     public sealed class ProfileViewModel
@@ -410,7 +410,7 @@ namespace Trazal.Desktop
                 throw new ArgumentException("Revisa " + label + ": escribe un número válido con punto decimal.");
             return result;
         }
-        public void EditWork(Work existing)
+        public void EditWork(Work existing, Action<Work> afterSave = null)
         {
             var existingConcepts = existing == null ? new List<Concept>() : store.GetConcepts(existing.Id);
             DateTime? minConceptStart = existingConcepts.Count > 0 ? (DateTime?)existingConcepts.Min(c => c.PlannedStartDate.Date) : null;
@@ -419,14 +419,14 @@ namespace Trazal.Desktop
             var e = new Editor
             {
                 Title = existing == null ? "Crear una obra" : "Editar obra",
-                Help = "Título, tipo y rango de fechas son obligatorios. Las fechas de la obra deben cubrir las fechas planeadas de todos sus conceptos." +
+                Help = "Título, tipo y rango de fechas son obligatorios. Si ajustas las fechas de la obra, los conceptos y su programa fuera de rango se reacomodan automáticamente." +
                     (existing == null ? "" : " Eliminar proyecto borra solo la copia local y requiere confirmación; las obras sincronizadas o pendientes no se pueden borrar.")
             };
             e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180, placeholder: "Ej. Rehabilitación de pavimentación sector norte");
             e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
             e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                help: minConceptStart.HasValue ? "Debe cubrir los conceptos actuales (" + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + ")." : "");
+                help: minConceptStart.HasValue ? "Conceptos actuales: " + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + "." : "");
             e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 450 m² de concreto hidráulico y guarniciones", isMultiline: true);
             e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
                 help: "0 a 100 % · Vacío: IVA pendiente.",
@@ -449,16 +449,34 @@ namespace Trazal.Desktop
                     CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
                 };
                 w.Validate();
-                if (minConceptStart.HasValue && (w.StartDate.Date > minConceptStart.Value || w.EndDate.Date < maxConceptEnd.Value))
-                    throw new ArgumentException("El periodo de la obra debe cubrir las fechas de sus conceptos (" + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + ").");
                 return w;
             };
-            e.Configure(() => read(), () => { var w = read(); store.SaveWork(w); Dialog = null; OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados."; }, () => Dialog = null, existing != null);
+            e.Configure(() => read(), () => { var w = read(); store.SaveWork(w); Dialog = null; if (afterSave != null) afterSave(w); else OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados y programa actualizado."; }, () => Dialog = null, existing != null);
             if (existing != null)
             {
                 e.SecondaryActionLabel = "Eliminar proyecto";
                 e.SecondaryAction = new ActionCommand(_ => DeleteWork(existing));
             }
+            Dialog = e;
+        }
+        public void DeleteConcept(Work work, Concept concept, Action<Work> afterDelete = null)
+        {
+            if (work == null || concept == null) return;
+            var e = new Editor
+            {
+                Section = "TRAZAL / PRESUPUESTO",
+                Title = "Eliminar concepto",
+                SaveLabel = "Eliminar concepto",
+                SummaryText = concept.Code + " · " + concept.Description,
+                Help = "Se eliminarán el concepto, su programa diario y cualquier avance registrado para este concepto en esta obra."
+            };
+            e.Configure(() => { }, () =>
+            {
+                store.DeleteConcept(work.Id, concept.Id);
+                Dialog = null;
+                afterDelete?.Invoke(work);
+                Status = "Concepto eliminado. Presupuesto y programa actualizados.";
+            }, () => Dialog = null, false);
             Dialog = e;
         }
         public void EditConcept(Work work, Concept existing)
@@ -483,11 +501,6 @@ namespace Trazal.Desktop
                 ? (works.FirstOrDefault(w => w.Id == initialWork.Id) ?? initialWork)
                 : works[0];
 
-            if (existing != null && store.IsFrozen(targetWork.Id))
-            {
-                Status = "El programa de esta obra ya está fijado y el catálogo está protegido.";
-                return;
-            }
             if (existing == null && !allowWorkSwitch && store.GetConcepts(targetWork.Id).Count >= 2000)
             {
                 Status = "Esta obra ya alcanzó el límite máximo de 2,000 conceptos.";
@@ -571,8 +584,6 @@ namespace Trazal.Desktop
             Func<Concept> read = () =>
             {
                 var w = getWork();
-                if (store.IsFrozen(w.Id))
-                    throw new ArgumentException("El programa de «" + w.Title + "» ya está fijado y su catálogo está protegido.");
                 var currentConcepts = store.GetConcepts(w.Id);
                 if (existing == null && currentConcepts.Count >= 2000)
                     throw new ArgumentException("No se pueden registrar más de 2,000 conceptos en esta obra.");
@@ -599,7 +610,7 @@ namespace Trazal.Desktop
                 c.Validate();
                 Rules.ValidateConceptRange(w, c);
                 if (existing != null)
-                    store.ValidateConceptDraftCompatibility(c);
+                    store.ValidateConceptProgressCompatibility(c);
                 return c;
             };
             e.Configure(() => read(), () =>
@@ -609,8 +620,13 @@ namespace Trazal.Desktop
                 store.SaveConcept(saved);
                 Dialog = null;
                 afterSave?.Invoke(w);
-                Status = existing == null ? "Concepto guardado. Presupuesto actualizado." : "Concepto actualizado en el presupuesto.";
+                Status = existing == null ? "Concepto guardado. Presupuesto actualizado." : "Concepto actualizado y programa reacomodado.";
             }, () => Dialog = null, existing != null);
+            if (existing != null)
+            {
+                e.SecondaryActionLabel = "Eliminar concepto";
+                e.SecondaryAction = new ActionCommand(_ => DeleteConcept(targetWork, existing, afterSave));
+            }
             Dialog = e;
         }
         public void OpenExpenses(Work work) => Safe(() =>

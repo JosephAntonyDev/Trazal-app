@@ -8,7 +8,7 @@ namespace Trazal.Desktop
     public sealed partial class ShellViewModel
     {
         public void SetStatus(string message)=>Status=message;
-        public void OpenImport(Work work)=>Safe(()=>{if(store.IsFrozen(work.Id))throw new ArgumentException("El programa ya está fijado.");Page=new ImportViewModel(this,store,work);Location="Mi obra / Importar catálogo";});
+        public void OpenImport(Work work)=>Safe(()=>{Page=new ImportViewModel(this,store,work);Location="Mi obra / Importar catálogo";});
         public void OpenProgram(Work work,bool actual=false,string selectedId=null,DateTime? cut=null)=>Safe(()=>{Page=new ProgramViewModel(this,store,work,actual,selectedId,cut);Location="Mi obra / "+(actual?"Avance real":"Programa");});
         private static DateTime ReadDate(Editor e,string key)
         {

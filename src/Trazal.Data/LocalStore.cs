@@ -187,10 +187,26 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             w.Validate();
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
-                foreach (var c in ReadCatalog(db, tx, w.Id))
-                    Rules.ValidateConceptRange(w, c);
                 Execute(db, "INSERT OR IGNORE INTO works(id,title,type,scope,vat,created,start_date,end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), UtcText(w.CreatedAt), DayText(w.StartDate), DayText(w.EndDate));
                 Execute(db, "UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4,start_date=@p5,end_date=@p6 WHERE id=@p0", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), DayText(w.StartDate), DayText(w.EndDate));
+                foreach (var c in ReadCatalog(db, tx, w.Id))
+                {
+                    var oldStart = c.PlannedStartDate.Date;
+                    var oldEnd = c.PlannedEndDate.Date;
+                    var newStart = oldStart < w.StartDate.Date ? w.StartDate.Date : oldStart;
+                    if (newStart > w.EndDate.Date) newStart = w.EndDate.Date;
+                    var newEnd = oldEnd > w.EndDate.Date ? w.EndDate.Date : oldEnd;
+                    if (newEnd < newStart) newEnd = newStart;
+                    if (newStart != oldStart || newEnd != oldEnd)
+                    {
+                        var previous = CloneConcept(c);
+                        c.PlannedStartDate = newStart;
+                        c.PlannedEndDate = newEnd;
+                        Rules.ValidateConceptRange(w, c);
+                        Execute(db, "UPDATE concepts SET planned_start_date=@p2,planned_end_date=@p3 WHERE id=@p0 AND work_id=@p1", tx, c.Id, w.Id, DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
+                        ReconcileConceptSchedule(db, tx, c, previous);
+                    }
+                }
                 tx.Commit();
             }
         }
@@ -225,42 +241,90 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             return list;
         }
         public void ValidateConceptDraftCompatibility(Concept c)
+            => ValidateConceptProgressCompatibility(c);
+
+        public void ValidateConceptProgressCompatibility(Concept c)
         {
             using (var db = Open())
             using (var tx = db.BeginTransaction())
             {
-                ValidateConceptDraftCompatibility(db, tx, c);
+                ValidateConceptProgressCompatibility(db, tx, c);
             }
         }
 
-        private static void ValidateConceptDraftCompatibility(SQLiteConnection db, SQLiteTransaction tx, Concept c)
+        private static void ValidateConceptProgressCompatibility(SQLiteConnection db, SQLiteTransaction tx, Concept c)
         {
-            var existingDays = ReadPlan(db, tx, c.WorkId).Where(d => d.ConceptId == c.Id).ToList();
+            var maxProgress = ReadProgress(db, tx, c.WorkId)
+                .Where(p => p.ConceptId == c.Id)
+                .Select(p => (decimal?)p.Quantity)
+                .Max();
+            if (maxProgress.HasValue && c.Quantity < maxProgress.Value)
+                throw new ArgumentException("La nueva cantidad (" + c.Quantity.ToString("0.####") + " " + c.Unit
+                    + ") no puede ser menor al avance real ya registrado (" + maxProgress.Value.ToString("0.####") + " " + c.Unit + ").");
+        }
+
+        private static Concept CloneConcept(Concept c) => new Concept
+        {
+            Id = c.Id,
+            WorkId = c.WorkId,
+            Code = c.Code,
+            Description = c.Description,
+            Unit = c.Unit,
+            Quantity = c.Quantity,
+            UnitPrice = c.UnitPrice,
+            PlannedStartDate = c.PlannedStartDate,
+            PlannedEndDate = c.PlannedEndDate
+        };
+
+        private static void ReconcileConceptSchedule(SQLiteConnection db, SQLiteTransaction tx, Concept updated, Concept previous)
+        {
+            var existingDays = ReadPlan(db, tx, updated.WorkId).Where(d => d.ConceptId == updated.Id).ToList();
             if (existingDays.Count > 0)
             {
-                if (existingDays.Any(d => d.Date.Date < c.PlannedStartDate.Date || d.Date.Date > c.PlannedEndDate.Date))
-                    throw new ArgumentException("El concepto ya tiene cantidades programadas fuera del nuevo rango ("
-                        + existingDays.Min(d => d.Date).ToString("dd/MM/yyyy") + " – " + existingDays.Max(d => d.Date).ToString("dd/MM/yyyy")
-                        + "). Ajusta primero el programa o amplía las fechas.");
+                var datesChangedOutOfRange = existingDays.Any(d => d.Date.Date < updated.PlannedStartDate.Date || d.Date.Date > updated.PlannedEndDate.Date);
+                var quantityChanged = previous != null && updated.Quantity != previous.Quantity;
                 var scheduledQty = existingDays.Sum(d => d.Quantity);
-                if (scheduledQty > c.Quantity)
-                    throw new ArgumentException("La nueva cantidad (" + c.Quantity.ToString("0.####") + " " + c.Unit
-                        + ") es menor que lo ya distribuido en el programa (" + scheduledQty.ToString("0.####") + " " + c.Unit + ").");
-                Scheduling.ValidateDays(c, existingDays, false);
+                if (datesChangedOutOfRange || quantityChanged || scheduledQty > updated.Quantity)
+                {
+                    var oldQty = previous?.Quantity ?? updated.Quantity;
+                    var targetQty = scheduledQty == oldQty ? updated.Quantity : Math.Min(scheduledQty, updated.Quantity);
+                    Execute(db, "DELETE FROM planned_days WHERE concept_id=@p0", tx, updated.Id);
+                    if (targetQty > 0)
+                    {
+                        var proxy = CloneConcept(updated);
+                        proxy.Quantity = targetQty;
+                        var redistributed = Scheduling.Distribute(proxy, updated.PlannedStartDate, updated.PlannedEndDate);
+                        foreach (var d in redistributed)
+                            Execute(db, "INSERT INTO planned_days(concept_id,date,quantity) VALUES(@p0,@p1,@p2)", tx, updated.Id, d.Date.ToString("yyyy-MM-dd", Inv), Number(d.Quantity));
+                    }
+                }
             }
 
-            var existingAmounts = ReadAmounts(db, tx, c.WorkId).Where(a => a.ConceptId == c.Id).ToList();
+            var existingAmounts = ReadAmounts(db, tx, updated.WorkId).Where(a => a.ConceptId == updated.Id).ToList();
             if (existingAmounts.Count > 0)
             {
-                if (existingAmounts.Any(a => a.Date.Date < c.PlannedStartDate.Date || a.Date.Date > c.PlannedEndDate.Date))
-                    throw new ArgumentException("El concepto tiene importes independientes fuera del nuevo rango ("
-                        + existingAmounts.Min(a => a.Date).ToString("dd/MM/yyyy") + " – " + existingAmounts.Max(a => a.Date).ToString("dd/MM/yyyy")
-                        + "). Ajusta primero el reparto monetario o amplía las fechas.");
-                var scheduledAmount = existingAmounts.Sum(a => a.Amount);
-                if (scheduledAmount > c.Amount)
-                    throw new ArgumentException("El nuevo importe del concepto (" + c.Amount.ToString("C2")
-                        + ") es menor que el reparto monetario independiente actual (" + scheduledAmount.ToString("C2") + ").");
-                Scheduling.ValidateAmounts(c, existingAmounts, false);
+                if (updated.Amount <= 0)
+                {
+                    Execute(db, "DELETE FROM planned_amounts WHERE concept_id=@p0", tx, updated.Id);
+                    return;
+                }
+                var datesChangedOutOfRange = existingAmounts.Any(a => a.Date.Date < updated.PlannedStartDate.Date || a.Date.Date > updated.PlannedEndDate.Date);
+                var amountChanged = previous != null && updated.Amount != previous.Amount;
+                var scheduledAmt = existingAmounts.Sum(a => a.Amount);
+                if (datesChangedOutOfRange || amountChanged || scheduledAmt > updated.Amount)
+                {
+                    var oldAmt = previous?.Amount ?? updated.Amount;
+                    var targetAmt = scheduledAmt == oldAmt ? updated.Amount : Math.Min(scheduledAmt, updated.Amount);
+                    Execute(db, "DELETE FROM planned_amounts WHERE concept_id=@p0", tx, updated.Id);
+                    if (targetAmt > 0)
+                    {
+                        var proxy = CloneConcept(updated);
+                        proxy.Quantity = 1m;
+                        proxy.UnitPrice = targetAmt;
+                        var redistributed = Scheduling.DistributeMoney(proxy, updated.PlannedStartDate, updated.PlannedEndDate);
+                        InsertAmounts(db, tx, redistributed);
+                    }
+                }
             }
         }
 
@@ -269,7 +333,6 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             c.Validate();
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
-                EnsureDraft(db, tx, c.WorkId);
                 var work = ReadWork(db, tx, c.WorkId);
                 if (work == null) throw new ArgumentException("La obra no está disponible.");
                 Rules.ValidateConceptRange(work, c);
@@ -277,15 +340,30 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 if (owner != null && Convert.ToString(owner) != c.WorkId) throw new InvalidOperationException("No se puede mover un concepto a otra obra.");
                 if (owner == null && Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM concepts WHERE work_id=@p0", tx, c.WorkId)) >= 2000)
                     throw new ArgumentException("No se pueden registrar más de 2,000 conceptos en esta obra.");
-                ValidateConceptDraftCompatibility(db, tx, c);
+                var oldConcept = owner == null ? null : ReadCatalog(db, tx, c.WorkId).SingleOrDefault(x => x.Id == c.Id);
+                ValidateConceptProgressCompatibility(db, tx, c);
                 try
                 {
                     var rows = Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6,planned_start_date=@p7,planned_end_date=@p8 WHERE id=@p0 AND work_id=@p1", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
                     if (rows == 0) Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
+                    if (oldConcept != null)
+                        ReconcileConceptSchedule(db, tx, c, oldConcept);
                     tx.Commit();
                 }
                 catch (SQLiteException e) when (e.ResultCode == SQLiteErrorCode.Constraint)
                 { throw new ArgumentException("La clave ya existe o la obra no está disponible. Revisa el concepto.", e); }
+            }
+        }
+
+        public void DeleteConcept(string workId, string conceptId)
+        {
+            using (var db = Open()) using (var tx = db.BeginTransaction())
+            {
+                var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, conceptId);
+                if (owner == null || Convert.ToString(owner) != workId)
+                    throw new ArgumentException("El concepto no está disponible en esta obra.");
+                Execute(db, "DELETE FROM planned_amounts WHERE concept_id=@p0;DELETE FROM planned_days WHERE concept_id=@p0;DELETE FROM progress WHERE concept_id=@p0;DELETE FROM concepts WHERE id=@p0 AND work_id=@p1;", tx, conceptId, workId);
+                tx.Commit();
             }
         }
         public List<Expense> GetExpenses(string workId) => ReadMovements<Expense>(workId);
