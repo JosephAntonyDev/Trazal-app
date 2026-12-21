@@ -115,6 +115,7 @@ namespace Trazal.Desktop
                 if (Set(ref frozen, value))
                 {
                     Notify(nameof(Editable));
+                    Notify(nameof(CanFreeze));
                     Notify(nameof(State));
                     Notify(nameof(CompactStatus));
                     Notify(nameof(ActionGuidance));
@@ -122,9 +123,10 @@ namespace Trazal.Desktop
                 }
             }
         }
-        public bool Editable => !Frozen && IsPlan;
+        public bool Editable => IsPlan;
+        public bool CanFreeze => !Frozen && IsPlan;
         public string Title => IsProgress ? "Avance real" : "Programa de obra";
-        public string State => Frozen ? "Programa fijado · línea base protegida" : "Borrador · completa la distribución de cada concepto";
+        public string State => Frozen ? "Programa fijado · editable para ajustes" : "Borrador · completa la distribución de cada concepto";
         public string CompactStatus => (Frozen ? "🔒 Programa fijado · " : "Borrador · ") +
             (Rows == null ? "" : Rows.Count(row => row.Complete) + " de " + Rows.Count + (Rows.Count == 1 ? " concepto completo" : " conceptos completos"));
         public DateTime? Cut
@@ -206,7 +208,9 @@ namespace Trazal.Desktop
                     if (missingMoney != null)
                         return "Falta repartir el importe de " + missingMoney.Code + ". Completa el saldo o elige «Usar cantidades».";
                     return pending > 0
-                        ? "Completa la distribución de " + pending + (pending == 1 ? " concepto pendiente" : " conceptos pendientes") + " para habilitar «Fijar programa»."
+                        ? (Frozen
+                            ? "Hay " + pending + (pending == 1 ? " concepto con distribución pendiente." : " conceptos con distribución pendiente.")
+                            : "Completa la distribución de " + pending + (pending == 1 ? " concepto pendiente" : " conceptos pendientes") + " para habilitar «Fijar programa».")
                         : "";
                 }
                 if (IsProgress)
@@ -241,6 +245,8 @@ namespace Trazal.Desktop
         public ICommand Switch { get; }
         public string SwitchLabel => IsProgress ? "Ver programa" : "Ver avance real";
         public ICommand AddConcept { get; }
+        public ICommand EditConcept { get; }
+        public ICommand EditWork { get; }
         public ICommand Distribute { get; }
         public ICommand Day { get; }
         public ICommand EditDay { get; }
@@ -265,6 +271,8 @@ namespace Trazal.Desktop
                 else shell.OpenAvanceReal(Work, Cut);
             });
             AddConcept = new ActionCommand(_ => shell.EditConcept(Work, null, Reload), _ => Editable);
+            EditConcept = new ActionCommand(_ => shell.EditConcept(Work, Selected.Concept, Reload), _ => Editable && Selected != null);
+            EditWork = new ActionCommand(_ => shell.EditWork(Work, w => { Work = w; Reload(); }), _ => Editable);
             SpreadMoney = new ActionCommand(_ => shell.DistributeMoney(this, false), _ => Editable && Selected?.Concept.Amount > 0);
             SingleMoney = new ActionCommand(_ => shell.DistributeMoney(this, true), _ => Editable && Selected?.Concept.Amount > 0);
             EditMoney = new ActionCommand(_ => shell.EditMoney(this), _ => Editable && Selected?.Concept.Amount > 0);
@@ -290,6 +298,7 @@ namespace Trazal.Desktop
 
         private void LoadWorkData()
         {
+            Work = store.GetWorks().FirstOrDefault(item => item.Id == Work.Id) ?? Work;
             Frozen = store.IsFrozen(Work.Id);
             money = store.GetAmounts(Work.Id);
             plan = store.GetPlan(Work.Id);

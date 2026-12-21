@@ -8,10 +8,10 @@ namespace Trazal.Data
 {
     public sealed partial class LocalStore
     {
-        private static void EnsureDraft(SQLiteConnection db, SQLiteTransaction tx, string workId)
+        private static void EnsureNotFrozen(SQLiteConnection db, SQLiteTransaction tx, string workId)
         {
             if (Scalar(db,"SELECT work_id FROM baselines WHERE work_id=@p0",tx,workId) != null)
-                throw new ArgumentException("El programa está fijado. El catálogo y las cantidades programadas se conservan como línea base.");
+                throw new ArgumentException("El programa ya está fijado.");
         }
         public bool IsFrozen(string workId)
         { using(var db=Open()) return Scalar(db,"SELECT work_id FROM baselines WHERE work_id=@p0",null,workId)!=null; }
@@ -24,7 +24,6 @@ namespace Trazal.Data
                 throw new ArgumentException("Hay claves repetidas en la selección.");
             using(var db=Open()) using(var tx=db.BeginTransaction())
             {
-                EnsureDraft(db,tx,workId);
                 var work=ReadWork(db,tx,workId);
                 if(work==null) throw new ArgumentException("La obra no está disponible.");
                 var currentCount = Convert.ToInt32(Scalar(db,"SELECT COUNT(*) FROM concepts WHERE work_id=@p0",tx,workId));
@@ -62,7 +61,6 @@ namespace Trazal.Data
         {
             using(var db=Open()) using(var tx=db.BeginTransaction())
             {
-                EnsureDraft(db,tx,workId);
                 var c=ReadCatalog(db,tx,workId).SingleOrDefault(x=>x.Id==conceptId);
                 if(c==null) throw new ArgumentException("Concepto no disponible en esta obra.");
                 Scheduling.ValidateDays(c,days,false);
@@ -96,7 +94,6 @@ namespace Trazal.Data
             using (var db = Open())
             using (var tx = db.BeginTransaction())
             {
-                EnsureDraft(db, tx, workId);
                 var concept = ReadCatalog(db, tx, workId).SingleOrDefault(c => c.Id == conceptId);
                 if (concept == null) throw new ArgumentException("Concepto no disponible en esta obra.");
                 Scheduling.ValidateAmounts(concept, amounts, false);
@@ -111,7 +108,7 @@ namespace Trazal.Data
         {
             using(var db=Open()) using(var tx=db.BeginTransaction())
             {
-                EnsureDraft(db,tx,workId);
+                EnsureNotFrozen(db,tx,workId);
                 var work=ReadWork(db,tx,workId);
                 if(work==null) throw new ArgumentException("La obra no está disponible.");
                 var concepts=ReadCatalog(db,tx,workId); var days=ReadPlan(db,tx,workId);

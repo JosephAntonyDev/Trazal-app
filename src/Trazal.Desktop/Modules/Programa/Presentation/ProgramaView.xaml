@@ -45,26 +45,30 @@
           <WrapPanel VerticalAlignment="Center">
             <Button Command="{Binding AddConcept}"
                     Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Agregar concepto">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="0,0,7,0" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="Agregar concepto" VerticalAlignment="Center" />
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="7,0,0,0" />
               </StackPanel>
             </Button>
+            <Button Content="Editar concepto" Command="{Binding EditConcept}"
+                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Editar concepto"/>
+            <Button Content="Fechas del proyecto" Command="{Binding EditWork}"
+                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Editar fechas del proyecto"/>
             <Button Command="{Binding Freeze}"
-                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Fijar programa">
+                    Visibility="{Binding CanFreeze, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Fijar programa">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Path Style="{StaticResource IconPath}" Data="{StaticResource IconLock}" Width="15" Height="15" Margin="0,0,8,0" />
                 <TextBlock Text="Fijar programa" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Fijar programa" Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Completa la cantidad y cualquier reparto monetario independiente de cada concepto. Al fijar, el presupuesto y ambos calendarios quedan protegidos. Podrás registrar avances y movimientos."/></Button.ToolTip>
+            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Fijar programa" Visibility="{Binding CanFreeze, Converter={StaticResource BoolVisibility}}">
+                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Completa la cantidad y cualquier reparto monetario independiente de cada concepto. Al fijar, se habilita el registro de avances y la Curva S, y podrás seguir ajustando conceptos, fechas o valores si lo necesitas."/></Button.ToolTip>
               </Button>
             <Button Command="{Binding Record}"
                     Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Registrar avance">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="0,0,7,0" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="Registrar avance" VerticalAlignment="Center" />
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="7,0,0,0" />
               </StackPanel>
             </Button>
           </WrapPanel>

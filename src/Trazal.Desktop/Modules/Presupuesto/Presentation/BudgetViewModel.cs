@@ -64,7 +64,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public List<BudgetWorkOption> WorkOptions { get; private set; } = new List<BudgetWorkOption>();
         public string[] WorkTitles => WorkOptions.Select(o => o.Label).ToArray();
         public Work SelectedWork => selectedWorkOption?.Work;
-        public bool CanImport => SelectedWork != null && !store.IsFrozen(SelectedWork.Id);
+        public bool CanImport => SelectedWork != null;
 
         public BudgetWorkOption SelectedWorkOption
         {

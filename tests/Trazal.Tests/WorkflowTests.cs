@@ -147,9 +147,9 @@ namespace Trazal.Tests
             Check("No permite fijar programa incompleto",()=>{Reject(()=>db.FreezeProgram(w.Id));db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=40}});Reject(()=>db.FreezeProgram(w.Id));Equal(false,db.IsFrozen(w.Id));});
             Check("Rechaza cantidades excesivas y fechas duplicadas sin perder borrador",()=>{Reject(()=>db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=101}}));Reject(()=>db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=20},new PlannedDay{ConceptId=a.Id,Date=start,Quantity=20}}));Equal(40m,db.GetPlan(w.Id).Sum(d=>d.Quantity));});
             Check("El avance requiere programa fijado",()=>Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start,Quantity=10})));
-            Check("Fijar protege catálogo y distribución incluso tras reabrir",()=>{
+            Check("Fijar programa persiste tras reabrir y mantiene edición habilitada",()=>{
                 db.SavePlan(w.Id,a.Id,Scheduling.Distribute(a,start,end));db.SavePlan(w.Id,b.Id,Scheduling.Distribute(b,start,end));db.FreezeProgram(w.Id);
-                var reopened=new LocalStore(db.FilePath);Equal(true,reopened.IsFrozen(w.Id));a.UnitPrice=999;Reject(()=>reopened.SaveConcept(a));a.UnitPrice=100;Reject(()=>reopened.ImportConcepts(w.Id,new[]{Item(w.Id)}));Reject(()=>reopened.SavePlan(w.Id,a.Id,new PlannedDay[0]));Reject(()=>reopened.FreezeProgram(w.Id));Equal(100m,reopened.GetConcepts(w.Id).Single(c=>c.Id==a.Id).UnitPrice);Equal(103m,reopened.GetPlan(w.Id).Sum(d=>d.Quantity));
+                var reopened=new LocalStore(db.FilePath);Equal(true,reopened.IsFrozen(w.Id));Reject(()=>reopened.FreezeProgram(w.Id));Equal(100m,reopened.GetConcepts(w.Id).Single(c=>c.Id==a.Id).UnitPrice);Equal(103m,reopened.GetPlan(w.Id).Sum(d=>d.Quantity));
             });
             Check("Cortes acumulados no se suman y respetan fecha de consulta",()=>{
                 db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start,Quantity=20});db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(5),Quantity=60});
@@ -307,6 +307,64 @@ namespace Trazal.Tests
                 Equal(true,ms.Dialog.Save.CanExecute(null));
                 ms.Dialog.Save.Execute(null);
                 Equal(DateTime.Today.AddDays(-4),mdb.GetConcepts(mw.Id).Single().PlannedStartDate);
+            });
+            Check("Programa fijado o en borrador permite editar valores, reacomodar conceptos y fechas del proyecto",()=>{
+                var edPath=Path.Combine(folder,"editable_frozen.db");
+                var edb=new LocalStore(edPath);
+                var s0=DateTime.Today.AddDays(-10);
+                var e0=DateTime.Today.AddDays(10);
+                var ew=new Work{Title="Obra editable",Type=Work.Types[0],StartDate=s0,EndDate=e0};
+                edb.SaveWork(ew);
+                var ec1=new Concept{WorkId=ew.Id,Code="E-01",Description="Trazo",Unit="m²",Quantity=100,UnitPrice=50,PlannedStartDate=s0,PlannedEndDate=e0};
+                var ec2=new Concept{WorkId=ew.Id,Code="E-02",Description="Limpieza",Unit="m²",Quantity=20,UnitPrice=10,PlannedStartDate=s0,PlannedEndDate=e0};
+                edb.SaveConcept(ec1);
+                edb.SaveConcept(ec2);
+                edb.SavePlan(ew.Id,ec1.Id,Scheduling.Distribute(ec1,s0,e0));
+                edb.SavePlan(ew.Id,ec2.Id,Scheduling.Distribute(ec2,s0,e0));
+                edb.SaveAmounts(ew.Id,ec1.Id,Scheduling.DistributeMoney(ec1,s0,e0));
+                edb.FreezeProgram(ew.Id);
+                edb.AddProgress(ew.Id,new ProgressEntry{ConceptId=ec1.Id,Date=s0.AddDays(1),Quantity=40});
+
+                // Bloquea reducir cantidad por debajo del avance registrado
+                ec1.Quantity=30;
+                Reject(()=>edb.SaveConcept(ec1));
+
+                // Editar cantidad, precio y fechas tras fijar reacomoda plan físico y monetario
+                ec1.Quantity=120;
+                ec1.UnitPrice=60;
+                ec1.PlannedStartDate=s0.AddDays(2);
+                ec1.PlannedEndDate=e0.AddDays(-2);
+                edb.SaveConcept(ec1);
+                var c1Days=edb.GetPlan(ew.Id).Where(d=>d.ConceptId==ec1.Id).ToList();
+                var c1Amts=edb.GetAmounts(ew.Id).Where(amt=>amt.ConceptId==ec1.Id).ToList();
+                Equal(120m,c1Days.Sum(d=>d.Quantity));
+                Equal(true,c1Days.All(d=>d.Date>=ec1.PlannedStartDate && d.Date<=ec1.PlannedEndDate));
+                Equal(7200m,c1Amts.Sum(amt=>amt.Amount));
+                Equal(true,c1Amts.All(amt=>amt.Date>=ec1.PlannedStartDate && amt.Date<=ec1.PlannedEndDate));
+
+                // Reacomodar fechas del proyecto recorta conceptos y recalcula su programa
+                ew.StartDate=s0.AddDays(4);
+                ew.EndDate=e0.AddDays(-4);
+                edb.SaveWork(ew);
+                var updatedC1=edb.GetConcepts(ew.Id).Single(c=>c.Id==ec1.Id);
+                Equal(ew.StartDate,updatedC1.PlannedStartDate);
+                Equal(ew.EndDate,updatedC1.PlannedEndDate);
+                var c1DaysAfterWork=edb.GetPlan(ew.Id).Where(d=>d.ConceptId==ec1.Id).ToList();
+                Equal(120m,c1DaysAfterWork.Sum(d=>d.Quantity));
+                Equal(true,c1DaysAfterWork.All(d=>d.Date>=ew.StartDate && d.Date<=ew.EndDate));
+
+                // ProgramViewModel permite editar cuando está fijado
+                var eshell=new ShellViewModel(edb);
+                var pvm=new ProgramViewModel(eshell,edb,ew,false);
+                Equal(true,pvm.Frozen);
+                Equal(true,pvm.Editable);
+                Equal(false,pvm.CanFreeze);
+                Equal(true,pvm.EditWork.CanExecute(null));
+
+                // Eliminar concepto limpia catálogo, plan y avances
+                edb.DeleteConcept(ew.Id,ec2.Id);
+                Equal(1,edb.GetConcepts(ew.Id).Count);
+                Equal(0,edb.GetPlan(ew.Id).Count(d=>d.ConceptId==ec2.Id));
             });
         }
         private static void CreateXlsx(string path)

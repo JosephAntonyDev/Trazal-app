@@ -16,9 +16,9 @@
         <Button Content="Filtrar por rubro" Command="{Binding ExpensesCommand}" Margin="0,2,10,2" AutomationProperties.Name="Filtrar gastos por rubro"/>
         <Button Content="Registrar ingreso" Command="{Binding AddIncome}" Margin="0,2,10,2" AutomationProperties.Name="Registrar ingreso"/>
         <Button Style="{StaticResource Primary}" Command="{Binding AddExpense}" Margin="0,2,0,2" AutomationProperties.Name="Registrar gasto">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="0,0,8,0" />
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
             <TextBlock Text="Registrar gasto" VerticalAlignment="Center" />
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="8,0,0,0" />
           </StackPanel>
         </Button>
       </WrapPanel>

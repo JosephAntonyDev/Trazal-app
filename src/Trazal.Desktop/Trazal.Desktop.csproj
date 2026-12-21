@@ -68,6 +68,7 @@
     <Page Include="Styles.xaml" />
     <Page Include="DateControls.xaml" />
     <Compile Include="App.xaml.cs" />
+    <Compile Include="HelpPopover.cs" />
     <Compile Include="MainWindow.xaml.cs" />
     <Compile Include="ViewModels.cs" />
     <Compile Include="ExpensesViewModel.cs" />

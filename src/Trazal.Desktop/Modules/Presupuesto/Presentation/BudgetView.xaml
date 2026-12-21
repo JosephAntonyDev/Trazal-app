@@ -29,9 +29,9 @@
                 Command="{Binding Add}"
                 Margin="0,2,0,2"
                 AutomationProperties.Name="Agregar concepto">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="0,0,8,0" />
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
             <TextBlock Text="Agregar concepto" VerticalAlignment="Center" />
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="8,0,0,0" />
           </StackPanel>
         </Button>
       </WrapPanel>
@@ -181,9 +181,9 @@
                     Command="{Binding Add}"
                     HorizontalAlignment="Center"
                     AutomationProperties.Name="Agregar primer concepto">
-              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="0,0,8,0" />
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="Agregar primer concepto" VerticalAlignment="Center" />
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="15" Height="15" Margin="8,0,0,0" />
               </StackPanel>
             </Button>
           </StackPanel>
