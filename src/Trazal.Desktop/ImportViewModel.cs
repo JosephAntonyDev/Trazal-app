@@ -109,7 +109,24 @@ namespace Trazal.Desktop
         public bool HasRoundingNotice => RoundingNotice != "";
         public bool Reviewed{get=>reviewed;set{if(Set(ref reviewed,value)){NotifyBlocking();CommandManager.InvalidateRequerySuggested();}}}
         public bool Ready=>!busy;
-        public string Summary=>Rows.Count==0 ? "Prepara la vista previa para revisar las filas." : Rows.Count(r=>r.Include)+" seleccionadas · "+Rows.Count(r=>!r.Include)+" omitidas · "+Rows.Count(r=>r.Include&&r.Error!="")+" con errores · Subtotal válido: "+ShellViewModel.Money(Rows.Where(r=>r.Include&&r.Error=="").Sum(r=>r.Concept.Amount));
+        private bool settingsOpen = true;
+        public bool SettingsOpen
+        {
+            get => settingsOpen;
+            private set
+            {
+                if (!Set(ref settingsOpen, value)) return;
+                Notify(nameof(SettingsClosed));
+                Notify(nameof(PreviewSource));
+            }
+        }
+        public bool SettingsClosed => !SettingsOpen;
+        public bool HasPreview => Rows.Count > 0;
+        public string PreviewSource => SettingsOpen || Sheet == null ? SheetRangeHelp : $"{Sheet.Name}  ·  Filas {First}–{Last}";
+        public string ValidSubtotal => ShellViewModel.Money(Rows.Where(r => r.Include && r.Error == "").Sum(r => r.Concept.Amount));
+        public string Summary => !HasPreview ? "Prepara la vista previa para revisar las filas." :
+            $"{Rows.Count(r => r.Include)} seleccionadas  ·  {Rows.Count(r => !r.Include)} omitidas  ·  {Rows.Count(r => r.BlocksImport)} con errores";
+        public ICommand ToggleSettings { get; }
         public string PreviewBlockingReason=>busy?"":PreviewValidationError();
         public bool HasPreviewBlockingReason=>!string.IsNullOrEmpty(PreviewBlockingReason);
         private int existingConceptCount;
@@ -123,7 +140,7 @@ namespace Trazal.Desktop
                 if(selectedCount==0)return "Marca al menos una fila en la columna «Incluir» para habilitar «Importar selección».";
                 if(existingConceptCount + selectedCount > 2000)return "La selección supera el límite máximo de 2,000 conceptos por obra.";
                 var invalidCount=Rows.Count(r=>r.Include&&!string.IsNullOrEmpty(r.Error));
-                if(invalidCount>0)return (invalidCount==1?"Hay 1 fila seleccionada con error. ":"Hay "+invalidCount+" filas seleccionadas con errores. ")+"Revisa las filas resaltadas al inicio de la tabla.";
+                if(invalidCount>0)return "Revisa las filas resaltadas al inicio de la tabla antes de importar.";
                 return Reviewed?"":"Marca la casilla de confirmación para habilitar «Importar selección».";
             }
         }
@@ -139,6 +156,7 @@ namespace Trazal.Desktop
             PreviewRows = new ListCollectionView(Rows);
             PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Priority), ListSortDirection.Ascending));
             PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Row), ListSortDirection.Ascending));
+            ToggleSettings = new ActionCommand(_ => SettingsOpen = !SettingsOpen, _ => HasPreview && Ready);
             Choose=new ActionCommand(async _=>await ChooseFile(),_=>!busy);
             Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&string.IsNullOrEmpty(PreviewValidationError()));
             Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&Rows.Any(r=>r.Include)&&existingConceptCount+Rows.Count(r=>r.Include)<=2000&&Rows.All(r=>!r.Include||r.Error==""));
@@ -217,7 +235,24 @@ namespace Trazal.Desktop
             }
         }
         private static string Letter(int i){var s="";for(i++;i>0;i=(i-1)/26)s=(char)('A'+(i-1)%26)+s;return s;}
-        private void InvalidatePreview(){Rows.Clear();Reviewed=false;Error="";Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();}
+        private void InvalidatePreview()
+        {
+            Rows.Clear();
+            Reviewed = false;
+            Error = "";
+            SettingsOpen = true;
+            NotifyPreview();
+        }
+
+        private void NotifyPreview()
+        {
+            Notify(nameof(HasPreview));
+            Notify(nameof(PreviewSource));
+            Notify(nameof(Summary));
+            Notify(nameof(ValidSubtotal));
+            NotifyBlocking();
+            CommandManager.InvalidateRequerySuggested();
+        }
         public void BuildPreview()
         {
             InvalidatePreview();
@@ -255,10 +290,18 @@ namespace Trazal.Desktop
                         if (PriceIsTotal) row.Price = "";
                     }
                     row.Error=row.BaseError;
-                    row.PropertyChanged+=(_,args)=>{if(args.PropertyName!=nameof(ImportRow.Include))return;Reviewed=false;RefreshDuplicateErrors();Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();};Rows.Add(row);
+                    row.PropertyChanged += (_, args) =>
+                    {
+                        if (args.PropertyName != nameof(ImportRow.Include)) return;
+                        Reviewed = false;
+                        RefreshDuplicateErrors();
+                        NotifyPreview();
+                    };
+                    Rows.Add(row);
                 }
                 RefreshDuplicateErrors();
-                Notify(nameof(Summary));NotifyBlocking();CommandManager.InvalidateRequerySuggested();
+                SettingsOpen = !HasPreview;
+                NotifyPreview();
             }
             catch(Exception ex)
             {
@@ -273,7 +316,7 @@ namespace Trazal.Desktop
                 .Where(g => g.Count() > 1)
                 .ToDictionary(g => g.Key, g => "Clave repetida en filas " +
                     string.Join(", ", g.Take(5).Select(r => r.Row)) + (g.Count() > 5 ? "…" : "") +
-                    ". Si son partidas distintas, usa claves únicas.", StringComparer.OrdinalIgnoreCase);
+                    ".", StringComparer.OrdinalIgnoreCase);
             foreach (var row in Rows)
             {
                 var error = row.BaseError;
