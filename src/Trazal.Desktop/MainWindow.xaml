@@ -11,7 +11,7 @@
           <StackPanel>
             <TextBlock Text="{Binding Destination}" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <TextBlock Text="Incluye presupuesto, programa aprobado, avances y gastos. Se prepara un respaldo antes de copiar. El perfil y las preferencias de tu cuenta se conservan." Margin="0,8,0,0" TextWrapping="Wrap"/>
-            <TextBlock Text="Esta lista refleja las obras al abrir la vista. Reabre para incluir cambios recientes. No se sube nada a la nube en este paso." Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,8,0,0" TextWrapping="Wrap"/>
+            <TextBlock Text="Esta lista refleja las obras al abrir la vista. Reabre para incluir cambios recientes. No se sube nada a la nube en este paso." Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
         <WrapPanel Margin="0,0,0,12"><Button Content="Seleccionar disponibles" Command="{Binding SelectAll}" Margin="0,0,12,8"/><Button Content="Quitar selección" Command="{Binding Clear}" Margin="0,0,12,8"/><TextBlock Text="{Binding Summary}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite"/></WrapPanel>
@@ -20,7 +20,7 @@
           <ItemsControl.ItemTemplate><DataTemplate>
             <Border Style="{StaticResource Card}" Padding="16" Margin="0,0,0,10">
               <CheckBox IsChecked="{Binding Include,UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding Available}" HorizontalContentAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
-                <StackPanel Margin="8,0,0,0"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Detail}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding State}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel>
+                <StackPanel Margin="8,0,0,0"><TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Detail}" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding State}" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel>
               </CheckBox>
             </Border>
           </DataTemplate></ItemsControl.ItemTemplate>
@@ -78,7 +78,7 @@
             <Border Background="{DynamicResource Tint}" Padding="18,11">
               <vm:AdaptiveBar MinimumPrimaryWidth="180" Gap="12" RowGap="4">
                 <TextBlock Text="Estado por obra" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                <TextBlock Text="Las obras se sincronizan de forma independiente" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center"/>
+                <TextBlock Text="Las obras se sincronizan de forma independiente" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center"/>
               </vm:AdaptiveBar>
             </Border>
             <Grid Grid.Row="1">
@@ -107,9 +107,9 @@
         <vm:AdaptiveBar MinimumPrimaryWidth="280" Gap="16" RowGap="10" Margin="0,0,0,12">
           <StackPanel>
             <WrapPanel Margin="0,0,0,4">
-              <Button Content="← Presupuesto de la obra" Command="{Binding Back}" Style="{StaticResource Quiet}" Padding="0,2" MinHeight="26" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,12,0" Visibility="{Binding HasWork,Converter={StaticResource BoolVisibility}}"/>
+              <Button Content="← Presupuesto de la obra" Command="{Binding Back}" Style="{StaticResource Quiet}" Padding="0,2" MinHeight="26" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,0,12,0" Visibility="{Binding HasWork,Converter={StaticResource BoolVisibility}}"/>
               <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="9,3" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Baseline}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding Baseline}" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
               </Border>
             </WrapPanel>
             <WrapPanel>
@@ -148,10 +148,10 @@
               </StackPanel>
             </WrapPanel>
             <WrapPanel VerticalAlignment="Center">
-              <Button Content="Programa" Command="{Binding Program}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
-              <Button Content="Avances" Command="{Binding Progress}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
-              <Button Content="Flujo" Command="{Binding CashFlow}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,8,2"/>
-              <Button Content="Gastos" Command="{Binding Expenses}" MinHeight="36" Padding="11,6" FontSize="13" Margin="0,2,0,2"/>
+              <Button Content="Programa" Command="{Binding Program}" MinHeight="36" Padding="11,6" FontSize="15" Margin="0,2,8,2"/>
+              <Button Content="Avances" Command="{Binding Progress}" MinHeight="36" Padding="11,6" FontSize="15" Margin="0,2,8,2"/>
+              <Button Content="Flujo" Command="{Binding CashFlow}" MinHeight="36" Padding="11,6" FontSize="15" Margin="0,2,8,2"/>
+              <Button Content="Gastos" Command="{Binding Expenses}" MinHeight="36" Padding="11,6" FontSize="15" Margin="0,2,0,2"/>
             </WrapPanel>
           </vm:AdaptiveBar>
         </Border>
@@ -161,12 +161,12 @@
             <vm:AdaptiveBar MinimumPrimaryWidth="260" Gap="16" RowGap="8" Margin="0,0,0,12">
               <StackPanel>
                 <TextBlock Text="{Binding Reading}" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,2"/>
-                <TextBlock Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="13"/>
+                <TextBlock TextWrapping="Wrap" Text="Comparación acumulada día por día durante todo el periodo de la obra." Foreground="{DynamicResource Muted}" FontSize="15"/>
               </StackPanel>
               <WrapPanel VerticalAlignment="Center">
-                <TextBlock Text="━ Programa · PV" Foreground="#4197C9" FontSize="13" FontWeight="SemiBold" Margin="0,0,16,2" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
-                <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" FontSize="13" FontWeight="SemiBold" Margin="0,0,16,2" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
-                <TextBlock Text="┈ Gastos · AC" Foreground="#DE6354" FontSize="13" FontWeight="SemiBold" Margin="0,0,0,2" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"/>
+                <TextBlock Text="━ Programa · PV" Foreground="#4197C9" FontSize="15" FontWeight="SemiBold" Margin="0,0,16,2" Visibility="{Binding HasProgram,Converter={StaticResource BoolVisibility}}"/>
+                <TextBlock Text="┄ Avance · EV" Foreground="{DynamicResource Muted}" FontSize="15" FontWeight="SemiBold" Margin="0,0,16,2" Visibility="{Binding HasEarnedComparison,Converter={StaticResource BoolVisibility}}"/>
+                <TextBlock Text="┈ Gastos · AC" Foreground="#DE6354" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,2" Visibility="{Binding HasExpenses,Converter={StaticResource BoolVisibility}}"/>
               </WrapPanel>
             </vm:AdaptiveBar>
 
@@ -178,38 +178,38 @@
                   <StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                       <Border Background="#4197C9" Width="10" Height="3" CornerRadius="1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                      <TextBlock Text="Programa · PV" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                      <TextBlock Text="Programa · PV" Foreground="{DynamicResource Muted}" FontSize="14"/>
                     </StackPanel>
                     <TextBlock Text="{Binding PlannedDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,1"/>
-                    <TextBlock Text="{Binding PlannedNote}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding PlannedNote}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap"/>
                   </StackPanel>
                   <StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                       <Border Background="#8C9399" Width="10" Height="3" CornerRadius="1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                      <TextBlock Text="Ejecutado · EV" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                      <TextBlock Text="Ejecutado · EV" Foreground="{DynamicResource Muted}" FontSize="14"/>
                     </StackPanel>
                     <TextBlock Text="{Binding EarnedDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,1"/>
-                    <TextBlock Text="{Binding EarnedNote}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding EarnedNote}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap"/>
                   </StackPanel>
                   <StackPanel>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                       <Border Background="#DE6354" Width="10" Height="3" CornerRadius="1.5" VerticalAlignment="Center" Margin="0,0,7,0"/>
-                      <TextBlock Text="Gastos · AC" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                      <TextBlock Text="Gastos · AC" Foreground="{DynamicResource Muted}" FontSize="14"/>
                     </StackPanel>
                     <TextBlock Text="{Binding SpentDisplay}" FontSize="17" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,1"/>
-                    <TextBlock Text="{Binding SpentNote}" Foreground="{DynamicResource Muted}" FontSize="11" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding SpentNote}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap"/>
                   </StackPanel>
                 </vm:ResponsivePanel>
               </Border>
             </vm:SplitPanel>
 
-            <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0"/>
           </StackPanel>
         </Border>
 
-        <TextBlock Text="INDICADORES Y PROYECCIÓN AL CORTE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,2,0,8"/>
+        <TextBlock Text="INDICADORES Y PROYECCIÓN AL CORTE" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,2,0,8"/>
 
-        <vm:ResponsivePanel ColumnsLimit="4" MinimumItemWidth="215" Gap="12">
+        <vm:ResponsivePanel ColumnsLimit="4" MinimumItemWidth="255" Gap="12">
           <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
             <StackPanel>
               <DockPanel>
@@ -223,7 +223,7 @@
                       </Style.Triggers>
                     </Style>
                   </Border.Style>
-                  <TextBlock Text="{Binding SpiBadge}" FontSize="11" FontWeight="SemiBold" TextWrapping="NoWrap">
+                  <TextBlock Text="{Binding SpiBadge}" FontSize="14" FontWeight="SemiBold" TextWrapping="NoWrap">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
@@ -236,14 +236,14 @@
                   </TextBlock>
                 </Border>
                 <WrapPanel VerticalAlignment="Center">
-                  <TextBlock Text="Tiempo · SPI" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                  <TextBlock Text="Tiempo · SPI" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
                   <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda SPI">
                     <Button.ToolTip><TextBlock Text="EV / PV. Mayor que 1: adelantado; menor que 1: atrasado; 1: conforme al programa. Requiere línea base y avance real al corte."/></Button.ToolTip>
                   </Button>
                 </WrapPanel>
               </DockPanel>
               <TextBlock Text="{Binding Spi}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+              <TextBlock FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                 <Run Text="Desviación (SV): "/>
                 <Run Text="{Binding ScheduleVariance, Mode=OneWay}" Foreground="{DynamicResource Ink}"/>
               </TextBlock>
@@ -263,7 +263,7 @@
                       </Style.Triggers>
                     </Style>
                   </Border.Style>
-                  <TextBlock Text="{Binding CpiBadge}" FontSize="11" FontWeight="SemiBold" TextWrapping="NoWrap">
+                  <TextBlock Text="{Binding CpiBadge}" FontSize="14" FontWeight="SemiBold" TextWrapping="NoWrap">
                     <TextBlock.Style>
                       <Style TargetType="TextBlock">
                         <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
@@ -276,14 +276,14 @@
                   </TextBlock>
                 </Border>
                 <WrapPanel VerticalAlignment="Center">
-                  <TextBlock Text="Costo · CPI" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                  <TextBlock Text="Costo · CPI" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
                   <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda CPI">
                     <Button.ToolTip><TextBlock Text="EV / AC. Menor que 1: el gasto registrado supera el valor ganado. Es orientativo: las compras de materiales pueden ser anticipadas. Usa importes sin IVA."/></Button.ToolTip>
                   </Button>
                 </WrapPanel>
               </DockPanel>
               <TextBlock Text="{Binding Cpi}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+              <TextBlock FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                 <Run Text="Variación (CV): "/>
                 <Run Text="{Binding CostVariance, Mode=OneWay}" Foreground="{DynamicResource Ink}"/>
               </TextBlock>
@@ -292,12 +292,12 @@
 
           <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
             <StackPanel>
-              <TextBlock Text="Proyección de costo" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,6"/>
-              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+              <TextBlock Text="Proyección de costo" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6"/>
+              <TextBlock FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                 <Run Text="Costo final (EAC): "/>
                 <Run Text="{Binding EstimateAtCompletion, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
               </TextBlock>
-              <TextBlock FontSize="12" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
+              <TextBlock FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis">
                 <Run Text="Por ejercer (ETC): "/>
                 <Run Text="{Binding EstimateToComplete, Mode=OneWay}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Ink}"/>
               </TextBlock>
@@ -306,9 +306,9 @@
 
           <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10" Padding="14,11">
             <StackPanel>
-              <TextBlock Text="Término estimado (SPI)" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="13"/>
+              <TextBlock Text="Término estimado (SPI)" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="15"/>
               <TextBlock Text="{Binding EstimatedFinish}" FontSize="18" FontWeight="SemiBold" Margin="0,6,0,2" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Text="Orientativo según ritmo actual." Foreground="{DynamicResource Muted}" FontSize="12" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Text="Orientativo según ritmo actual." Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Border>
         </vm:ResponsivePanel>
@@ -340,7 +340,7 @@
     <DataTemplate DataType="{x:Type vm:Field}">
       <StackPanel Margin="0,0,0,18" Visibility="{Binding IsVisible,Converter={StaticResource BoolVisibility}}">
         <DockPanel Margin="0,0,0,8">
-          <TextBlock DockPanel.Dock="Right" Text="{Binding CounterText}" Foreground="{DynamicResource Muted}" FontSize="12" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding HasCounter,Converter={StaticResource BoolVisibility}}" />
+          <TextBlock DockPanel.Dock="Right" Text="{Binding CounterText}" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding HasCounter,Converter={StaticResource BoolVisibility}}" />
           <WrapPanel>
             <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
             <Button Style="{StaticResource FieldHelp}" Click="Help_Click" Visibility="{Binding HasDetailHelp,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}">
@@ -379,7 +379,9 @@
             </TextBox.Style>
           </TextBox>
           <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChoice,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" />
-          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" ToolTip="Selecciona una fecha en el calendario usando el ícono de la derecha." />
+          <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.PeriodStart="{Binding DataContext.PeriodStart.DateValue,RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                      vm:FormInput.PeriodEnd="{Binding DataContext.PeriodEnd.DateValue,RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                      DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" ToolTip="Toca el campo para elegir una fecha." />
           <TextBlock Text="{Binding Placeholder}" Foreground="{DynamicResource Muted}" Opacity="0.72" Margin="13,0,36,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Focusable="False">
             <TextBlock.Style>
               <Style TargetType="TextBlock">
@@ -397,57 +399,152 @@
             </TextBlock.Style>
           </TextBlock>
         </Grid>
-        <TextBlock Text="{Binding InputWarning}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,5,0,0" Visibility="{Binding HasInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive" />
-        <TextBlock Text="{Binding Help}" Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,5,0,0" Visibility="{Binding HasHelp,Converter={StaticResource BoolVisibility}}" />
+        <TextBlock Text="{Binding InputWarning}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,5,0,0" Visibility="{Binding HasInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive" />
+        <TextBlock Text="{Binding Help}" Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,5,0,0" Visibility="{Binding HasHelp,Converter={StaticResource BoolVisibility}}" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
-      <Grid Margin="28,20">
+      <Grid Margin="24,14">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="170"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <vm:AdaptiveBar MinimumPrimaryWidth="260" Gap="12" RowGap="8" Margin="0,0,0,12">
-          <StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/><WrapPanel><TextBlock Text="Importar catálogo" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda para importar" ToolTip="Elige hoja, filas y columnas; prepara la vista previa y revisa el subtotal. Se leen valores guardados en Excel, no se recalculan fórmulas. Guarda y recalcula el libro en Excel antes de importarlo. Los conceptos existentes no se reemplazan. Si el precio está en la fila siguiente, activa esa opción y selecciona su columna."/></WrapPanel></StackPanel>
-          <Button Content="Volver al presupuesto" Command="{Binding Back}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+          <StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/><WrapPanel><TextBlock Text="Importar catálogo" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda para importar" ToolTip="Elige hoja, filas y columnas; prepara la vista previa y revisa el subtotal. Se leen valores guardados en Excel, no se recalculan fórmulas. Guarda y recalcula el libro en Excel antes de importarlo. Los conceptos existentes no se reemplazan. Si el valor está debajo de la fecha de término, selecciona esa columna y activa «Valor en la fila siguiente». Si es el importe completo, activa también «Calcular precio unitario» para dividirlo entre la cantidad."/></WrapPanel></StackPanel>
+          <WrapPanel VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,24,0" Visibility="{Binding HasPreview,Converter={StaticResource BoolVisibility}}">
+              <TextBlock Text="Subtotal válido" Foreground="{DynamicResource Muted}" FontSize="14" HorizontalAlignment="Right"/>
+              <TextBlock Text="{Binding ValidSubtotal}" FontWeight="SemiBold" FontSize="22" HorizontalAlignment="Right"/>
+            </StackPanel>
+            <Button Content="Volver al presupuesto" Command="{Binding Back}" VerticalAlignment="Center"/>
+          </WrapPanel>
         </vm:AdaptiveBar>
-        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16" Margin="0,0,0,12" IsEnabled="{Binding Ready}">
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12" IsEnabled="{Binding Ready}">
           <StackPanel>
-            <WrapPanel Margin="0,0,0,10">
-              <Button Content="Elegir Excel" Command="{Binding Choose}" MinHeight="40" Padding="14,8"/>
-              <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Margin="14,0" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Text="{Binding SheetRangeHelp}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Visibility="{Binding HasSheetRangeHelp,Converter={StaticResource BoolVisibility}}"/>
-            </WrapPanel>
-            <WrapPanel>
-              <StackPanel Width="230" Margin="0,0,14,8"><TextBlock Text="Hoja *" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Sheets}" SelectedItem="{Binding Sheet}" MinHeight="40" AutomationProperties.Name="Hoja de Excel"/></StackPanel>
-              <StackPanel Width="125" Margin="0,0,14,8"><TextBlock Text="Encabezado *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Header,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 1" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Fila del encabezado"/></StackPanel>
-              <StackPanel Width="125" Margin="0,0,14,8"><TextBlock Text="Primera fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding First,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 2" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Primera fila de datos"/></StackPanel>
-              <StackPanel Width="125" Margin="0,0,0,8"><TextBlock Text="Última fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Last,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 50" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Última fila de datos"/></StackPanel>
-            </WrapPanel>
-            <TextBlock Text="{Binding RowInputWarning}" Foreground="{DynamicResource Danger}" FontSize="13" Margin="0,0,0,8" Visibility="{Binding HasRowInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive"/>
-            <ItemsControl ItemsSource="{Binding Columns}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><StackPanel Width="180" Margin="0,0,10,10"><TextBlock Text="{Binding Label}" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="40" AutomationProperties.Name="{Binding Label}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-            <WrapPanel>
-              <CheckBox IsChecked="{Binding PriceNextRow}" Content="Precio en la fila siguiente" VerticalAlignment="Center" Margin="0,0,20,4"/>
-              <Button Content="Preparar vista previa" Command="{Binding Preview}" MinHeight="40" Padding="16,8" Margin="0,0,14,4"/>
-              <TextBlock Text="{Binding PreviewBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="13" VerticalAlignment="Center" Margin="0,0,0,4" Visibility="{Binding HasPreviewBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
-            </WrapPanel>
+            <vm:AdaptiveBar MinimumPrimaryWidth="355" Gap="18" RowGap="10">
+              <DockPanel VerticalAlignment="Center">
+                <Button Command="{Binding Choose}" VerticalAlignment="Center" MinHeight="40" Padding="12,7" Margin="0,0,14,0">
+                  <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="16" Height="16" Margin="0,0,8,0"/>
+                    <TextBlock Text="Elegir Excel"/>
+                  </StackPanel>
+                </Button>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}"/>
+                  <TextBlock Text="{Binding PreviewSource}" Foreground="{DynamicResource Muted}" FontSize="14" Visibility="{Binding HasSheetRangeHelp,Converter={StaticResource BoolVisibility}}"/>
+                </StackPanel>
+              </DockPanel>
+              <WrapPanel Visibility="{Binding SettingsOpen,Converter={StaticResource BoolVisibility}}">
+                <StackPanel Width="285" Margin="0,0,14,0"><TextBlock Text="Hoja *" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Sheets}" SelectedItem="{Binding Sheet}" MinHeight="40" AutomationProperties.Name="Hoja de Excel"/></StackPanel>
+                <StackPanel Width="112" Margin="0,0,14,0"><TextBlock Text="Encabezado *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Header,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 1" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Fila del encabezado"/></StackPanel>
+                <StackPanel Width="112" Margin="0,0,14,0"><TextBlock Text="Primera fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding First,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 2" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Primera fila de datos"/></StackPanel>
+                <StackPanel Width="112"><TextBlock Text="Última fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Last,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 50" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Última fila de datos"/></StackPanel>
+              </WrapPanel>
+              <Button Command="{Binding ToggleSettings}" Content="Ajustar importación" MinHeight="38" Padding="14,6" HorizontalAlignment="Right" Visibility="{Binding SettingsClosed,Converter={StaticResource BoolVisibility}}"/>
+            </vm:AdaptiveBar>
+            <StackPanel Visibility="{Binding SettingsOpen,Converter={StaticResource BoolVisibility}}">
+              <TextBlock Text="{Binding RowInputWarning}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,6,0,0" Visibility="{Binding HasRowInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive"/>
+              <ItemsControl ItemsSource="{Binding Columns}" Margin="0,10,0,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><vm:ResponsivePanel ColumnsLimit="5" MinimumItemWidth="166" Gap="12"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Label}" FontSize="14" Margin="0,0,0,4"/>
+                      <ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="40" AutomationProperties.Name="{Binding Label}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <vm:AdaptiveBar Margin="0,10,0,0" MinimumPrimaryWidth="340" Gap="12" RowGap="6">
+                <WrapPanel VerticalAlignment="Center">
+                  <CheckBox IsChecked="{Binding PriceNextRow}" Content="Valor en la fila siguiente" Margin="0,3,20,3"/>
+                  <CheckBox IsChecked="{Binding PriceIsTotal}" Content="Calcular precio unitario (importe ÷ cantidad)" Margin="0,3,0,3"/>
+                </WrapPanel>
+                <Button MinHeight="40" Padding="16,8" HorizontalAlignment="Right">
+                  <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                      <Setter Property="Content" Value="Preparar vista previa"/>
+                      <Setter Property="Command" Value="{Binding Preview}"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                          <Setter Property="Content" Value="Ocultar ajustes"/>
+                          <Setter Property="Command" Value="{Binding ToggleSettings}"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Button.Style>
+                </Button>
+              </vm:AdaptiveBar>
+              <TextBlock Text="{Binding PreviewBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,6,0,0" Visibility="{Binding HasPreviewBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Vista previa del catálogo" ScrollViewer.HorizontalScrollBarVisibility="Auto"><DataGrid.Columns>
+          <DataGrid MaxHeight="Infinity" MinRowHeight="44" ColumnHeaderHeight="42" ItemsSource="{Binding PreviewRows}" AutomationProperties.Name="Vista previa del catálogo"
+                    FrozenColumnCount="2" CanUserSortColumns="False" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <DataGrid.CellStyle>
+              <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                <Setter Property="Padding" Value="10,5"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding BlocksImport}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource DangerSoft}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </DataGrid.CellStyle>
+            <DataGrid.Columns>
             <DataGridTemplateColumn Header="Incluir" Width="80" MinWidth="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Include,UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" AutomationProperties.Name="Incluir fila"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
             <DataGridTextColumn Header="Fila" Binding="{Binding Row}" Width="72" MinWidth="68" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
-            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="120" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}"/>
-            <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" MinWidth="240" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="Revisión" Binding="{Binding Review}" Width="235" MinWidth="180">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock">
+                  <Setter Property="VerticalAlignment" Value="Center"/>
+                  <Setter Property="TextWrapping" Value="Wrap"/>
+                  <Setter Property="FontSize" Value="14"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding BlocksImport}" Value="True">
+                      <Setter Property="FontWeight" Value="SemiBold"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Include}" Value="False">
+                      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="145" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}"/>
+            <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" MinWidth="210">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource GridTextEllipsis}">
+                  <Setter Property="ToolTip" Value="{Binding Description}"/>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
             <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="92" MinWidth="90" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity}" Width="125" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-            <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="125" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-            <DataGridTextColumn Header="Revisión" Binding="{Binding Error}" Width="320" MinWidth="280" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="130" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+            <DataGridTextColumn Header="Importe" Binding="{Binding Amount}" Width="152" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
           </DataGrid.Columns></DataGrid>
         </Border>
-        <StackPanel Grid.Row="3" Margin="0,10,0,0">
-          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
-          <TextBlock Text="{Binding ImportBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasImportBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
-          <TextBlock Text="{Binding Summary}" Margin="0,2,0,8"/>
-          <WrapPanel><CheckBox IsChecked="{Binding Reviewed}" VerticalAlignment="Center" Margin="0,0,20,6"><TextBlock Text="Revisé las filas seleccionadas, precios y subtotal." MaxWidth="420"/></CheckBox><Button Content="Importar selección" Command="{Binding Import}" Style="{StaticResource Primary}" Margin="0,0,0,6"/></WrapPanel>
-        </StackPanel>
+        <vm:AdaptiveBar Grid.Row="3" Margin="0,12,0,0" MinimumPrimaryWidth="400" Gap="24" RowGap="8">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,0,0,3"/>
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="{Binding ImportBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasImportBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="{Binding RoundingNotice}" Foreground="{DynamicResource Danger}" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding HasRoundingNotice,Converter={StaticResource BoolVisibility}}"/>
+          </StackPanel>
+          <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Right" IsEnabled="{Binding HasPreview}">
+            <Button Content="Desmarcar filas con errores" Command="{Binding DeselectErrors}"
+                    Visibility="{Binding HasSelectedErrors,Converter={StaticResource BoolVisibility}}"
+                    ToolTip="Se omiten todas las filas resaltadas, incluidas las que comparten clave. Puedes volver a marcarlas."
+                    Padding="12,7" MinHeight="40" VerticalAlignment="Center" Margin="0,2,18,2"/>
+            <CheckBox IsChecked="{Binding Reviewed}" VerticalAlignment="Center" Margin="0,2,16,2">
+              <TextBlock Text="Revisé las filas, los precios y el subtotal." MaxWidth="240"/>
+            </CheckBox>
+            <Button Content="Importar selección" Command="{Binding Import}" Style="{StaticResource Primary}" VerticalAlignment="Center"/>
+          </WrapPanel>
+        </vm:AdaptiveBar>
       </Grid>
     </DataTemplate>
     <DataTemplate xmlns:pgm="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation" DataType="{x:Type vm:ProgramViewModel}"><pgm:ProgramaView/></DataTemplate>
@@ -455,7 +552,7 @@
       <StackPanel Margin="32,24,32,24">
         <vm:AdaptiveBar MinimumPrimaryWidth="260" Gap="20" RowGap="10" Margin="0,0,0,18">
           <StackPanel>
-            <TextBlock Text="TU ESPACIO DE TRABAJO" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
+            <TextBlock Text="TU ESPACIO DE TRABAJO" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
             <TextBlock Text="Cada obra, bajo control." Style="{StaticResource Heading}" Margin="0,0,0,2" />
             <TextBlock Text="Tus proyectos, presupuestos, programas y costos en un solo lugar." Style="{StaticResource MutedText}" FontSize="14" />
           </StackPanel>
@@ -469,11 +566,11 @@
         <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,18">
           <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="260" Gap="16">
             <StackPanel>
-              <TextBlock Text="Buscar obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+              <TextBlock Text="Buscar obra" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
               <TextBox Text="{Binding Search,UpdateSourceTrigger=PropertyChanged,Delay=180}" Style="{StaticResource SearchTextBox}" vm:FormInput.Placeholder="Buscar obra por título, tipo o alcance…" MinHeight="40" AutomationProperties.Name="Buscar obra" ToolTip="Busca por nombre, tipo o alcance." />
             </StackPanel>
             <StackPanel>
-              <TextBlock Text="Tipo de obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+              <TextBlock Text="Tipo de obra" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
               <ComboBox ItemsSource="{Binding Types}" SelectedItem="{Binding Type}" MinHeight="40" AutomationProperties.Name="Filtrar tipo de obra" />
             </StackPanel>
           </vm:ResponsivePanel>
@@ -516,7 +613,7 @@
                       </Border.Style>
                       <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <Path Data="{StaticResource IconLock}" Width="11" Height="11" Stretch="Uniform" Stroke="{DynamicResource Success}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" VerticalAlignment="Center" Margin="0,0,5,0" Visibility="{Binding IsFrozen,Converter={StaticResource BoolVisibility}}" IsHitTestVisible="False"/>
-                        <TextBlock Text="{Binding StatusBadge}" FontSize="12" FontWeight="SemiBold" TextWrapping="NoWrap">
+                        <TextBlock Text="{Binding StatusBadge}" FontSize="14" FontWeight="SemiBold" TextWrapping="NoWrap">
                           <TextBlock.Style>
                             <Style TargetType="TextBlock">
                               <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
@@ -530,17 +627,21 @@
                         </TextBlock>
                       </StackPanel>
                     </Border>
-                    <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="15" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
-                  <TextBlock Text="{Binding Title}" FontSize="21" FontWeight="SemiBold" Margin="0,14,0,6" MaxHeight="60" LineHeight="28" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14" Height="40" LineHeight="20" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding Period}" Foreground="{DynamicResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,6"
+                             TextWrapping="Wrap" LineHeight="24" LineStackingStrategy="BlockLineHeight"
+                             MaxHeight="72" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                  <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14"
+                             TextWrapping="Wrap" LineHeight="20" LineStackingStrategy="BlockLineHeight"
+                             MaxHeight="40" TextTrimming="CharacterEllipsis" ToolTip="{Binding Scope}" />
+                  <TextBlock Text="{Binding Period}" Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                   <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,14,0,0">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="↗" FontSize="22" VerticalAlignment="Center" Margin="8,0,0,0" />
                       <StackPanel>
                         <TextBlock Text="{Binding Amount}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Count}" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" />
+                        <TextBlock Text="{Binding Count}" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" />
                       </StackPanel>
                     </DockPanel>
                   </Border>
@@ -549,14 +650,14 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
-        <TextBlock Text="Los importes de las obras se muestran sin IVA." Foreground="{DynamicResource Muted}" FontSize="13" Margin="0,8,0,0" />
+        <TextBlock Text="Los importes de las obras se muestran sin IVA." Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,8,0,0" />
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ExpensesViewModel}">
       <StackPanel Margin="28,18,28,26">
         <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="16" RowGap="10" Margin="0,0,0,12">
           <StackPanel>
-            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
+            <TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" Margin="0,0,0,2"/>
             <TextBlock Text="Gastos de la obra" Style="{StaticResource Heading}" Margin="0"/>
           </StackPanel>
           <WrapPanel VerticalAlignment="Center">
@@ -575,8 +676,8 @@
           <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="16,11">
             <StackPanel>
               <vm:AdaptiveBar MinimumPrimaryWidth="150" Gap="10" RowGap="4">
-                <TextBlock Text="{Binding SubtotalTitle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding BudgetReference}" FontSize="12" VerticalAlignment="Center">
+                <TextBlock Text="{Binding SubtotalTitle}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding BudgetReference}" FontSize="14" VerticalAlignment="Center">
                   <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                       <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
@@ -596,15 +697,15 @@
           <Border Style="{StaticResource Card}" Padding="16,11">
             <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="120" Gap="12">
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="IVA registrado" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock Text="IVA registrado" Foreground="{DynamicResource Muted}" FontSize="14"/>
                 <TextBlock Text="{Binding Tax}" FontSize="18" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
               </StackPanel>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Total con IVA" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock Text="Total con IVA" Foreground="{DynamicResource Muted}" FontSize="14"/>
                 <TextBlock Text="{Binding Total}" FontSize="19" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0"/>
               </StackPanel>
               <StackPanel VerticalAlignment="Center">
-                <TextBlock Text="Movimientos" Foreground="{DynamicResource Muted}" FontSize="12"/>
+                <TextBlock Text="Movimientos" Foreground="{DynamicResource Muted}" FontSize="14"/>
                 <TextBlock Text="{Binding CountSummary}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0"/>
               </StackPanel>
             </vm:ResponsivePanel>
@@ -680,14 +781,14 @@
         <vm:AdaptiveBar MinimumPrimaryWidth="260" Gap="16" RowGap="10" Margin="0,0,0,12">
           <StackPanel>
             <WrapPanel Margin="0,0,0,4">
-              <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2,12,2" />
-              <TextBlock Text="{Binding PeriodDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="0,2,12,2" />
+              <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,2,12,2" />
+              <TextBlock Text="{Binding PeriodDisplay}" Foreground="{DynamicResource Muted}" FontSize="15" VerticalAlignment="Center" Margin="0,2,12,2" />
               <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="9,3" VerticalAlignment="Center" Margin="0,2,0,2">
-                <TextBlock Text="{Binding BaselineBadge}" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding BaselineBadge}" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
               </Border>
             </WrapPanel>
-            <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0,2,0,4" TextTrimming="CharacterEllipsis" MaxHeight="92" />
-            <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14" />
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0,2,0,4" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" />
           </StackPanel>
           <Button Command="{Binding Edit}" VerticalAlignment="Top" HorizontalAlignment="Left" AutomationProperties.Name="Editar obra">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -723,7 +824,7 @@
                       <TextBlock Text="Captura cantidades y precios unitarios sin IVA o importa el catálogo de Excel. Cada obra conserva sus propios precios. Al fijar el programa se protege este catálogo." />
                     </Button.ToolTip>
                   </Button>
-                  <TextBlock Text="{Binding ConceptCountDisplay}" Foreground="{DynamicResource Muted}" FontSize="13" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                  <TextBlock Text="{Binding ConceptCountDisplay}" Foreground="{DynamicResource Muted}" FontSize="15" VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </WrapPanel>
                 <WrapPanel VerticalAlignment="Center">
                   <Button Command="{Binding Import}" MinHeight="38" Padding="14,7" FontSize="14" Margin="0,2,10,2" AutomationProperties.Name="Importar Excel">
@@ -781,19 +882,19 @@
         <vm:ResponsivePanel Grid.Row="3" ColumnsLimit="3" MinimumItemWidth="215" Gap="14" Margin="0,14,0,0">
           <Border Style="{StaticResource Card}" Padding="18,14">
             <StackPanel>
-              <TextBlock Text="Subtotal sin IVA" Foreground="{DynamicResource Muted}" FontSize="13" />
+              <TextBlock Text="Subtotal sin IVA" Foreground="{DynamicResource Muted}" FontSize="15" />
               <TextBlock Text="{Binding Subtotal}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
             </StackPanel>
           </Border>
           <Border Style="{StaticResource Card}" Padding="18,14">
             <StackPanel>
-              <TextBlock Text="{Binding TaxLabel}" Foreground="{DynamicResource Muted}" FontSize="13" />
+              <TextBlock Text="{Binding TaxLabel}" Foreground="{DynamicResource Muted}" FontSize="15" />
               <TextBlock Text="{Binding Tax}" FontSize="22" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
             </StackPanel>
           </Border>
           <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,14">
             <StackPanel>
-              <TextBlock Text="Total de la obra (con IVA)" FontSize="13" FontWeight="SemiBold" />
+              <TextBlock Text="Total de la obra (con IVA)" FontSize="15" FontWeight="SemiBold" />
               <TextBlock Text="{Binding Total}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" />
             </StackPanel>
           </Border>
@@ -832,13 +933,13 @@
                   </Border>
                   <TextBlock Text="{Binding Profile.FullName}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis" />
                   <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="5" Padding="9,3" HorizontalAlignment="Center" Margin="0,8,0,0">
-                    <TextBlock Text="Perfil local" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" />
+                    <TextBlock Text="Perfil local" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" />
                   </Border>
                 </StackPanel>
               </Border>
               <StackPanel Margin="20,18">
                 <TextBlock Text="Tu espacio en Trazal" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6" />
-                <TextBlock Text="Tus datos personales se guardan en este equipo y se incluyen automáticamente al generar respaldos locales (.trazal)." Foreground="{DynamicResource Muted}" FontSize="13" />
+                <TextBlock Text="Tus datos personales se guardan en este equipo y se incluyen automáticamente al generar respaldos locales (.trazal)." Foreground="{DynamicResource Muted}" FontSize="15" />
               </StackPanel>
             </StackPanel>
           </Border>
@@ -847,7 +948,7 @@
             <StackPanel DataContext="{Binding Editor}">
               <vm:AdaptiveBar MinimumPrimaryWidth="210" Gap="12" RowGap="6" Margin="0,0,0,18">
                 <TextBlock Text="Datos personales y de contacto" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                <TextBlock Text="* Campos obligatorios" FontSize="13" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+                <TextBlock Text="* Campos obligatorios" FontSize="15" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
               </vm:AdaptiveBar>
               <ItemsControl ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemsPanel>
@@ -971,11 +1072,11 @@
                   <TextBlock Text="Restaurar respaldo" VerticalAlignment="Center" Margin="0,-1,0,0" />
                 </StackPanel>
               </Button>
-              <TextBlock Text="VISTA PREVIA · 0.6" FontSize="11" Foreground="{DynamicResource Muted}" Margin="8,10,0,0" />
+              <TextBlock Text="VISTA PREVIA · 0.6" FontSize="14" Foreground="{DynamicResource Muted}" Margin="8,10,0,0" />
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
-                <TextBlock Text="GESTIÓN DE OBRAS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="8,0,0,8" />
+                <TextBlock Text="GESTIÓN DE OBRAS" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="8,0,0,8" />
                 <Button Command="{Binding Home}" Style="{StaticResource NavigationItem}" Tag="{Binding IsWorksSection}" AutomationProperties.Name="Mis obras">
                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Path Style="{StaticResource IconPath}" Data="{StaticResource IconBuilding}" Margin="0,0,10,0" />
@@ -1013,7 +1114,7 @@
                   </StackPanel>
                 </Button>
                 <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="8,12,8,10" />
-                <TextBlock Text="CUENTA Y EQUIPO" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="8,0,0,8" />
+                <TextBlock Text="CUENTA Y EQUIPO" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="8,0,0,8" />
                 <Button Command="{Binding ShowSync}" Style="{StaticResource NavigationItem}" Tag="{Binding IsSyncSection}" AutomationProperties.Name="Sincronización">
                   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Path Style="{StaticResource IconPath}" Data="{StaticResource IconSync}" Margin="0,0,10,0" />
@@ -1045,8 +1146,8 @@
       </Grid>
       <Border x:Name="StatusBarBorder" Grid.Row="2" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="24,0">
         <DockPanel>
-          <TextBlock x:Name="LocalModeText" DockPanel.Dock="Right" Text="Guardado local · Sin conexión" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="20,0,0,0" TextWrapping="NoWrap" />
-          <TextBlock Text="{Binding Status}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="12" VerticalAlignment="Center" ToolTip="{Binding Status}" />
+          <TextBlock x:Name="LocalModeText" DockPanel.Dock="Right" Text="Guardado local · Sin conexión" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="20,0,0,0" TextWrapping="NoWrap" />
+          <TextBlock Text="{Binding Status}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" FontSize="14" VerticalAlignment="Center" ToolTip="{Binding Status}" />
         </DockPanel>
       </Border>
     </Grid>
@@ -1069,7 +1170,7 @@
               <StackPanel>
                 <DockPanel>
                   <Button DockPanel.Dock="Right" Content="×" Style="{StaticResource Quiet}" Command="{Binding Cancel}" Padding="6,0" FontSize="28" MinHeight="32" AutomationProperties.Name="Cerrar formulario" />
-                  <TextBlock Text="{Binding Section}" FontSize="11" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Text="{Binding Section}" FontSize="14" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                 </DockPanel>
                 <WrapPanel Margin="0,10,0,10">
                   <TextBlock Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" />
@@ -1081,13 +1182,15 @@
                     </Button.ToolTip>
                   </Button>
                 </WrapPanel>
-                <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding HasSummaryText,Converter={StaticResource BoolVisibility}}">
-                  <TextBlock Text="{Binding SummaryText}" FontSize="14" />
-                </Border>
-                <TextBlock Text="* Campos obligatorios" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,14" Visibility="{Binding ShowRequiredLegend,Converter={StaticResource BoolVisibility}}" />
               </StackPanel>
               <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <ItemsControl ItemsSource="{Binding Fields}" Margin="0,0,8,0" />
+                <StackPanel>
+                  <Border Background="{DynamicResource Tint}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="8" Padding="14,10" Margin="0,0,0,12" Visibility="{Binding HasSummaryText,Converter={StaticResource BoolVisibility}}">
+                    <TextBlock Text="{Binding SummaryText}" FontSize="14" />
+                  </Border>
+                  <TextBlock Text="* Campos obligatorios" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,0,0,14" Visibility="{Binding ShowRequiredLegend,Converter={StaticResource BoolVisibility}}" />
+                  <ItemsControl ItemsSource="{Binding Fields}" Margin="0,0,8,0" />
+                </StackPanel>
               </ScrollViewer>
               <Border Grid.Row="2" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,6,0,0">
                 <StackPanel>

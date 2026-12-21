@@ -17,6 +17,7 @@ namespace Trazal.Desktop
         public MainWindow()
         {
             InitializeComponent();
+            SourceInitialized += (_, __) => ScrollChaining.EnableHorizontalWheel(this);
             // WorkArea is expressed in WPF device-independent units at the system DPI.
             var area = SystemParameters.WorkArea;
             MinWidth = System.Math.Min(MinWidth, area.Width);

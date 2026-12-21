@@ -41,7 +41,7 @@
       <Border Style="{StaticResource Card}" Padding="16,12">
         <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="210" Gap="14">
           <StackPanel>
-            <TextBlock Text="Buscar concepto o clave" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+            <TextBlock Text="Buscar concepto o clave" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
             <TextBox Text="{Binding Search, UpdateSourceTrigger=PropertyChanged, Delay=180}"
                      Style="{StaticResource SearchTextBox}"
                      vm:FormInput.Placeholder="Buscar por clave o descripción del concepto…"
@@ -49,7 +49,7 @@
                      AutomationProperties.Name="Buscar concepto o clave" />
           </StackPanel>
           <StackPanel>
-            <TextBlock Text="Filtrar por obra" FontSize="13" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
+            <TextBlock Text="Filtrar por obra" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,0,0,6" />
             <ComboBox ItemsSource="{Binding WorkOptions}"
                       SelectedItem="{Binding SelectedWorkOption, Mode=TwoWay}"
                       DisplayMemberPath="Label"
@@ -61,14 +61,14 @@
 
       <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,12">
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="IMPORTE FILTRADO SIN IVA" Foreground="{DynamicResource Muted}" FontSize="12" FontWeight="SemiBold" />
+          <TextBlock Text="IMPORTE FILTRADO SIN IVA" Foreground="{DynamicResource Muted}" FontSize="14" FontWeight="SemiBold" />
           <TextBlock Text="{Binding TotalImporte}"
                      FontSize="25"
                      FontWeight="SemiBold"
                      TextWrapping="NoWrap"
                      TextTrimming="CharacterEllipsis"
                      Margin="0,4,0,2" />
-          <TextBlock Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontSize="13" />
+          <TextBlock Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontSize="15" />
         </StackPanel>
       </Border>
     </vm:SplitPanel>
@@ -86,10 +86,10 @@
               <CheckBox IsChecked="{Binding ShowTimeline}" Content="Mostrar calendario diario de avances" FontSize="14" VerticalAlignment="Center" Margin="0,2,12,2"/>
               <WrapPanel VerticalAlignment="Center" Visibility="{Binding ShowTimeline, Converter={StaticResource BoolVisibility}}">
                 <Border Background="#FFFFC107" CornerRadius="3" Padding="8,4" Margin="0,2,8,2">
-                  <TextBlock Text="Sin avance" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource InkOnYellow}" TextWrapping="NoWrap"/>
+                  <TextBlock Text="Sin avance" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource InkOnYellow}" TextWrapping="NoWrap"/>
                 </Border>
                 <Border Background="#FFDC3545" CornerRadius="3" Padding="8,4" Margin="0,2,0,2">
-                  <TextBlock Text="Avance registrado" FontSize="12" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"/>
+                  <TextBlock Text="Avance registrado" FontSize="14" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"/>
                 </Border>
               </WrapPanel>
             </WrapPanel>

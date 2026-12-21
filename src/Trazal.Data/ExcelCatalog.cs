@@ -52,7 +52,7 @@ namespace Trazal.Data
         }
         public static string Normalize(string value)
         {
-            var s=new string(value.Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).ToUpperInvariant();
+            var s=new string((value ?? "").Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).ToUpperInvariant();
             return Regex.Replace(s,"[^A-Z0-9]","");
         }
         public static decimal Number(string value)
@@ -64,11 +64,31 @@ namespace Trazal.Data
             if(!decimal.TryParse(s,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint|NumberStyles.AllowThousands,CultureInfo.InvariantCulture,out number)) throw new ArgumentException("Número fuera de rango.");
             return number;
         }
-        public static Concept Parse(CatalogSheet sheet,int row,int[] columns,bool priceNextRow,string workId)
+        public static Concept Parse(CatalogSheet sheet,int row,int[] columns,bool priceNextRow,string workId, bool priceIsTotal = false)
         {
             if(columns.Length!=5 || columns.Any(index=>index<0||index>=sheet.Width) || columns.Distinct().Count()!=5)
                 throw new ArgumentException("Asigna cinco columnas distintas.");
-            var c=new Concept{WorkId=workId,Code=sheet.Cell(row,columns[0]),Description=sheet.Cell(row,columns[1]),Unit=sheet.Cell(row,columns[2]),Quantity=Number(sheet.Cell(row,columns[3])),UnitPrice=Number(sheet.Cell(row+(priceNextRow?1:0),columns[4]))};
+            var c = new Concept
+            {
+                WorkId = workId, Code = sheet.Cell(row, columns[0]),
+                Description = sheet.Cell(row, columns[1]), Unit = sheet.Cell(row, columns[2]),
+                Quantity = Number(sheet.Cell(row, columns[3]))
+            };
+            var source = Number(sheet.Cell(row + (priceNextRow ? 1 : 0), columns[4]));
+            if (priceIsTotal)
+            {
+                // Validate the divisor before using it. A rounded total need not reveal the exact original rate.
+                c.Validate();
+                if (source < 0 || source > c.Quantity * 100000000m)
+                    throw new ArgumentException("El importe no corresponde a un precio unitario válido.");
+                var rate = source / c.Quantity;
+                c.UnitPrice = Budget.Round(rate);
+                if (c.Amount != Budget.Round(source))
+                    c.UnitPrice = decimal.Round(rate, 4, MidpointRounding.AwayFromZero);
+                if (source > 0 && c.UnitPrice == 0)
+                    throw new ArgumentException("El precio unitario requiere más de cuatro decimales.");
+            }
+            else c.UnitPrice = source;
             c.Validate(); return c;
         }
     }

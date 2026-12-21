@@ -43,7 +43,8 @@ namespace Trazal.Desktop
         private string inputWarning = "";
         public string InputWarning { get => inputWarning; set { if (Set(ref inputWarning, value ?? "")) Notify(nameof(HasInputWarning)); } }
         public bool HasInputWarning => !string.IsNullOrEmpty(InputWarning);
-        public string Placeholder { get; set; } = "";
+        private string placeholder = "";
+        public string Placeholder { get => placeholder; set => Set(ref placeholder, value ?? ""); }
         public int MaxLength { get; set; } = 180;
         private string[] choices;
         public string[] Choices
@@ -107,6 +108,8 @@ namespace Trazal.Desktop
         public bool ShowRequiredLegend { get; set; } = true;
         public string SaveLabel { get; set; } = "Guardar";
         public string SecondaryActionLabel { get; set; } = "";
+        public Field PeriodStart => Fields.FirstOrDefault(field => field.Key == "start");
+        public Field PeriodEnd => Fields.FirstOrDefault(field => field.Key == "end");
         public ObservableCollection<Field> Fields { get; } = new ObservableCollection<Field>();
         public ICommand Save { get; private set; }
         public ICommand Cancel { get; private set; }
@@ -173,7 +176,10 @@ namespace Trazal.Desktop
                 DetailHelp = detailHelp,
                 MaxLength = max,
                 Choices = choices,
-                Placeholder = placeholder,
+                Placeholder = !string.IsNullOrWhiteSpace(placeholder) ? placeholder :
+                    choices != null ? "Selecciona una opción" :
+                    mode == InputFilterMode.Decimal ? "Ej. 1250.50" :
+                    mode == InputFilterMode.Integer ? "Ej. 12" : "",
                 EmptyIsZero = emptyIsZero,
                 InputMode = mode,
                 IsMultiline = isMultiline && choices == null

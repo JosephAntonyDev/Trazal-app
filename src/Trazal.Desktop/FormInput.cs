@@ -1,3 +1,6 @@
+using System;
+using System.Globalization;
+using System.Windows.Data;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -5,6 +8,22 @@ using System.Windows.Input;
 
 namespace Trazal.Desktop
 {
+    public enum PeriodDay { Outside, Interior, Endpoint }
+
+    public sealed class CalendarRangeConverter : IMultiValueConverter
+    {
+        public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
+        {
+            if (!(values[0] is DateTime day) || !(values[1] is DateTime first) || !(values[2] is DateTime last))
+                return PeriodDay.Outside;
+            if (day.Date == first.Date || day.Date == last.Date) return PeriodDay.Endpoint;
+            return day.Date > first.Date && day.Date < last.Date ? PeriodDay.Interior : PeriodDay.Outside;
+        }
+
+        public object[] ConvertBack(object value, Type[] types, object parameter, CultureInfo culture)
+            => throw new NotSupportedException();
+    }
+
     public enum InputFilterMode
     {
         None,
@@ -19,6 +38,16 @@ namespace Trazal.Desktop
     /// </summary>
     public static class FormInput
     {
+        public static readonly DependencyProperty PeriodStartProperty = DependencyProperty.RegisterAttached(
+            "PeriodStart", typeof(DateTime?), typeof(FormInput));
+        public static DateTime? GetPeriodStart(DependencyObject obj) => (DateTime?)obj.GetValue(PeriodStartProperty);
+        public static void SetPeriodStart(DependencyObject obj, DateTime? value) => obj.SetValue(PeriodStartProperty, value);
+
+        public static readonly DependencyProperty PeriodEndProperty = DependencyProperty.RegisterAttached(
+            "PeriodEnd", typeof(DateTime?), typeof(FormInput));
+        public static DateTime? GetPeriodEnd(DependencyObject obj) => (DateTime?)obj.GetValue(PeriodEndProperty);
+        public static void SetPeriodEnd(DependencyObject obj, DateTime? value) => obj.SetValue(PeriodEndProperty, value);
+
         public static readonly DependencyProperty ModeProperty = DependencyProperty.RegisterAttached(
             "Mode",
             typeof(InputFilterMode),

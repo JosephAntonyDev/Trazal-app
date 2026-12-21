@@ -79,9 +79,76 @@ namespace Trazal.Tests
             element.UpdateLayout();
         }
 
+        private static void AssertFullWorkTitle(DependencyObject root, string title)
+        {
+            var label = FindDescendant<TextBlock>(root, t => t.Text == title);
+            if (label == null || label.TextWrapping != TextWrapping.Wrap || label.TextTrimming != TextTrimming.None)
+                throw new Exception("El título largo debe poder ocupar varias líneas sin puntos suspensivos.");
+            var end = label.ContentEnd.GetCharacterRect(System.Windows.Documents.LogicalDirection.Backward);
+            if (end.IsEmpty || end.Bottom > label.ActualHeight + 1 || end.Right > label.ActualWidth + 1)
+                throw new Exception($"El final del título ({end}) queda fuera del área visible ({label.RenderSize}).");
+        }
+
         private static void ScrollChainingTests(string folder)
         {
             EnsureWpfApplicationResources();
+
+            Check("El botón del calendario cubre texto e icono y el periodo excluye fechas externas", () =>
+            {
+                var date = new DateTime(2026, 5, 10);
+                var picker = new DatePicker { SelectedDate = date };
+                LayoutRoot(new Border { Child = picker }, 200, 46);
+                var button = (Button)picker.Template.FindName("PART_Button", picker);
+                foreach (var x in new[] { 10, 95, 180 })
+                {
+                    var hit = VisualTreeHelper.HitTest(picker, new Point(x, 23))?.VisualHit;
+                    if (hit == null || (hit != button && !button.IsAncestorOf(hit)))
+                        throw new Exception("El calendario no recibe clic en x=" + x);
+                }
+                var start = new DateTime(2026, 5, 19);
+                picker.DisplayDateStart = start.AddDays(-10);
+                picker.DisplayDateEnd = start.AddDays(10);
+                picker.SelectedDate = start;
+                picker.DisplayDate = start;
+                FormInput.SetPeriodStart(picker, start);
+                FormInput.SetPeriodEnd(picker, start.AddDays(5));
+                var popup = (System.Windows.Controls.Primitives.Popup)picker.Template.FindName("PART_Popup", picker);
+                var calendar = (Calendar)popup.Child;
+                LayoutRoot(calendar, 400, 450);
+                for (int i = -1; i <= 6; i++)
+                {
+                    var day = FindDescendant<System.Windows.Controls.Primitives.CalendarDayButton>(calendar,
+                        buttonDay => Equals(buttonDay.DataContext, start.AddDays(i)));
+                    Equal(i == 0 || i == 5 ? PeriodDay.Endpoint :
+                        i > 0 && i < 5 ? PeriodDay.Interior : PeriodDay.Outside, (PeriodDay)day.Tag);
+                }
+                FormInput.SetPeriodEnd(picker, null);
+                calendar.UpdateLayout();
+                Equal(PeriodDay.Outside, (PeriodDay)FindDescendant<System.Windows.Controls.Primitives.CalendarDayButton>(
+                    calendar, d => Equals(d.DataContext, start.AddDays(1))).Tag);
+            });
+
+            Check("Gestos pequeños desplazan ambos ejes de la tabla de forma independiente", () =>
+            {
+                var grid = new DataGrid { ItemsSource = Enumerable.Range(1, 80).ToList() };
+                grid.Columns.Add(new DataGridTextColumn { Header = "Concepto", Width = 850 });
+                LayoutRoot(new Border { Child = grid }, 400, 220);
+                var viewer = FindDescendant<ScrollViewer>(grid);
+                var cell = FindDescendant<DataGridCell>(grid);
+                SimulateMouseWheel(cell, -20);
+                grid.UpdateLayout();
+                if (viewer.VerticalOffset <= 0 || viewer.VerticalOffset > 10)
+                    throw new Exception("El gesto vertical debe desplazar pocos píxeles.");
+                var before = viewer.VerticalOffset;
+                ScrollChaining.ScrollHorizontal(cell, 60);
+                grid.UpdateLayout();
+                Equal(before, viewer.VerticalOffset);
+                if (viewer.HorizontalOffset <= 0 || viewer.HorizontalOffset > 24)
+                    throw new Exception("El gesto horizontal no avanzó proporcionalmente.");
+                ScrollChaining.ScrollHorizontal(cell, -60);
+                grid.UpdateLayout();
+                Equal(0d, viewer.HorizontalOffset);
+            });
 
             Check("Tabla sin scroll propio cede la rueda inmediatamente al scroll general", () =>
             {
@@ -307,7 +374,7 @@ namespace Trazal.Tests
 
                 try
                 {
-                    // 1. Gastos de la obra (tabla sin MaxHeight dentro de StackPanel)
+                    // 1. Gastos de la obra con pocas filas
                     shell.OpenExpenses(work);
                     LayoutRoot(root, 980, 460);
                     viewport.ScrollToVerticalOffset(0);
@@ -410,7 +477,8 @@ namespace Trazal.Tests
                 };
                 var draftWork = new Work
                 {
-                    Title = "Construcción de colector pluvial sur",
+                    Title = string.Concat(Enumerable.Repeat("REHABILITACIÓN DEL CAMINO Y OBRAS DE DRENAJE EN EL SUBTRAMO SUR ", 3)).Substring(0, 179) + "X",
+                    Scope = "Rehabilitación del pavimento, señalización y obras complementarias en todos los tramos del camino, incluyendo accesos y cruces.",
                     Type = Work.Types[1],
                     StartDate = start,
                     EndDate = end
@@ -442,19 +510,62 @@ namespace Trazal.Tests
 
                 try
                 {
+                    foreach (var width in new[] { 664, 1520 })
+                    {
+                        shell.OpenHome();
+                        LayoutRoot(root, width, 600);
+                        var cardTitle = FindDescendant<TextBlock>(viewport, t => t.Text == draftWork.Title);
+                        if (cardTitle == null || cardTitle.TextTrimming != TextTrimming.CharacterEllipsis ||
+                            cardTitle.ActualHeight > 3 * cardTitle.LineHeight || !Equals(cardTitle.ToolTip, draftWork.Title))
+                            throw new Exception("La tarjeta debe limitar el título a tres líneas y ofrecer el texto completo.");
+                        shell.OpenWork(draftWork);
+                        LayoutRoot(root, width, 600);
+                        AssertFullWorkTitle(viewport, draftWork.Title);
+                    }
+
                     // 1. Importar catálogo y obra en borrador en ventana compacta (664x401 ~ 680x440): sin recorte vertical.
                     shell.OpenImport(draftWork);
                     var importVm = (ImportViewModel)shell.Page;
                     var sheet = new CatalogSheet { Name = "Catálogo", Width = 5 };
                     sheet.Rows.Add(new[] { "Clave", "Descripción", "Unidad", "Cantidad", "P. Unitario" });
+                    sheet.Rows.Add(new[] { "EX-00", "Terracería", "m³", "5", "25" });
                     sheet.Rows.Add(new[] { "EX-01", "Excavación", "m³", "10", "" });
                     importVm.LoadSheets(new List<CatalogSheet> { sheet });
                     importVm.BuildPreview();
                     LayoutRoot(root, 664, 401);
+                    var grid = FindDescendant<DataGrid>(host);
+                    var topRow = (ImportRow)grid.Items[0];
+                    Equal(3, topRow.Row);
+                    var include = FindDescendant<CheckBox>(grid, box => ReferenceEquals(box.DataContext, topRow));
+                    include.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                    root.UpdateLayout();
+                    Equal(false, topRow.Include);
+                    Equal(2, ((ImportRow)grid.Items[0]).Row);
+                    Equal(false, importVm.Import.CanExecute(null));
+                    importVm.Reviewed = true;
+                    Equal(true, importVm.Import.CanExecute(null));
+                    Equal(false, importVm.SettingsOpen);
+                    importVm.ToggleSettings.Execute(null);
+                    LayoutRoot(root, 664, 401);
+                    Equal(true, importVm.SettingsOpen);
+                    importVm.ToggleSettings.Execute(null);
+                    LayoutRoot(root, 664, 401);
+                    Equal(false, topRow.Include);
+                    Equal(true, importVm.Import.CanExecute(null));
                     var importChild = (FrameworkElement)VisualTreeHelper.GetChild(host, 0);
                     importChild.Measure(new Size(host.ActualWidth, double.PositiveInfinity));
                     if (importChild.DesiredSize.Height > host.ActualHeight + 2)
                         throw new Exception("PageViewportHost recortó verticalmente la vista Importar catálogo.");
+
+                    // Keep the confirmation and at least eight single-line rows in the desktop viewport.
+                    for (int i = 0; i < 30; i++)
+                        sheet.Rows.Add(new[] { "R" + i, "Obra complementaria", "m", "1", "100" });
+                    importVm.Last = sheet.Rows.Count.ToString();
+                    Equal(true, importVm.SettingsOpen);
+                    importVm.BuildPreview();
+                    LayoutRoot(root, 1535, 786);
+                    if (grid.ActualHeight < grid.ColumnHeaderHeight + 8 * grid.MinRowHeight || viewport.ScrollableHeight > 1)
+                        throw new Exception("La vista previa debe aprovechar la altura de la ventana y mantener visible la confirmación.");
 
                     shell.OpenWork(draftWork);
                     LayoutRoot(root, 664, 401);
