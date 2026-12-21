@@ -1,3 +1,5 @@
+using System;
+using System.Windows.Interop;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -28,58 +30,64 @@ namespace Trazal.Desktop
                 new MouseWheelEventHandler(OnScrollViewerPreviewMouseWheel));
         }
 
-        private static void OnScrollViewerPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        // Windows envía el gesto horizontal por separado de MouseWheel de WPF.
+        public static void EnableHorizontalWheel(Window window)
         {
-            var host = sender as ScrollViewer;
-            if (host == null || e.Handled || e.Delta == 0)
-                return;
-
-            if (!CanScrollVertically(host, e.Delta))
-                return;
-
-            var source = e.OriginalSource as DependencyObject;
-            if (source == null || ReferenceEquals(source, host))
-                return;
-
-            bool reachedHost = false;
-            bool hasWheelConsumerBelow = false;
-
-            for (var current = source; current != null; current = GetParentWithinVisualRoot(current))
+            var source = (HwndSource)PresentationSource.FromVisual(window);
+            source.AddHook((IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled) =>
             {
-                if (ReferenceEquals(current, host))
+                const int WM_MOUSEHWHEEL = 0x020E;
+                if (message == WM_MOUSEHWHEEL)
                 {
-                    reachedHost = true;
-                    break;
+                    long coords = lParam.ToInt64();
+                    var screen = new Point((short)coords, (short)(coords >> 16));
+                    var target = window.InputHitTest(window.PointFromScreen(screen)) as DependencyObject;
+                    handled = ScrollHorizontal(target, (short)(wParam.ToInt64() >> 16));
                 }
+                return IntPtr.Zero;
+            });
+        }
 
-                if (current is ScrollViewer innerViewer)
+        private static double Distance(int delta) => delta * 36.0 / Mouse.MouseWheelDeltaForOneLine;
+
+        public static bool ScrollHorizontal(DependencyObject target, int delta)
+        {
+            for (var node = target; node != null; node = GetParentWithinVisualRoot(node))
+            {
+                if (!(node is ScrollViewer viewer) || !viewer.IsEnabled ||
+                    viewer.HorizontalScrollBarVisibility == ScrollBarVisibility.Disabled ||
+                    viewer.TemplatedParent is TextBoxBase || viewer.TemplatedParent is PasswordBox)
+                    continue;
+                if (delta > 0 ? viewer.HorizontalOffset < viewer.ScrollableWidth : viewer.HorizontalOffset > 0)
                 {
-                    if (CanScrollVertically(innerViewer, e.Delta))
-                        return;
-
-                    if (WillConsumeMouseWheel(innerViewer))
-                        hasWheelConsumerBelow = true;
-                }
-                else if (current is TextBoxBase textBox)
-                {
-                    if (CanTextBoxScrollVertically(textBox, e.Delta))
-                        return;
-
-                    if (WillTextBoxConsumeMouseWheel(textBox, null))
-                        hasWheelConsumerBelow = true;
+                    viewer.ScrollToHorizontalOffset(viewer.HorizontalOffset + Distance(delta));
+                    return true;
                 }
             }
+            return false;
+        }
 
-            if (!reachedHost || !hasWheelConsumerBelow)
-                return;
-
-            e.Handled = true;
-            var forwarded = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+        private static void OnScrollViewerPreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (e.Handled || e.Delta == 0) return;
+            var target = e.OriginalSource as DependencyObject;
+            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0 && ScrollHorizontal(target, -e.Delta))
             {
-                RoutedEvent = UIElement.MouseWheelEvent,
-                Source = host
-            };
-            host.RaiseEvent(forwarded);
+                e.Handled = true;
+                return;
+            }
+
+            // El visor más interno con espacio recibe el gesto, incluso sobre una celda.
+            for (var node = target; node != null; node = GetParentWithinVisualRoot(node))
+            {
+                var viewer = node is TextBoxBase textBox ? FindContentHost(textBox) : node as ScrollViewer;
+                if (CanScrollVertically(viewer, e.Delta))
+                {
+                    viewer.ScrollToVerticalOffset(viewer.VerticalOffset - Distance(e.Delta));
+                    e.Handled = true;
+                    return;
+                }
+            }
         }
 
         public static bool CanScrollVertically(ScrollViewer viewer, int delta)
@@ -107,18 +115,6 @@ namespace Trazal.Desktop
             return delta > 0
                 ? viewer.VerticalOffset > OffsetEpsilon
                 : viewer.VerticalOffset < viewer.ScrollableHeight - OffsetEpsilon;
-        }
-
-        private static bool WillConsumeMouseWheel(ScrollViewer viewer)
-            => viewer != null && !(viewer.TemplatedParent is TextBoxBase);
-
-        private static bool CanTextBoxScrollVertically(TextBoxBase textBox, int delta)
-        {
-            if (textBox == null || textBox.Visibility != Visibility.Visible || !textBox.IsEnabled)
-                return false;
-
-            var host = FindContentHost(textBox);
-            return host != null && WillTextBoxConsumeMouseWheel(textBox, host) && HasScrollRoomInDirection(host, delta);
         }
 
         private static bool WillTextBoxConsumeMouseWheel(TextBoxBase textBox, ScrollViewer contentHost)

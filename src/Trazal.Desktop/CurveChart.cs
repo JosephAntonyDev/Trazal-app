@@ -22,12 +22,12 @@ namespace Trazal.Desktop
         public bool ShowEarned { get => (bool)GetValue(ShowEarnedProperty); set => SetValue(ShowEarnedProperty, value); }
         public static readonly DependencyProperty ShowSpentProperty = DependencyProperty.Register(nameof(ShowSpent), typeof(bool), typeof(CurveChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
         public bool ShowSpent { get => (bool)GetValue(ShowSpentProperty); set => SetValue(ShowSpentProperty, value); }
-        private double WidthPlot => Math.Max(1, ActualWidth - 128);
-        private double HeightPlot => Math.Max(1, ActualHeight - 68);
+        private double WidthPlot => Math.Max(1, ActualWidth - 142);
+        private double HeightPlot => Math.Max(1, ActualHeight - 82);
         private double X(DateTime date) => 100 + (date - Snapshot.Points[0].Date).TotalDays / Math.Max(1, (Snapshot.Points.Last().Date - Snapshot.Points[0].Date).TotalDays) * WidthPlot;
         private decimal Max = 1m;
-        private double Y(decimal value) => 20 + HeightPlot * (1 - (double)(value / Max));
-        private void Label(DrawingContext dc, string value, double x, double y, double size = 12)
+        private double Y(decimal value) => 34 + HeightPlot * (1 - (double)(value / Max));
+        private void Label(DrawingContext dc, string value, double x, double y, double size = 15)
         { dc.DrawText(new FormattedText(value, CultureInfo.GetCultureInfo("es-MX"), FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, Ink, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(x, y)); }
         protected override void OnRender(DrawingContext dc)
         {
@@ -50,21 +50,21 @@ namespace Trazal.Desktop
             {
                 var value = Max * i / 4; var y = Y(value);
                 dc.DrawLine(new Pen(Ink, 0.3), new Point(100, y), new Point(100 + WidthPlot, y));
-                Label(dc, value >= 1000000 ? (value / 1000000).ToString("0.##") + " M" : value >= 1000 ? (value / 1000).ToString("0.#") + " mil" : value.ToString("0.##"), 8, y - 8);
+                Label(dc, value >= 1000000 ? (value / 1000000).ToString("0.##") + " M" : value >= 1000 ? (value / 1000).ToString("0.#") + " mil" : value.ToString("0.##"), 8, y - 10);
             }
             Label(dc, "MXN sin IVA", 8, 0);
             var totalDays = (Snapshot.Points.Last().Date - Snapshot.Points[0].Date).TotalDays;
-            var maxTicksByWidth = Math.Max(1, (int)(WidthPlot / 85.0));
+            var maxTicksByWidth = Math.Max(1, (int)(WidthPlot / 95.0));
             var ticks = Math.Min(3, Math.Min(maxTicksByWidth, Math.Max(1, (int)Math.Round(totalDays))));
             for (int i = 0; i <= ticks; i++)
             {
                 var date = Snapshot.Points[0].Date.AddDays(totalDays * i / ticks);
-                Label(dc, date.ToString("dd/MM/yy"), X(date) - 28, 28 + HeightPlot);
+                Label(dc, date.ToString("dd/MM/yy"), X(date) - 32, 43 + HeightPlot);
             }
             if (ShowPlanned) Line(dc, p => p.Planned, Color.FromRgb(65, 151, 201), false, true);
             if (ShowEarned) Line(dc, p => p.Earned, Color.FromRgb(140, 147, 153), true, false);
             if (ShowSpent) Line(dc, p => p.Spent, Color.FromRgb(222, 99, 84), true, false);
-            dc.DrawLine(new Pen(Ink, 1) { DashStyle = DashStyles.Dash }, new Point(X(Snapshot.Cut), 18), new Point(X(Snapshot.Cut), 20 + HeightPlot));
+            dc.DrawLine(new Pen(Ink, 1) { DashStyle = DashStyles.Dash }, new Point(X(Snapshot.Cut), 32), new Point(X(Snapshot.Cut), 34 + HeightPlot));
         }
 
         private void Line(DrawingContext dc, Func<CurvePoint, decimal?> value, Color color, bool dashed, bool fillArea)
@@ -91,7 +91,7 @@ namespace Trazal.Desktop
 
             if (fillArea)
             {
-                var baselineY = 20 + HeightPlot;
+                var baselineY = 34 + HeightPlot;
                 var area = new StreamGeometry();
                 using (var ctx = area.Open())
                 {
@@ -175,7 +175,8 @@ namespace Trazal.Desktop
         {
             for (int i = 0; i < pts.Count - 1; i++)
             {
-                double step = (pts[i + 1].X - pts[i].X) / 3.0;
+                // Alargar las tangentes redondea las transiciones sin rebasar los extremos.
+                double step = (pts[i + 1].X - pts[i].X) * 0.42;
                 var cp1 = new Point(pts[i].X + step, pts[i].Y + tangents[i] * step);
                 var cp2 = new Point(pts[i + 1].X - step, pts[i + 1].Y - tangents[i + 1] * step);
                 ctx.BezierTo(cp1, cp2, pts[i + 1], isStroked, true);
