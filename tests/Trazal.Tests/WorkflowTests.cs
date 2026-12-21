@@ -47,6 +47,62 @@ namespace Trazal.Tests
             Check("Vista previa bloquea filas inválidas y exige revisar selección",()=>{
                 var shell=new ShellViewModel(db);var view=new ImportViewModel(shell,db,w);view.LoadSheets(new List<CatalogSheet>{sheet});view.BuildPreview();Equal(2,view.Rows.Count);Equal(false,view.Import.CanExecute(null));view.Reviewed=true;Equal(false,view.Import.CanExecute(null));view.Rows[1].Include=false;Equal(false,view.Reviewed);view.Reviewed=true;Equal(true,view.Import.CanExecute(null));view.First="3";Equal(0,view.Rows.Count);Equal(false,view.Import.CanExecute(null));
             });
+            Check("La vista previa prioriza errores seleccionados y conserva el orden de Excel al guardar", () =>
+            {
+                var data = new CatalogSheet { Name = "Selección", Width = 5 };
+                data.Rows.Add(sheet.Rows[0]);
+                data.Rows.Add(new[] { "", "Sección", "", "", "" });
+                data.Rows.Add(new[] { "X1", "Trabajo", "m", "1", "10" });
+                data.Rows.Add(new[] { "X2", "Trabajo", "m", "2", "20" });
+                data.Rows.Add(new[] { "x2", "Trabajo", "m", "3", "30" });
+                data.Rows.Add(new[] { "X3", "Trabajo", "m", "4", "" });
+                var view = new ImportViewModel(null, db, w);
+                view.LoadSheets(new List<CatalogSheet> { data });
+                view.BuildPreview();
+                Func<string> order = () => string.Join(",", view.PreviewRows.Cast<ImportRow>().Select(r => r.Row));
+                Equal("4,5,6,3,2", order());
+                Equal(true, view.Rows[2].Review.Contains("4, 5"));
+                view.Rows[3].Include = false;
+                Equal("6,3,4,2,5", order());
+                Equal(false, view.Rows[2].BlocksImport);
+                view.Rows[4].Include = false;
+                Equal("3,4,2,5,6", order());
+                view.Reviewed = true;
+                Equal(true, view.Import.CanExecute(null));
+                view.Rows[3].Include = true;
+                Equal("4,5,3,2,6", order());
+                Equal(false, view.Import.CanExecute(null));
+                Equal("2,3,4,5,6", string.Join(",", view.Rows.Select(r => r.Row)));
+            });
+            Check("Programa de montos usa el importe bajo término y avisa si el redondeo cambia el total", () =>
+            {
+                var data = new CatalogSheet { Name = "Programa", Width = 7 };
+                data.Rows.Add(new[] { "PROGRAMA DE MONTOS MENSUALES DE EJECUCION DE LOS TRABAJOS" });
+                data.Rows.Add(new[] { "Orden", "Código", "Concepto (Descripción)", "Cantidad", "Unidad", "Inicio", "Término" });
+                data.Rows.Add(new[] { "10", "EX1", "Excavación", "462.08", "m3", "09/06/2026", "20/06/2026" });
+                data.Rows.Add(new[] { "", "", "", "", "", "", "140333.70" });
+                data.Rows.Add(new[] { "20", "EX2", "Concreto", "517.44", "m3", "15/06/2026", "31/08/2026" });
+                data.Rows.Add(new[] { "", "", "", "", "", "", "1840197.06" });
+                var view = new ImportViewModel(null, db, w);
+                view.LoadSheets(new List<CatalogSheet> { data, sheet });
+                Equal(6, view.Columns[4].Index);
+                Equal(true, view.PriceNextRow && view.PriceIsTotal);
+                view.BuildPreview();
+                Equal(303.70m, view.Rows[0].Concept.UnitPrice);
+                Equal(140333.70m, view.Rows[0].Concept.Amount);
+                Equal(3556.3487m, view.Rows[2].Concept.UnitPrice);
+                Equal(true, view.HasRoundingNotice);
+                view.Rows[2].Include = false;
+                Equal(false, view.HasRoundingNotice);
+                view.PriceIsTotal = false;
+                Equal(0, view.Rows.Count);
+                view.BuildPreview();
+                Equal(140333.70m, view.Rows[0].Concept.UnitPrice);
+                view.Sheet = sheet;
+                Equal(false, view.PriceIsTotal || view.PriceNextRow);
+                data.Rows[2][3] = "0";
+                Reject(() => ExcelCatalog.Parse(data, 2, new[] { 1, 2, 4, 3, 6 }, true, w.Id, true));
+            });
             Check("Precio en fila siguiente conserva clave y unidad",()=>{var s=new CatalogSheet{Name="Formato doble",Width=5};s.Rows.Add(new[]{"0001","Trabajo","m²","2",""});s.Rows.Add(new[]{"","","","","75.25"});var c=ExcelCatalog.Parse(s,0,new[]{0,1,2,3,4},true,w.Id);Equal("0001",c.Code);Equal(150.50m,c.Amount);});
             Check("Lee archivo XLSX real, texto, números y valor guardado de fórmula",()=>{
                 var path=Path.Combine(folder,"catalog.xlsx");CreateXlsx(path);var s=ExcelCatalog.Read(path);Equal(1,s.Count);Equal("Catálogo",s[0].Name);var c=ExcelCatalog.Parse(s[0],1,new[]{0,1,2,3,4},false,w.Id);Equal("0007",c.Code);Equal(10.5m,c.Quantity);Equal(25m,c.UnitPrice);Equal(262.50m,c.Amount);

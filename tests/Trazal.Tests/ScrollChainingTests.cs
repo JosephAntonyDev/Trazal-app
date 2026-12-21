@@ -528,14 +528,44 @@ namespace Trazal.Tests
                     var importVm = (ImportViewModel)shell.Page;
                     var sheet = new CatalogSheet { Name = "Catálogo", Width = 5 };
                     sheet.Rows.Add(new[] { "Clave", "Descripción", "Unidad", "Cantidad", "P. Unitario" });
+                    sheet.Rows.Add(new[] { "EX-00", "Terracería", "m³", "5", "25" });
                     sheet.Rows.Add(new[] { "EX-01", "Excavación", "m³", "10", "" });
                     importVm.LoadSheets(new List<CatalogSheet> { sheet });
                     importVm.BuildPreview();
                     LayoutRoot(root, 664, 401);
+                    var grid = FindDescendant<DataGrid>(host);
+                    var topRow = (ImportRow)grid.Items[0];
+                    Equal(3, topRow.Row);
+                    var include = FindDescendant<CheckBox>(grid, box => ReferenceEquals(box.DataContext, topRow));
+                    include.SetCurrentValue(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty, false);
+                    root.UpdateLayout();
+                    Equal(false, topRow.Include);
+                    Equal(2, ((ImportRow)grid.Items[0]).Row);
+                    Equal(false, importVm.Import.CanExecute(null));
+                    importVm.Reviewed = true;
+                    Equal(true, importVm.Import.CanExecute(null));
+                    Equal(false, importVm.SettingsOpen);
+                    importVm.ToggleSettings.Execute(null);
+                    LayoutRoot(root, 664, 401);
+                    Equal(true, importVm.SettingsOpen);
+                    importVm.ToggleSettings.Execute(null);
+                    LayoutRoot(root, 664, 401);
+                    Equal(false, topRow.Include);
+                    Equal(true, importVm.Import.CanExecute(null));
                     var importChild = (FrameworkElement)VisualTreeHelper.GetChild(host, 0);
                     importChild.Measure(new Size(host.ActualWidth, double.PositiveInfinity));
                     if (importChild.DesiredSize.Height > host.ActualHeight + 2)
                         throw new Exception("PageViewportHost recortó verticalmente la vista Importar catálogo.");
+
+                    // Keep the confirmation and at least eight single-line rows in the desktop viewport.
+                    for (int i = 0; i < 30; i++)
+                        sheet.Rows.Add(new[] { "R" + i, "Obra complementaria", "m", "1", "100" });
+                    importVm.Last = sheet.Rows.Count.ToString();
+                    Equal(true, importVm.SettingsOpen);
+                    importVm.BuildPreview();
+                    LayoutRoot(root, 1535, 786);
+                    if (grid.ActualHeight < grid.ColumnHeaderHeight + 8 * grid.MinRowHeight || viewport.ScrollableHeight > 1)
+                        throw new Exception("La vista previa debe aprovechar la altura de la ventana y mantener visible la confirmación.");
 
                     shell.OpenWork(draftWork);
                     LayoutRoot(root, 664, 401);

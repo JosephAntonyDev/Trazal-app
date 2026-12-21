@@ -404,52 +404,143 @@
       </StackPanel>
     </DataTemplate>
     <DataTemplate DataType="{x:Type vm:ImportViewModel}">
-      <Grid Margin="28,20">
+      <Grid Margin="24,14">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="170"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <vm:AdaptiveBar MinimumPrimaryWidth="260" Gap="12" RowGap="8" Margin="0,0,0,12">
-          <StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/><WrapPanel><TextBlock Text="Importar catálogo" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda para importar" ToolTip="Elige hoja, filas y columnas; prepara la vista previa y revisa el subtotal. Se leen valores guardados en Excel, no se recalculan fórmulas. Guarda y recalcula el libro en Excel antes de importarlo. Los conceptos existentes no se reemplazan. Si el precio está en la fila siguiente, activa esa opción y selecciona su columna."/></WrapPanel></StackPanel>
-          <Button Content="Volver al presupuesto" Command="{Binding Back}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+          <StackPanel><TextBlock Text="{Binding Title}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/><WrapPanel><TextBlock Text="Importar catálogo" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/><Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda para importar" ToolTip="Elige hoja, filas y columnas; prepara la vista previa y revisa el subtotal. Se leen valores guardados en Excel, no se recalculan fórmulas. Guarda y recalcula el libro en Excel antes de importarlo. Los conceptos existentes no se reemplazan. Si el valor está debajo de la fecha de término, selecciona esa columna y activa «Valor en la fila siguiente». Si es el importe completo, activa también «Calcular precio unitario» para dividirlo entre la cantidad."/></WrapPanel></StackPanel>
+          <WrapPanel VerticalAlignment="Center">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,24,0" Visibility="{Binding HasPreview,Converter={StaticResource BoolVisibility}}">
+              <TextBlock Text="Subtotal válido" Foreground="{DynamicResource Muted}" FontSize="14" HorizontalAlignment="Right"/>
+              <TextBlock Text="{Binding ValidSubtotal}" FontWeight="SemiBold" FontSize="22" HorizontalAlignment="Right"/>
+            </StackPanel>
+            <Button Content="Volver al presupuesto" Command="{Binding Back}" VerticalAlignment="Center"/>
+          </WrapPanel>
         </vm:AdaptiveBar>
-        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="16" Margin="0,0,0,12" IsEnabled="{Binding Ready}">
+
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="14,10" Margin="0,0,0,12" IsEnabled="{Binding Ready}">
           <StackPanel>
-            <WrapPanel Margin="0,0,0,10">
-              <Button Content="Elegir Excel" Command="{Binding Choose}" MinHeight="40" Padding="14,8"/>
-              <TextBlock Text="{Binding FileName}" VerticalAlignment="Center" Margin="14,0" MaxWidth="420" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-              <TextBlock Text="{Binding SheetRangeHelp}" Foreground="{DynamicResource Muted}" FontSize="15" VerticalAlignment="Center" Visibility="{Binding HasSheetRangeHelp,Converter={StaticResource BoolVisibility}}"/>
-            </WrapPanel>
-            <WrapPanel>
-              <StackPanel Width="230" Margin="0,0,14,8"><TextBlock Text="Hoja *" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Sheets}" SelectedItem="{Binding Sheet}" MinHeight="40" AutomationProperties.Name="Hoja de Excel"/></StackPanel>
-              <StackPanel Width="125" Margin="0,0,14,8"><TextBlock Text="Encabezado *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Header,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 1" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Fila del encabezado"/></StackPanel>
-              <StackPanel Width="125" Margin="0,0,14,8"><TextBlock Text="Primera fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding First,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 2" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Primera fila de datos"/></StackPanel>
-              <StackPanel Width="125" Margin="0,0,0,8"><TextBlock Text="Última fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Last,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 50" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Última fila de datos"/></StackPanel>
-            </WrapPanel>
-            <TextBlock Text="{Binding RowInputWarning}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,0,0,8" Visibility="{Binding HasRowInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive"/>
-            <ItemsControl ItemsSource="{Binding Columns}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate><StackPanel Width="180" Margin="0,0,10,10"><TextBlock Text="{Binding Label}" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="40" AutomationProperties.Name="{Binding Label}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-            <WrapPanel>
-              <CheckBox IsChecked="{Binding PriceNextRow}" Content="Precio en la fila siguiente" VerticalAlignment="Center" Margin="0,0,20,4"/>
-              <Button Content="Preparar vista previa" Command="{Binding Preview}" MinHeight="40" Padding="16,8" Margin="0,0,14,4"/>
-              <TextBlock Text="{Binding PreviewBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="15" VerticalAlignment="Center" Margin="0,0,0,4" Visibility="{Binding HasPreviewBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
-            </WrapPanel>
+            <vm:AdaptiveBar MinimumPrimaryWidth="355" Gap="18" RowGap="10">
+              <DockPanel VerticalAlignment="Center">
+                <Button Command="{Binding Choose}" VerticalAlignment="Center" MinHeight="40" Padding="12,7" Margin="0,0,14,0">
+                  <StackPanel Orientation="Horizontal">
+                    <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="16" Height="16" Margin="0,0,8,0"/>
+                    <TextBlock Text="Elegir Excel"/>
+                  </StackPanel>
+                </Button>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding FileName}"/>
+                  <TextBlock Text="{Binding PreviewSource}" Foreground="{DynamicResource Muted}" FontSize="14" Visibility="{Binding HasSheetRangeHelp,Converter={StaticResource BoolVisibility}}"/>
+                </StackPanel>
+              </DockPanel>
+              <WrapPanel Visibility="{Binding SettingsOpen,Converter={StaticResource BoolVisibility}}">
+                <StackPanel Width="285" Margin="0,0,14,0"><TextBlock Text="Hoja *" FontSize="14" Margin="0,0,0,4"/><ComboBox ItemsSource="{Binding Sheets}" SelectedItem="{Binding Sheet}" MinHeight="40" AutomationProperties.Name="Hoja de Excel"/></StackPanel>
+                <StackPanel Width="112" Margin="0,0,14,0"><TextBlock Text="Encabezado *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Header,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 1" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Fila del encabezado"/></StackPanel>
+                <StackPanel Width="112" Margin="0,0,14,0"><TextBlock Text="Primera fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding First,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 2" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Primera fila de datos"/></StackPanel>
+                <StackPanel Width="112"><TextBlock Text="Última fila *" FontSize="14" Margin="0,0,0,4"/><TextBox Text="{Binding Last,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.Mode="Integer" vm:FormInput.Warning="{Binding RowInputWarning,Mode=TwoWay}" vm:FormInput.Placeholder="Ej. 50" MaxLength="5" MinHeight="40" Padding="10,7" AutomationProperties.Name="Última fila de datos"/></StackPanel>
+              </WrapPanel>
+              <Button Command="{Binding ToggleSettings}" Content="Ajustar importación" MinHeight="38" Padding="14,6" HorizontalAlignment="Right" Visibility="{Binding SettingsClosed,Converter={StaticResource BoolVisibility}}"/>
+            </vm:AdaptiveBar>
+            <StackPanel Visibility="{Binding SettingsOpen,Converter={StaticResource BoolVisibility}}">
+              <TextBlock Text="{Binding RowInputWarning}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,6,0,0" Visibility="{Binding HasRowInputWarning,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Assertive"/>
+              <ItemsControl ItemsSource="{Binding Columns}" Margin="0,10,0,0">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate><vm:ResponsivePanel ColumnsLimit="5" MinimumItemWidth="166" Gap="12"/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Label}" FontSize="14" Margin="0,0,0,4"/>
+                      <ComboBox ItemsSource="{Binding Choices}" SelectedIndex="{Binding Index}" MinHeight="40" AutomationProperties.Name="{Binding Label}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <vm:AdaptiveBar Margin="0,10,0,0" MinimumPrimaryWidth="340" Gap="12" RowGap="6">
+                <WrapPanel VerticalAlignment="Center">
+                  <CheckBox IsChecked="{Binding PriceNextRow}" Content="Valor en la fila siguiente" Margin="0,3,20,3"/>
+                  <CheckBox IsChecked="{Binding PriceIsTotal}" Content="Calcular precio unitario (importe ÷ cantidad)" Margin="0,3,0,3"/>
+                </WrapPanel>
+                <Button MinHeight="40" Padding="16,8" HorizontalAlignment="Right">
+                  <Button.Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                      <Setter Property="Content" Value="Preparar vista previa"/>
+                      <Setter Property="Command" Value="{Binding Preview}"/>
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasPreview}" Value="True">
+                          <Setter Property="Content" Value="Ocultar ajustes"/>
+                          <Setter Property="Command" Value="{Binding ToggleSettings}"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </Button.Style>
+                </Button>
+              </vm:AdaptiveBar>
+              <TextBlock Text="{Binding PreviewBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,6,0,0" Visibility="{Binding HasPreviewBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            </StackPanel>
           </StackPanel>
         </Border>
         <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
-          <DataGrid ItemsSource="{Binding Rows}" AutomationProperties.Name="Vista previa del catálogo" ScrollViewer.HorizontalScrollBarVisibility="Auto"><DataGrid.Columns>
+          <DataGrid MaxHeight="Infinity" MinRowHeight="44" ColumnHeaderHeight="42" ItemsSource="{Binding PreviewRows}" AutomationProperties.Name="Vista previa del catálogo"
+                    FrozenColumnCount="2" CanUserSortColumns="False" ScrollViewer.HorizontalScrollBarVisibility="Auto">
+            <DataGrid.CellStyle>
+              <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+                <Setter Property="Padding" Value="10,5"/>
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding BlocksImport}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource DangerSoft}"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+                  </DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </DataGrid.CellStyle>
+            <DataGrid.Columns>
             <DataGridTemplateColumn Header="Incluir" Width="80" MinWidth="80"><DataGridTemplateColumn.CellTemplate><DataTemplate><CheckBox IsChecked="{Binding Include,UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Center" AutomationProperties.Name="Incluir fila"/></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
             <DataGridTextColumn Header="Fila" Binding="{Binding Row}" Width="72" MinWidth="68" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
-            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="120" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}"/>
-            <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" MinWidth="240" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="Revisión" Binding="{Binding Review}" Width="235" MinWidth="180">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock">
+                  <Setter Property="VerticalAlignment" Value="Center"/>
+                  <Setter Property="TextWrapping" Value="Wrap"/>
+                  <Setter Property="FontSize" Value="14"/>
+                  <Style.Triggers>
+                    <DataTrigger Binding="{Binding BlocksImport}" Value="True">
+                      <Setter Property="FontWeight" Value="SemiBold"/>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Include}" Value="False">
+                      <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                    </DataTrigger>
+                  </Style.Triggers>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
+            <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="145" MinWidth="115" ElementStyle="{StaticResource GridTextEllipsis}"/>
+            <DataGridTextColumn Header="Descripción" Binding="{Binding Description}" Width="*" MinWidth="210">
+              <DataGridTextColumn.ElementStyle>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource GridTextEllipsis}">
+                  <Setter Property="ToolTip" Value="{Binding Description}"/>
+                </Style>
+              </DataGridTextColumn.ElementStyle>
+            </DataGridTextColumn>
             <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="92" MinWidth="90" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity}" Width="125" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-            <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="125" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-            <DataGridTextColumn Header="Revisión" Binding="{Binding Error}" Width="320" MinWidth="280" ElementStyle="{StaticResource GridTextWrap}"/>
+            <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="130" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+            <DataGridTextColumn Header="Importe" Binding="{Binding Amount}" Width="152" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
           </DataGrid.Columns></DataGrid>
         </Border>
-        <StackPanel Grid.Row="3" Margin="0,10,0,0">
-          <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
-          <TextBlock Text="{Binding ImportBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasImportBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
-          <TextBlock Text="{Binding Summary}" Margin="0,2,0,8"/>
-          <WrapPanel><CheckBox IsChecked="{Binding Reviewed}" VerticalAlignment="Center" Margin="0,0,20,6"><TextBlock Text="Revisé las filas seleccionadas, precios y subtotal." MaxWidth="420"/></CheckBox><Button Content="Importar selección" Command="{Binding Import}" Style="{StaticResource Primary}" Margin="0,0,0,6"/></WrapPanel>
-        </StackPanel>
+        <vm:AdaptiveBar Grid.Row="3" Margin="0,12,0,0" MinimumPrimaryWidth="400" Gap="24" RowGap="8">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding Summary}" FontWeight="SemiBold" Margin="0,0,0,3"/>
+            <TextBlock Text="{Binding Error}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasError,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="{Binding ImportBlockingReason}" Foreground="{DynamicResource Danger}" FontSize="14" Margin="0,0,0,4" Visibility="{Binding HasImportBlockingReason,Converter={StaticResource BoolVisibility}}" AutomationProperties.LiveSetting="Polite"/>
+            <TextBlock Text="{Binding RoundingNotice}" Foreground="{DynamicResource Danger}" FontSize="14" TextWrapping="Wrap" Margin="0,0,0,4" Visibility="{Binding HasRoundingNotice,Converter={StaticResource BoolVisibility}}"/>
+          </StackPanel>
+          <WrapPanel VerticalAlignment="Center" HorizontalAlignment="Right" IsEnabled="{Binding HasPreview}">
+            <CheckBox IsChecked="{Binding Reviewed}" VerticalAlignment="Center" Margin="0,2,16,2">
+              <TextBlock Text="Revisé las filas, los precios y el subtotal." MaxWidth="240"/>
+            </CheckBox>
+            <Button Content="Importar selección" Command="{Binding Import}" Style="{StaticResource Primary}" VerticalAlignment="Center"/>
+          </WrapPanel>
+        </vm:AdaptiveBar>
       </Grid>
     </DataTemplate>
     <DataTemplate xmlns:pgm="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation" DataType="{x:Type vm:ProgramViewModel}"><pgm:ProgramaView/></DataTemplate>
