@@ -1,4 +1,4 @@
-TRAZAL — VISTA PREVIA 0.9.1
+TRAZAL — VISTA PREVIA 0.9.2
 
 Si usaste el instalador, abre Trazal desde el menú Inicio o el escritorio. Para quitarlo, usa Configuración o Panel de control > Programas: tus obras se conservan.
 Si recibiste el ZIP portable, extrae la carpeta completa y abre Trazal.exe. Conserva las DLL y las carpetas x86/x64 junto al ejecutable.
@@ -10,7 +10,7 @@ Próximos hitos: validación de Firebase real, conexión a la nube, resolución 
 
 FLUJO DE PRUEBA
 1. Para traer una obra antigua: Mis obras > Importar desde Excel. Elige juntos el programa, el avance real, el flujo de efectivo y la Curva S. Revisa los avisos y pulsa Crear obra.
-2. Para traer solo conceptos: entra a una obra y elige Importar Excel. Trazal los detecta; impórtalos todos o elige cuáles. Ajustar importación permite indicar hoja, filas y columnas a mano.
+2. Para traer solo conceptos: entra a una obra y elige Importar desde Excel. Trazal los detecta; impórtalos todos o elige cuáles. Ajustar importación permite indicar hoja, filas y columnas a mano.
 3. En Programa de obra, selecciona cada concepto y distribuye fechas o captura cantidades por día. El reparto entre fechas incluye fines de semana; ajústalo según el programa real.
 4. Cuando todos completen la cantidad contratada, fija el programa. Después se puede editar solo si lo confirmas, y cada cambio queda en el historial.
 5. En Avance real, registra cantidad o porcentaje acumulado a una fecha. No admite más de 100 %, fechas futuras ni dos cortes del mismo concepto y fecha.
@@ -73,12 +73,16 @@ Si ocurre un error inesperado, el detalle queda en %LOCALAPPDATA%\Trazal\Preview
 0.6.5: Mi cuenta / Sincronización → Copiar obras locales. Selecciona y confirma tu cuenta; conserva originales y crea respaldo. No sube a la nube automáticamente.
 
 NOVEDADES 0.9.0
-Exportar obra completa: dentro de la obra o en Curva S. Guarda en un solo Excel el
+Descargar obra completa: dentro de la obra o en Curva S. Guarda en un solo Excel el
 resumen, presupuesto, programa, avances, Curva S con gráfica, cobros y gastos.
 Ese archivo se puede volver a importar en Mis obras > Importar desde Excel.
-Exportar Excel en Presupuesto guarda solo los conceptos con sus importes.
+Descargar Excel en Presupuesto guarda solo los conceptos con sus importes.
 
 NOVEDADES 0.9.1
 Avance real: dice cómo va la obra contra su programa y qué conceptos van atrasados.
 Filtra por estado, busca por clave o concepto y consulta el calendario y el historial.
 Al capturar, muestra en cuánto quedará el concepto antes de guardar.
+
+NOVEDADES 0.9.2
+Importar desde Excel trae datos a Trazal; Descargar guarda una copia en tu equipo.
+Antes los dos botones se parecían demasiado: ahora tienen icono y nombre distintos.

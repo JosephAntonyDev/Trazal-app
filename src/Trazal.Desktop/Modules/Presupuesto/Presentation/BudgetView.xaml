@@ -16,23 +16,23 @@
                    Foreground="{DynamicResource Muted}" FontSize="14" />
       </StackPanel>
       <WrapPanel VerticalAlignment="Center">
+        <Button Command="{Binding Export}"
+                Margin="0,2,10,2"
+                ToolTip="Guarda en tu equipo un Excel con el presupuesto de la obra elegida o, sin filtro, el de todas tus obras."
+                AutomationProperties.Name="Descargar presupuesto en Excel">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconDownload}" Width="15" Height="15" Margin="0,0,7,0" />
+            <TextBlock Text="Descargar Excel" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <Button Command="{Binding Import}"
                 Margin="0,2,10,2"
                 ToolTip="Elige una obra en el filtro para importar sus conceptos desde Excel."
                 ToolTipService.ShowOnDisabled="True"
-                AutomationProperties.Name="Importar Excel">
+                AutomationProperties.Name="Importar conceptos desde Excel">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,7,0" />
-            <TextBlock Text="Importar Excel" VerticalAlignment="Center" />
-          </StackPanel>
-        </Button>
-        <Button Command="{Binding Export}"
-                Margin="0,2,10,2"
-                ToolTip="Exporta el presupuesto de la obra elegida o, sin filtro, el de todas tus obras."
-                AutomationProperties.Name="Exportar presupuesto a Excel">
-          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,7,0" />
-            <TextBlock Text="Exportar Excel" VerticalAlignment="Center" />
+            <TextBlock Text="Importar desde Excel" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
         <Button Style="{StaticResource Primary}"

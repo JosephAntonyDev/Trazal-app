@@ -55,8 +55,8 @@ Trazal lee XLS y XLSX sin Excel instalado, reconoce qué trae cada archivo y mue
 
 **En una obra que ya existe:**
 
-- **Presupuesto → Importar Excel**: detecta los conceptos aunque el libro tenga otras hojas, portada o totales. **Importar todo** los trae completos; **Elegir conceptos** permite marcarlos en la tabla. Los que ya están en la obra no se duplican. Si el Excel trae el programa y sus fechas caben en la obra, se puede traer también.
-- **Programa → Importar Excel** (solo en borrador), **Avance real → Importar Excel** (con el programa fijado) y **Flujo de efectivo → Importar Excel**. Los renglones ya registrados aparecen desmarcados.
+- **Presupuesto → Importar desde Excel**: detecta los conceptos aunque el libro tenga otras hojas, portada o totales. **Importar todo** los trae completos; **Elegir conceptos** permite marcarlos en la tabla. Los que ya están en la obra no se duplican. Si el Excel trae el programa y sus fechas caben en la obra, se puede traer también.
+- **Programa → Importar desde Excel** (solo en borrador), **Avance real → Importar desde Excel** (con el programa fijado) y **Flujo de efectivo → Importar desde Excel**. Los renglones ya registrados aparecen desmarcados.
 
 Los cobros y gastos entran con el importe del Excel y sin IVA agregado. Los avances con fecha futura no se importan.
 
@@ -67,7 +67,7 @@ El código está en `src/Trazal.Data/Excel*.cs` y `WorkImport.cs` (lectura y gua
 Si Trazal no encuentra los conceptos, o al pulsar **Ajustar importación**, se usan los pasos 1 a 3.
 
 
-1. Abre una obra y pulsa **Importar Excel**. Admite XLS/XLSX sin Excel instalado. Selecciona hoja, fila del encabezado, primera/última fila y las cinco columnas: clave, descripción, unidad, cantidad y precio unitario sin IVA.
+1. Abre una obra y pulsa **Importar desde Excel**. Admite XLS/XLSX sin Excel instalado. Selecciona hoja, fila del encabezado, primera/última fila y las cinco columnas: clave, descripción, unidad, cantidad y precio unitario sin IVA.
 2. Si el valor está debajo del concepto, activa **Valor en la fila siguiente** y elige la columna correspondiente. Si contiene el importe completo, activa **Calcular precio unitario (importe ÷ cantidad)**. En el formato «Programa de montos» con inicio en F y término en G, Trazal propone G y ambas opciones. Comprueba que los importes estén sin IVA. Cuando el precio estimado a dos decimales no reproduce el importe, se usan cuatro decimales y se avisa de cualquier diferencia restante. En este modo manual no se importan fechas ni porcentajes del programa.
 3. Pulsa **Preparar vista previa**. Primero aparecen las filas seleccionadas con errores, después las demás seleccionadas y al final las omitidas. La columna **Fila** conserva el número original de Excel. **Desmarcar filas con errores** omite de una vez todas las filas resaltadas, incluidas todas las apariciones de cada clave repetida. Conserva las filas válidas y las que solo tienen advertencias. Puedes volver a marcar cualquier fila antes de confirmar. Si representan partidas distintas, asígnales claves únicas en una copia del archivo y vuelve a cargarla. Revisa los importes y el subtotal, marca la confirmación y pulsa **Importar selección**. La selección se guarda en una sola transacción sin reemplazar conceptos existentes.
 4. Abre **Programa de obra**, desde una obra o desde el menú lateral. En el menú lateral puedes elegir la obra; en ambos accesos se muestra la tabla de conceptos y su calendario diario, con una columna por cada día del periodo de la obra. El concepto permanece visible al deslizar el calendario; **Ver sus fechas** lleva al primer día programado del concepto elegido. La tabla comparte claves, cantidades, unidades y fechas planeadas con Avance real. Selecciona un concepto y distribuye su cantidad entre inicio y término. El reparto es uniforme por días naturales, incluidos fines de semana, con el residuo decimal en el último día. No estima rendimientos ni calendario laboral. Puedes agregar o ajustar cantidades diarias; 0 al editar quita ese día del borrador.
@@ -141,13 +141,13 @@ En una obra abre **Curva S y reportes**. Selecciona el corte con el calendario. 
 - SPI = EV/PV; CPI = EV/AC. Sin denominador se muestra **No disponible**; sin línea base fijada no se presentan índices. CPI es orientativo: precios con utilidad y compras anticipadas no son una base de costo devengado. No representa utilidad contable. [Referencia de las fórmulas](https://www.pmi.org/learning/library/practical-calculation-schedule-variance-7028).
 - Se redondea el acumulado por concepto a dos decimales, como en la vista de programa, para conservar el total del presupuesto.
 
-**Exportar PDF** crea un documento paginado con gráfica, resumen, presupuesto, período programado por concepto, historial de avances al corte, gastos y totales por categoría. Hay tres exportaciones a Excel, con fechas e importes tipados, encabezados fijos y formato listo para imprimir:
+**Descargar PDF** crea un documento paginado con gráfica, resumen, presupuesto, período programado por concepto, historial de avances al corte, gastos y totales por categoría. Hay tres exportaciones a Excel, con fechas e importes tipados, encabezados fijos y formato listo para imprimir:
 
 | Botón | Dónde está | Qué contiene |
 |---|---|---|
-| **Exportar obra completa** | Presupuesto de la obra y Curva S | Resumen, presupuesto, programa, avance real, registros de avance, Curva S, avance por concepto, cobros, gastos, flujo por mes e historial de cambios (si hay) |
-| **Exportar Excel** en Curva S | Curva S | Gráfica nativa de Excel con sus indicadores y valores por día, y avance por concepto |
-| **Exportar Excel** en Presupuesto | Presupuesto general y de cada obra | Conceptos con cantidad, precio, importe, peso en la obra, fechas, IVA y total |
+| **Descargar obra completa** | Presupuesto de la obra y Curva S | Resumen, presupuesto, programa, avance real, registros de avance, Curva S, avance por concepto, cobros, gastos, flujo por mes e historial de cambios (si hay) |
+| **Descargar Excel** en Curva S | Curva S | Gráfica nativa de Excel con sus indicadores y valores por día, y avance por concepto |
+| **Descargar Excel** en Presupuesto | Presupuesto general y de cada obra | Conceptos con cantidad, precio, importe, peso en la obra, fechas, IVA y total |
 
 La obra completa se puede volver a importar en **Mis obras → Importar desde Excel**. Los programas de más de 420 días se agrupan por semana. Son copias de consulta; editar el archivo no modifica Trazal. No requieren Office ni internet para exportar. El archivo anterior se reemplaza únicamente tras completar la escritura.
 

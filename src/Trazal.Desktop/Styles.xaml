@@ -34,6 +34,8 @@
   <Geometry x:Key="IconPlus">M 12,5 L 12,19 M 5,12 L 19,12</Geometry>
   <Geometry x:Key="IconLock">M 6,11 L 18,11 L 18,20 L 6,20 Z M 8.5,11 L 8.5,7.5 A 3.5,3.5 0 0 1 15.5,7.5 L 15.5,11</Geometry>
   <Geometry x:Key="IconExcel">M 4,5 L 20,5 L 20,19 L 4,19 Z M 4,10 L 20,10 M 10,5 L 10,19 M 15,5 L 15,19</Geometry>
+  <!-- Descargar es sacar datos de Trazal; IconExcel queda para traerlos desde un archivo. -->
+  <Geometry x:Key="IconDownload">M 12,4 L 12,15 M 8,11 L 12,15 L 16,11 M 4,17 L 4,20 L 20,20 L 20,17</Geometry>
   <Geometry x:Key="IconPdf">M 6,3 L 14,3 L 18,7 L 18,21 L 6,21 Z M 14,3 L 14,7 L 18,7 M 12,11 L 12,17 M 9.5,14.5 L 12,17 L 14.5,14.5</Geometry>
   <Geometry x:Key="IconEdit">M 15.5,4.5 L 19.5,8.5 L 9,19 L 5,19 L 5,15 Z</Geometry>
   <Style x:Key="IconPath" TargetType="Path">

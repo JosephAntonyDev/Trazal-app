@@ -52,8 +52,13 @@
             </Button>
             <Button Content="Fechas del proyecto" Command="{Binding EditWork}"
                     Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Editar fechas del proyecto"/>
-            <Button Content="Importar Excel" Command="{Binding ImportCommand}"
-                    Visibility="{Binding CanFreeze, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Importar programa desde Excel"/>
+            <Button Command="{Binding ImportCommand}"
+                    Visibility="{Binding CanFreeze, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Importar programa desde Excel">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,8,0" />
+                <TextBlock Text="Importar desde Excel" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
             <Button Command="{Binding Freeze}"
                     Visibility="{Binding CanFreeze, Converter={StaticResource BoolVisibility}}" Style="{StaticResource Primary}" MinHeight="40" Padding="16,8" Margin="0,2,0,2" AutomationProperties.Name="Fijar programa">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">

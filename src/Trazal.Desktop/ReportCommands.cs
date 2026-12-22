@@ -46,7 +46,7 @@ namespace Trazal.Desktop
             var pdf = kind == ExportKind.Pdf;
             var picker = new SaveFileDialog
             {
-                Title = kind == ExportKind.Work ? "Exportar obra completa" : kind == ExportKind.Budget ? "Exportar presupuesto" : "Exportar Curva S",
+                Title = kind == ExportKind.Work ? "Descargar obra completa" : kind == ExportKind.Budget ? "Descargar presupuesto" : "Descargar Curva S",
                 Filter = pdf ? "Documento PDF (*.pdf)|*.pdf" : "Libro de Excel (*.xlsx)|*.xlsx",
                 FileName = ExportName(kind, work, cut ?? DateTime.Today),
                 AddExtension = true, DefaultExt = pdf ? ".pdf" : ".xlsx", OverwritePrompt = true
@@ -82,10 +82,10 @@ namespace Trazal.Desktop
             {
                 // El caso más común: el archivo anterior sigue abierto en Excel o en el lector de PDF.
                 var inUse = (ex is IOException || ex is UnauthorizedAccessException) && File.Exists(path);
-                Status = inUse ? "No se pudo reemplazar «" + Path.GetFileName(path) + "». Si lo tienes abierto, ciérralo y vuelve a exportar, o usa otro nombre."
-                    : ex is DirectoryNotFoundException ? "No se pudo exportar: esa carpeta ya no está disponible. Elige otra."
-                    : ex is UnauthorizedAccessException ? "No se pudo exportar: Windows no permite guardar en esa carpeta. Elige otra, por ejemplo Documentos."
-                    : "No se pudo exportar: " + ex.Message;
+                Status = inUse ? "No se pudo reemplazar «" + Path.GetFileName(path) + "». Si lo tienes abierto, ciérralo y vuelve a descargarlo, o usa otro nombre."
+                    : ex is DirectoryNotFoundException ? "No se pudo descargar: esa carpeta ya no está disponible. Elige otra."
+                    : ex is UnauthorizedAccessException ? "No se pudo descargar: Windows no permite guardar en esa carpeta. Elige otra, por ejemplo Documentos."
+                    : "No se pudo descargar: " + ex.Message;
                 Toast.Show(Status);
                 return false;
             }

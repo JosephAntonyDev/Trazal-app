@@ -34,7 +34,12 @@
       </StackPanel>
       <WrapPanel VerticalAlignment="Center">
         <Button Content="Filtrar por rubro" Command="{Binding ExpensesCommand}" Margin="0,2,10,2" AutomationProperties.Name="Filtrar gastos por rubro"/>
-        <Button Content="Importar Excel" Command="{Binding ImportCommand}" Margin="0,2,10,2" AutomationProperties.Name="Importar cobros y gastos desde Excel"/>
+        <Button Command="{Binding ImportCommand}" Margin="0,2,10,2" AutomationProperties.Name="Importar cobros y gastos desde Excel">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,8,0" />
+            <TextBlock Text="Importar desde Excel" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <Button Content="Registrar ingreso" Command="{Binding AddIncome}" Margin="0,2,10,2" AutomationProperties.Name="Registrar ingreso"/>
         <Button Style="{StaticResource Primary}" Command="{Binding AddExpense}" Margin="0,2,0,2" AutomationProperties.Name="Registrar gasto">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -232,7 +237,7 @@
             <Path Data="{StaticResource IconReceipt}" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Border>
           <TextBlock Text="Sin gastos en el periodo" FontSize="17" FontWeight="SemiBold" TextAlignment="Center"/>
-          <TextBlock Text="Usa «Registrar gasto» o «Importar Excel» para agregarlos." Foreground="{DynamicResource Muted}" FontSize="14" TextAlignment="Center" Margin="0,5,0,0"/>
+          <TextBlock Text="Usa «Registrar gasto» o «Importar desde Excel» para agregarlos." Foreground="{DynamicResource Muted}" FontSize="14" TextAlignment="Center" Margin="0,5,0,0"/>
         </StackPanel>
         <StackPanel Visibility="{Binding ShowEmptyIncome,Converter={StaticResource BoolVisibility}}" HorizontalAlignment="Center" Margin="24,30">
           <Border Style="{StaticResource EmptyIconBadge}">
