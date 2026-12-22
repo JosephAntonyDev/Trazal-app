@@ -17,6 +17,7 @@
         <Button Content="Programa" Command="{Binding ProgramCommand}" Margin="0,2,8,2" AutomationProperties.Name="Ver programa de obra"/>
         <Button Content="Presupuesto" Command="{Binding BudgetCommand}" Margin="0,2,8,2" AutomationProperties.Name="Ver presupuesto"/>
         <Button Content="Curva S" Command="{Binding CurveCommand}" Margin="0,2,10,2" AutomationProperties.Name="Ver Curva S"/>
+        <Button Content="Importar Excel" Command="{Binding ImportCommand}" Margin="0,2,10,2" AutomationProperties.Name="Importar avance real desde Excel"/>
         <Button Command="{Binding EditWorkCommand}" Margin="0,2,10,2" AutomationProperties.Name="Editar obra">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Path Style="{StaticResource IconPath}" Data="{StaticResource IconEdit}" Width="15" Height="15" Margin="0,0,8,0" />

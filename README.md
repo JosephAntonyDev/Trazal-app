@@ -32,19 +32,52 @@ Dentro del presupuesto, abre **Gastos de la obra**. Permite crear y editar regis
 
 Al abrir una base anterior a v7, se crea primero una copia `trazal.db.v<versión>-<id>.trazal` junto a la base y luego se migra en una transacción. Usa la versión nueva para seguir trabajando: las anteriores no admiten el esquema v7, que agrega el historial de cambios al programa fijado. Los respaldos completos incluyen gastos, programa e historial de avances.
 
-## Importación, programa y avance (0.3.0)
+## Importar desde Excel (0.8.0)
+
+Trazal lee XLS y XLSX sin Excel instalado, reconoce qué trae cada archivo y muestra todo antes de guardar. No modifica los originales.
+
+**Crear una obra completa.** En **Mis obras**, pulsa **Importar desde Excel** (también está en **Crear obra**) y elige o arrastra uno o varios archivos. Es opcional: la obra también se puede crear a mano.
+
+| Archivo | Qué se importa |
+|---|---|
+| Catálogo o presupuesto | Conceptos, cantidades y precios |
+| Programa con columnas por día, semana o mes | Conceptos, fechas y reparto de cantidades e importes |
+| El mismo formato con lo ejecutado | Avance real por concepto y fecha |
+| Flujo de efectivo por día, o lista con fecha e importe | Cobros y gastos clasificados |
+| Curva S | Nada: solo se compara con lo que calcula Trazal |
+
+- Si Trazal confunde un archivo, cambia su uso en la lista o elige **No importar**.
+- El título, el lugar y las fechas se proponen desde la portada del Excel y se pueden corregir.
+- Se puede quitar un grupo completo o renglones sueltos con **Seleccionar todos** y **Deseleccionar todos**.
+- **Revisa antes de importar** avisa de lo que no cuadra: fechas contra el plazo, año del título, claves repetidas (la segunda se guarda con `-2`) o importes que no se reproducen exactos.
+- El avance real necesita el programa fijado, por eso se fija al importarlo. Sin avance, fijarlo es opcional.
+- Se guarda en una sola transacción: si un dato no es válido, no se crea nada.
+
+**En una obra que ya existe:**
+
+- **Presupuesto → Importar Excel**: detecta los conceptos aunque el libro tenga otras hojas, portada o totales. **Importar todo** los trae completos; **Elegir conceptos** permite marcarlos en la tabla. Los que ya están en la obra no se duplican. Si el Excel trae el programa y sus fechas caben en la obra, se puede traer también.
+- **Programa → Importar Excel** (solo en borrador), **Avance real → Importar Excel** (con el programa fijado) y **Flujo de efectivo → Importar Excel**. Los renglones ya registrados aparecen desmarcados.
+
+Los cobros y gastos entran con el importe del Excel y sin IVA agregado. Los avances con fecha futura no se importan.
+
+El código está en `src/Trazal.Data/Excel*.cs` y `WorkImport.cs` (lectura y guardado, sin interfaz) y en `src/Trazal.Desktop/Modules/Importacion`.
+
+## Importación manual, programa y avance (0.3.0)
+
+Si Trazal no encuentra los conceptos, o al pulsar **Ajustar importación**, se usan los pasos 1 a 3.
+
 
 1. Abre una obra y pulsa **Importar Excel**. Admite XLS/XLSX sin Excel instalado. Selecciona hoja, fila del encabezado, primera/última fila y las cinco columnas: clave, descripción, unidad, cantidad y precio unitario sin IVA.
-2. Si el valor está debajo del concepto, activa **Valor en la fila siguiente** y elige la columna correspondiente. Si contiene el importe completo, activa **Calcular precio unitario (importe ÷ cantidad)**. En el formato «Programa de montos» con inicio en F y término en G, Trazal propone G y ambas opciones. Comprueba que los importes estén sin IVA. Cuando el precio estimado a dos decimales no reproduce el importe, se usan cuatro decimales y se avisa de cualquier diferencia restante. Las fechas, porcentajes y fórmulas del programa no se importan.
+2. Si el valor está debajo del concepto, activa **Valor en la fila siguiente** y elige la columna correspondiente. Si contiene el importe completo, activa **Calcular precio unitario (importe ÷ cantidad)**. En el formato «Programa de montos» con inicio en F y término en G, Trazal propone G y ambas opciones. Comprueba que los importes estén sin IVA. Cuando el precio estimado a dos decimales no reproduce el importe, se usan cuatro decimales y se avisa de cualquier diferencia restante. En este modo manual no se importan fechas ni porcentajes del programa.
 3. Pulsa **Preparar vista previa**. Primero aparecen las filas seleccionadas con errores, después las demás seleccionadas y al final las omitidas. La columna **Fila** conserva el número original de Excel. **Desmarcar filas con errores** omite de una vez todas las filas resaltadas, incluidas todas las apariciones de cada clave repetida. Conserva las filas válidas y las que solo tienen advertencias. Puedes volver a marcar cualquier fila antes de confirmar. Si representan partidas distintas, asígnales claves únicas en una copia del archivo y vuelve a cargarla. Revisa los importes y el subtotal, marca la confirmación y pulsa **Importar selección**. La selección se guarda en una sola transacción sin reemplazar conceptos existentes.
 4. Abre **Programa de obra**, desde una obra o desde el menú lateral. En el menú lateral puedes elegir la obra; en ambos accesos se muestra la tabla de conceptos y su calendario diario, con una columna por cada día del periodo de la obra. La tabla comparte claves, cantidades, unidades y fechas planeadas con Avance real. Selecciona un concepto y distribuye su cantidad entre inicio y término. El reparto es uniforme por días naturales, incluidos fines de semana, con el residuo decimal en el último día. No estima rendimientos ni calendario laboral. Puedes agregar o ajustar cantidades diarias; 0 al editar quita ese día del borrador.
 5. **Fijar programa** se habilita cuando todos los conceptos completan exactamente su cantidad contratada. Requiere confirmar la revisión. Después, cualquier cambio a conceptos, precios, cantidades, importes programados o fechas de la obra pregunta **¿Seguro que deseas editar el programa fijado?** y aclara que no se trata del avance real. Al guardar, **Historial de cambios al programa fijado** conserva usuario, día, hora, detalle y motivo opcional; esos registros no se editan ni se eliminan desde la app. El usuario se toma de Mi perfil y del correo de la cuenta; si faltan ambos, se pide el nombre. Mientras una redistribución quede incompleta, la obra se puede respaldar pero no se sincroniza. Las fechas extremas de la distribución definen el período de la obra; las penalizaciones siguen fuera de la app.
 6. Abre **Avance real**, selecciona concepto y **Registrar avance**. Captura cantidad acumulada o un porcentaje adicional a la fecha, no solo lo ejecutado ese día. El porcentaje adicional se suma al acumulado del corte anterior; la app permite varios cortes por concepto en fechas distintas dentro del periodo de la obra, incluso futuras. Rechaza duplicados, disminuciones y exceso del 100 %. El contrato actual de la API aún puede rechazar avances futuros al sincronizar, hasta que se actualice. Al completar, muestra el aviso del 100 % y deshabilita nueva captura al corte completo.
 7. Cambia la **fecha de corte** para comparar programa y ejecución y revisar el historial del concepto. El ejecutado se valora al precio del presupuesto, sin IVA; no representa pagos ni gastos reales.
 
-Los valores de fórmulas se leen de la última copia guardada por Excel: recalcula y guarda el archivo antes de importar. No se ejecutan macros ni se alteran los originales. Límites de la vista previa: 20 MB, 50 hojas, 10 000 filas por hoja, 256 columnas y un millón de celdas en total. La lectura del libro se realiza fuera del hilo de interfaz. Los precios numéricos conservan hasta cuatro decimales; los textos usan punto decimal y admiten miles agrupados como `1,250.50`. Los identificadores con máscara de ceros simples conservan esos ceros.
+Los valores de fórmulas se leen de la última copia guardada por Excel: recalcula y guarda el archivo antes de importar. No se ejecutan macros ni se alteran los originales. Límites de la vista previa: 20 MB, 50 hojas, 10 000 filas por hoja, 1 200 columnas y un millón de celdas en total. La lectura del libro se realiza fuera del hilo de interfaz. Los precios numéricos conservan hasta cuatro decimales; los textos usan punto decimal y admiten miles agrupados como `1,250.50`. Los identificadores con máscara de ceros simples conservan esos ceros.
 
-Pendientes específicos: correcciones de avances con trazabilidad, versiones de programa autorizadas, importación de la distribución histórica de Excel, calendarios laborales y revisión masiva de cortes. Por ahora cada fecha admite un corte por concepto y los cortes guardados no se editan ni eliminan.
+Pendientes específicos: correcciones de avances con trazabilidad, versiones de programa autorizadas, calendarios laborales y revisión masiva de cortes. Por ahora cada fecha admite un corte por concepto y los cortes guardados no se editan ni eliminan.
 
 Los selectores de fecha comparten un calendario de 332 px, días de 40 px, navegación por mes/año y colores adaptados al tema claro u oscuro. La fecha queda centrada verticalmente, sin entrada de texto libre. Los campos compactos conservan un ancho mínimo para mostrar la fecha completa.
 
@@ -141,7 +174,7 @@ Cada proyecto/UID abre un SQLite independiente, conservando el espacio local ori
 
 1. Probar en el Windows 7 SP1 real, incluyendo exportación PDF/XLSX y restauración. Registrar arquitectura, RAM, escala, rendimiento y errores. La compatibilidad no está certificada por compilar contra .NET 4.8.
 2. Contrastar cifras con el ingeniero y el Excel autorizado; acordar redondeo, indirectos/utilidad y criterio contable de gastos.
-3. Correcciones de avances con historial; ampliar formatos de importación y evaluar importación del programa original.
+3. Correcciones de avances con historial; probar la importación con archivos de más clientes.
 4. Configurar el origen publicado en el escritorio y validar Firebase Auth y lectura/escritura real mediante Worker/Hyperdrive/Neon; medir CPU/costos. Añadir resolución de conflictos y traslado explícito del espacio local a una cuenta.
 5. Firmar el instalador, agregar actualizaciones automáticas y licenciamiento; medir grandes catálogos antes de producción.
 

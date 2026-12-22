@@ -20,6 +20,7 @@ namespace Trazal.Data
     }
     public static class ExcelCatalog
     {
+        private const int MaxColumns=1200;
         public static List<CatalogSheet> Read(string path)
         {
             if(new FileInfo(path).Length>20*1024*1024) throw new ArgumentException("El archivo supera 20 MB. Separa el catálogo en un archivo más pequeño.");
@@ -29,7 +30,8 @@ namespace Trazal.Data
             {
                 do
                 {
-                    if(result.Count>=50 || reader.FieldCount>256 || reader.RowCount>10000) throw new ArgumentException("Esta importación admite 50 hojas, 256 columnas y 10 000 filas por hoja.");
+                    // Un flujo diario de un año usa más de 365 columnas.
+                    if(result.Count>=50 || reader.FieldCount>MaxColumns || reader.RowCount>10000) throw new ArgumentException("Esta importación admite 50 hojas, 1 200 columnas y 10 000 filas por hoja.");
                     var sheet=new CatalogSheet{Name=reader.Name,Width=reader.FieldCount};
                     while(reader.Read())
                     {
@@ -67,6 +69,13 @@ namespace Trazal.Data
             if(!decimal.TryParse(s,NumberStyles.AllowLeadingSign|NumberStyles.AllowDecimalPoint|NumberStyles.AllowThousands,CultureInfo.InvariantCulture,out number)) throw new ArgumentException("Número fuera de rango.");
             return number;
         }
+        /// <summary>Precio con dos decimales si reproduce el importe; si no, con cuatro.</summary>
+        public static decimal UnitPriceFor(decimal quantity, decimal amount)
+        {
+            var rate = amount / quantity;
+            var price = Budget.Round(rate);
+            return Budget.Round(quantity * price) == Budget.Round(amount) ? price : decimal.Round(rate, 4, MidpointRounding.AwayFromZero);
+        }
         public static Concept Parse(CatalogSheet sheet,int row,int[] columns,bool priceNextRow,string workId, bool priceIsTotal = false)
         {
             if(columns.Length!=5 || columns.Any(index=>index<0||index>=sheet.Width) || columns.Distinct().Count()!=5)
@@ -84,10 +93,7 @@ namespace Trazal.Data
                 c.Validate();
                 if (source < 0 || source > c.Quantity * 100000000m)
                     throw new ArgumentException("El importe no corresponde a un precio unitario válido.");
-                var rate = source / c.Quantity;
-                c.UnitPrice = Budget.Round(rate);
-                if (c.Amount != Budget.Round(source))
-                    c.UnitPrice = decimal.Round(rate, 4, MidpointRounding.AwayFromZero);
+                c.UnitPrice = UnitPriceFor(c.Quantity, source);
                 if (source > 0 && c.UnitPrice == 0)
                     throw new ArgumentException("El precio unitario requiere más de cuatro decimales.");
             }

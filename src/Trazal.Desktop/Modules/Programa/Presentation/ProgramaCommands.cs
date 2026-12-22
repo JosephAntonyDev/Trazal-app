@@ -8,7 +8,7 @@ namespace Trazal.Desktop
     public sealed partial class ShellViewModel
     {
         public System.Windows.Input.ICommand ShowPrograma { get; private set; }
-        public bool IsProgramaSection => Page is ProgramViewModel view && !view.IsProgress;
+        public bool IsProgramaSection => Page is ProgramViewModel view && !view.IsProgress || Page is WorkImportViewModel import && import.Target == ImportTarget.Program;
 
         internal void ConfigurePrograma()
         {

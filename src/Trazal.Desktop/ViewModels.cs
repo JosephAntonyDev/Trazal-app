@@ -125,6 +125,7 @@ namespace Trazal.Desktop
         public bool ShowRequiredLegend { get; set; } = true;
         public string SaveLabel { get; set; } = "Guardar";
         public string SecondaryActionLabel { get; set; } = "";
+        public bool SecondaryIsDanger { get; set; } = true;
         public Field PeriodStart => Fields.FirstOrDefault(field => field.Key == "start");
         public Field PeriodEnd => Fields.FirstOrDefault(field => field.Key == "end");
         public ObservableCollection<Field> Fields { get; } = new ObservableCollection<Field>();
@@ -262,11 +263,12 @@ namespace Trazal.Desktop
         public string Count => Items.Count + (Items.Count == 1 ? " obra" : " obras");
         public bool Empty => Items.Count == 0;
         public string EmptyTitle => works.Count == 0 ? "Tu próxima obra empieza aquí." : "No encontramos esa obra.";
-        public string EmptyDescription => works.Count == 0 ? "Crea una obra y construye su presupuesto, concepto por concepto." : "Prueba con otro nombre, alcance o tipo de obra.";
+        public string EmptyDescription => works.Count == 0 ? "Crea una obra y construye su presupuesto concepto por concepto, o impórtala completa desde tus archivos de Excel." : "Prueba con otro nombre, alcance o tipo de obra.";
         public string Total => Mx.Money(works.Sum(w => w.Subtotal));
         public string FilteredTotal => Mx.Money(Items.Sum(i => i.Work.Subtotal));
         public string PortfolioSummary => Items.Count + (Items.Count == 1 ? " obra · " : " obras · ") + FilteredTotal + " sin IVA";
         public ICommand Create => shell.CreateWork;
+        public ICommand Import => shell.ImportWork;
         public HomeViewModel(ShellViewModel shell, List<Work> works, HashSet<string> frozenWorkIds = null)
         {
             this.shell = shell;
@@ -366,7 +368,7 @@ namespace Trazal.Desktop
                 Notify(nameof(IsAccountSection));
             }
         }
-        public bool IsWorksSection => Page is LocalWorkCopyViewModel || Page is HomeViewModel || Page is WorkViewModel || Page is ExpensesViewModel || Page is ImportViewModel;
+        public bool IsWorksSection => Page is LocalWorkCopyViewModel || Page is HomeViewModel || Page is WorkViewModel || Page is ExpensesViewModel || Page is ImportViewModel || Page is WorkImportViewModel import && import.Target == ImportTarget.NewWork;
         public bool IsProfileSection => Page is ProfileViewModel;
         public Editor Dialog { get => dialog; private set { Set(ref dialog, value); Notify(nameof(DialogOpen)); } }
         public bool DialogOpen => Dialog != null;
@@ -407,6 +409,7 @@ namespace Trazal.Desktop
             Backup = new ActionCommand(async _ => await SaveBackup(), _ => !busy);
             ManageBackups = new ActionCommand(_ => OpenBackupOptions(), _ => !busy && !DialogOpen);
             RestoreBackup = new ActionCommand(async _ => await ChooseRestore(), _ => !busy && !DialogOpen);
+            ConfigureImport();
             ConfigureBudget();
             ConfigurePrograma();
             ConfigureAvanceReal();
@@ -479,6 +482,39 @@ namespace Trazal.Desktop
         }
         public void EditWork(Work existing, Action<Work> afterSave = null) => Safe(() => OpenWorkEditor(existing, afterSave));
 
+        internal static void AddWorkFields(Editor e, Work existing)
+        {
+            e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180, placeholder: "Ej. Rehabilitación de pavimentación sector norte");
+            e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
+            e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToFieldDate());
+            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToFieldDate());
+            e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 450 m² de concreto hidráulico y guarniciones", isMultiline: true);
+            e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
+                help: "0 a 100 % · Vacío: IVA pendiente.",
+                max: 8,
+                placeholder: "Ej. 16 (vacío = por definir)",
+                detailHelp: "Si aún no defines la tasa de IVA de esta obra, déjalo vacío y el presupuesto mostrará «IVA pendiente». Escribe 0 si la obra está exenta de IVA.");
+        }
+
+        internal static Work ReadWork(Editor e, Work existing)
+        {
+            if (string.IsNullOrWhiteSpace(e.Value("title")))
+                throw new ArgumentException("Escribe el título de la obra para continuar.");
+            var w = new Work
+            {
+                Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
+                Title = e.Value("title"),
+                Type = e.Value("type"),
+                StartDate = ReadDate(e, "start"),
+                EndDate = ReadDate(e, "end"),
+                Scope = e.Value("scope"),
+                Vat = e.Value("vat") == "" ? (decimal?)null : Parse(e.Value("vat"), "el IVA"),
+                CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
+            };
+            w.Validate();
+            return w;
+        }
+
         private void OpenWorkEditor(Work existing, Action<Work> afterSave)
         {
             var existingConcepts = existing == null ? new List<Concept>() : store.GetConcepts(existing.Id);
@@ -491,35 +527,10 @@ namespace Trazal.Desktop
                 Help = "Título, tipo y rango de fechas son obligatorios. Si ajustas las fechas de la obra, los conceptos y su programa fuera de rango se reacomodan automáticamente." +
                     (existing == null ? "" : " Eliminar proyecto borra solo la copia local y requiere confirmación; las obras sincronizadas o pendientes no se pueden borrar.")
             };
-            e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180, placeholder: "Ej. Rehabilitación de pavimentación sector norte");
-            e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
-            e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToFieldDate());
-            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToFieldDate(),
-                help: minConceptStart.HasValue ? "Conceptos actuales: " + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + "." : "");
-            e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 450 m² de concreto hidráulico y guarniciones", isMultiline: true);
-            e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
-                help: "0 a 100 % · Vacío: IVA pendiente.",
-                max: 8,
-                placeholder: "Ej. 16 (vacío = por definir)",
-                detailHelp: "Si aún no defines la tasa de IVA de esta obra, déjalo vacío y el presupuesto mostrará «IVA pendiente». Escribe 0 si la obra está exenta de IVA.");
-            Func<Work> read = () =>
-            {
-                if (string.IsNullOrWhiteSpace(e.Value("title")))
-                    throw new ArgumentException("Escribe el título de la obra para continuar.");
-                var w = new Work
-                {
-                    Id = existing?.Id ?? Guid.NewGuid().ToString("N"),
-                    Title = e.Value("title"),
-                    Type = e.Value("type"),
-                    StartDate = ReadDate(e, "start"),
-                    EndDate = ReadDate(e, "end"),
-                    Scope = e.Value("scope"),
-                    Vat = e.Value("vat") == "" ? (decimal?)null : Parse(e.Value("vat"), "el IVA"),
-                    CreatedAt = existing?.CreatedAt ?? DateTime.UtcNow
-                };
-                w.Validate();
-                return w;
-            };
+            AddWorkFields(e, existing);
+            if (minConceptStart.HasValue)
+                e.PeriodEnd.Help = "Conceptos actuales: " + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + ".";
+            Func<Work> read = () => ReadWork(e, existing);
             e.Configure(() => read(), () =>
             {
                 var w = read();
@@ -541,6 +552,12 @@ namespace Trazal.Desktop
             {
                 e.SecondaryActionLabel = "Eliminar proyecto";
                 e.SecondaryAction = new ActionCommand(_ => DeleteWork(existing));
+            }
+            else
+            {
+                e.SecondaryActionLabel = "Importar desde Excel";
+                e.SecondaryIsDanger = false;
+                e.SecondaryAction = new ActionCommand(_ => { Dialog = null; OpenWorkImport(); });
             }
             Dialog = e;
         }

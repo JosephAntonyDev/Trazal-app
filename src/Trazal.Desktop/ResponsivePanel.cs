@@ -20,6 +20,7 @@ namespace Trazal.Desktop
             if (page is WorkViewModel) minHeight = narrow ? 780d : 620d;
             else if (page is BudgetViewModel) minHeight = narrow ? 740d : 580d;
             else if (page is ImportViewModel) minHeight = narrow ? 900d : 760d;
+            else if (page is WorkImportViewModel) minHeight = narrow ? 560d : 480d;
             else if (page is SyncViewModel) minHeight = narrow ? 600d : 480d;
             else return double.NaN;
 
@@ -75,6 +76,7 @@ namespace Trazal.Desktop
             return page is WorkViewModel
                 || page is BudgetViewModel
                 || page is ImportViewModel
+                || page is WorkImportViewModel
                 || page is SyncViewModel;
         }
 

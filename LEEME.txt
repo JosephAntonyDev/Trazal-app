@@ -1,4 +1,4 @@
-TRAZAL — VISTA PREVIA 0.7.1
+TRAZAL — VISTA PREVIA 0.8.0
 
 Si usaste el instalador, abre Trazal desde el menú Inicio o el escritorio. Para quitarlo, usa Configuración o Panel de control > Programas: tus obras se conservan.
 Si recibiste el ZIP portable, extrae la carpeta completa y abre Trazal.exe. Conserva las DLL y las carpetas x86/x64 junto al ejecutable.
@@ -9,15 +9,16 @@ Incluye: obras, búsqueda, presupuesto manual o importado de XLS/XLSX, IVA, perf
 Próximos hitos: validación de Firebase real, conexión a la nube, resolución de conflictos, correcciones auditables de avances y firma digital.
 
 FLUJO DE PRUEBA
-1. Entra a una obra y elige Importar Excel. Selecciona hoja, filas y columnas. Si el precio está debajo del concepto, activa Precio en la fila siguiente.
-2. Prepara la vista previa, revisa filas, cantidades, precios y subtotal. Confirma la selección e importa. Las filas sin clave empiezan desmarcadas.
+1. Para traer una obra antigua: Mis obras > Importar desde Excel. Elige juntos el programa, el avance real, el flujo de efectivo y la Curva S. Revisa los avisos y pulsa Crear obra.
+2. Para traer solo conceptos: entra a una obra y elige Importar Excel. Trazal los detecta; impórtalos todos o elige cuáles. Ajustar importación permite indicar hoja, filas y columnas a mano.
 3. En Programa de obra, selecciona cada concepto y distribuye fechas o captura cantidades por día. El reparto entre fechas incluye fines de semana; ajústalo según el programa real.
 4. Cuando todos completen la cantidad contratada, fija el programa. Después se puede editar solo si lo confirmas, y cada cambio queda en el historial.
 5. En Avance real, registra cantidad o porcentaje acumulado a una fecha. No admite más de 100 %, fechas futuras ni dos cortes del mismo concepto y fecha.
 6. Consulta otras fechas de corte para comparar programa y ejecución.
 
 Recalcula y guarda el Excel antes de importar: Trazal lee valores guardados, no recalcula fórmulas. Los originales no se modifican.
-El programa existente del Excel no se importa todavía; prepara y revisa la distribución dentro de Trazal.
+El programa del Excel se importa si tiene columnas por día, semana o mes. La Curva S solo se compara; no se importa.
+Los cobros y gastos entran sin IVA agregado. Si alguno lo incluye, edítalo después en Flujo de efectivo.
 Los cortes guardados no se corrigen ni eliminan en esta versión. Usa datos de prueba.
 La migración a esquema v4 crea una copia previa de bases v1/v2/v3. Continúa con esta versión; las anteriores no pueden abrir el esquema nuevo.
 

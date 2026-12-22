@@ -16,12 +16,14 @@ namespace Trazal.Data
         public bool IsFrozen(string workId)
         { using(var db=Open()) return IsFrozen(db, null, workId); }
 
-        public void ImportConcepts(string workId, IList<Concept> concepts, ProgramEdit edit = null)
+        public void ImportConcepts(string workId, IList<Concept> concepts, ProgramEdit edit = null, IList<PlannedDay> days = null, IList<PlannedAmount> amounts = null)
         {
             if(concepts.Count==0) throw new ArgumentException("Selecciona al menos un concepto.");
             foreach(var c in concepts) { c.Validate(); if(c.WorkId!=workId) throw new ArgumentException("El concepto pertenece a otra obra."); }
             if(concepts.Select(c=>c.Code.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=concepts.Count)
                 throw new ArgumentException("Hay claves repetidas en la selección.");
+            var planned=(days??new PlannedDay[0]).ToLookup(d=>d.ConceptId); var money=(amounts??new PlannedAmount[0]).ToLookup(a=>a.ConceptId);
+            foreach(var c in concepts) { Scheduling.ValidateDays(c,planned[c.Id].ToList(),false); Scheduling.ValidateAmounts(c,money[c.Id].ToList(),false); }
             using(var db=Open()) using(var tx=db.BeginTransaction())
             {
                 var work=ReadWork(db,tx,workId);
@@ -37,6 +39,9 @@ namespace Trazal.Data
                             throw new ArgumentException("La clave " + c.Code + " ya existe. No se importó ninguna fila.");
                     }
                 InsertConcepts(db,tx,workId,concepts.Select(Trimmed));
+                InsertDays(db,tx,concepts.SelectMany(c=>planned[c.Id]));
+                InsertAmounts(db,tx,concepts.SelectMany(c=>money[c.Id]));
+                if(money.Count>0) MarkFinancial(db,tx,workId);
                 RecordProgramChange(db, tx, workId, edit, "Catálogo importado", concepts.Count + (concepts.Count == 1 ? " concepto: " : " conceptos: ") + string.Join(", ", concepts.Select(c => c.Code.Trim())));
                 tx.Commit();
             }

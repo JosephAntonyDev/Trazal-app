@@ -204,6 +204,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public string CompletedConceptsDisplay => completedConcepts + " de " + ConceptRows.Count;
 
         public ICommand CaptureCommand { get; }
+        public ICommand ImportCommand { get; }
         public ICommand EditWorkCommand { get; }
         public ICommand ProgramCommand { get; }
         public ICommand BudgetCommand { get; }
@@ -221,6 +222,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
             cutDate = (initialCut ?? DateTime.Today).Date;
 
             CaptureCommand = new ActionCommand(_ => shell.CaptureAvance(this, null), _ => IsFrozen && completedConcepts < ConceptRows.Count);
+            ImportCommand = new ActionCommand(_ => shell.OpenDataImport(selectedWork, ImportTarget.Progress), _ => selectedWork != null && IsFrozen);
             EditWorkCommand = new ActionCommand(_ => { if (selectedWork != null) shell.EditWork(selectedWork); }, _ => selectedWork != null);
             ProgramCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenProgram(selectedWork, false, null, CutDate); }, _ => selectedWork != null);
             BudgetCommand = new ActionCommand(_ => { if (selectedWork != null) shell.OpenWork(selectedWork); }, _ => selectedWork != null);

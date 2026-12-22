@@ -12,7 +12,7 @@ namespace Trazal.Desktop
     public sealed partial class ShellViewModel
     {
         public ICommand ShowAvanceReal { get; private set; }
-        public bool IsAvanceRealSection => Page is AvanceRealViewModel || Page is ProgramViewModel view && view.IsProgress;
+        public bool IsAvanceRealSection => Page is AvanceRealViewModel || Page is ProgramViewModel view && view.IsProgress || Page is WorkImportViewModel import && import.Target == ImportTarget.Progress;
 
         internal void ConfigureAvanceReal()
         {

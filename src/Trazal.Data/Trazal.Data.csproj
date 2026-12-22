@@ -24,6 +24,11 @@
     <Compile Include="WorkData.cs" />
     <Compile Include="ProgramHistory.cs" />
     <Compile Include="ExcelCatalog.cs" />
+    <Compile Include="ExcelReading.cs" />
+    <Compile Include="ExcelConcepts.cs" />
+    <Compile Include="ExcelMovements.cs" />
+    <Compile Include="ExcelWork.cs" />
+    <Compile Include="WorkImport.cs" />
     <Compile Include="Restore.cs" />
     <Compile Include="LocalWorkCopy.cs" />
     <Compile Include="WorkReport.cs" />

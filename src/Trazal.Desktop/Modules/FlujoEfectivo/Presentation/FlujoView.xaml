@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="clr-namespace:Trazal.Desktop">
   <StackPanel Margin="32,22,32,32">
-    <vm:AdaptiveBar MinimumPrimaryWidth="280" Gap="16" RowGap="10" Margin="0,0,0,14">
+    <vm:AdaptiveBar MinimumPrimaryWidth="470" Gap="16" RowGap="10" Margin="0,0,0,14">
       <StackPanel>
         <TextBlock Text="CONTROL FINANCIERO Y OPERATIVO AL CORTE" Foreground="{DynamicResource Muted}" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,4"/>
         <WrapPanel>
@@ -14,6 +14,7 @@
       </StackPanel>
       <WrapPanel VerticalAlignment="Center">
         <Button Content="Filtrar por rubro" Command="{Binding ExpensesCommand}" Margin="0,2,10,2" AutomationProperties.Name="Filtrar gastos por rubro"/>
+        <Button Content="Importar Excel" Command="{Binding ImportCommand}" Margin="0,2,10,2" AutomationProperties.Name="Importar cobros y gastos desde Excel"/>
         <Button Content="Registrar ingreso" Command="{Binding AddIncome}" Margin="0,2,10,2" AutomationProperties.Name="Registrar ingreso"/>
         <Button Style="{StaticResource Primary}" Command="{Binding AddExpense}" Margin="0,2,0,2" AutomationProperties.Name="Registrar gasto">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">

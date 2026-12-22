@@ -315,6 +315,7 @@ namespace Trazal.Desktop
         public ICommand Day { get; }
         public ICommand EditDay { get; }
         public ICommand Freeze { get; }
+        public ICommand ImportCommand { get; }
         public ICommand Record { get; }
 
         public ProgramViewModel(ShellViewModel shell, LocalStore store, Work work, bool actual, string selectedId = null, DateTime? cutDate = null, bool allowWorkSelection = false)
@@ -343,6 +344,7 @@ namespace Trazal.Desktop
             Day = new ActionCommand(_ => shell.EditPlanDay(this, null), _ => Editable && Selected != null);
             EditDay = new ActionCommand(day => shell.EditPlanDay(this, (PlannedDay)day), _ => Editable && Selected != null);
             Freeze = new ActionCommand(_ => shell.ApproveProgram(this), _ => !Frozen && Rows.Count > 0 && completeRows == Rows.Count);
+            ImportCommand = new ActionCommand(_ => shell.OpenDataImport(Work, ImportTarget.Program), _ => CanFreeze && Rows.Count > 0);
             Record = new ActionCommand(_ => shell.RecordProgress(this), _ => Frozen && Selected != null && Cut.HasValue && Selected.Actual < Selected.Quantity);
 
             Reload();

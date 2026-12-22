@@ -7,7 +7,7 @@ namespace Trazal.Desktop
     public sealed partial class ShellViewModel
     {
         public ICommand ShowFlujoEfectivo { get; private set; }
-        public bool IsFlujoRealSection => Page is FlujoViewModel;
+        public bool IsFlujoRealSection => Page is FlujoViewModel || Page is WorkImportViewModel import && import.Target == ImportTarget.Cash;
 
         internal void ConfigureFlujoEfectivo()
         {

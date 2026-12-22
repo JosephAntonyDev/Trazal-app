@@ -174,6 +174,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
         public bool HasMultipleWorks => works.Count > 1;
         public bool HasSingleWork => selectedWork != null && works.Count <= 1;
         public ICommand ExpensesCommand { get; }
+        public ICommand ImportCommand { get; }
 
         public FlujoViewModel(ShellViewModel shell, LocalStore store, Work initialWork = null)
         {
@@ -187,6 +188,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             UsePeriodCollectedSales = new ActionCommand(_ => Sales = (Period?.CollectedBase ?? 0m).ToString("0.00", CultureInfo.InvariantCulture), _ => Period != null);
             UseAccumulatedCollectedSales = new ActionCommand(_ => Sales = (Accumulated?.CollectedBase ?? 0m).ToString("0.00", CultureInfo.InvariantCulture), _ => Accumulated != null);
             UseEarnedValueSales = new ActionCommand(_ => Sales = earnedValueAtCut.ToString("0.00", CultureInfo.InvariantCulture), _ => selectedWork != null);
+            ImportCommand = new ActionCommand(_ => shell.OpenDataImport(selectedWork, ImportTarget.Cash), _ => selectedWork != null);
             ExpensesCommand = new ActionCommand(_ =>
             {
                 if (selectedWork != null) shell.OpenExpenses(selectedWork);
