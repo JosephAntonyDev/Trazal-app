@@ -9,7 +9,7 @@
         <TextBlock Text="{Binding ScopeHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,0,0,3"/>
         <WrapPanel>
           <TextBlock Text="Avance real" Style="{StaticResource Heading}" VerticalAlignment="Center" Margin="0"/>
-          <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center"
+          <Button Style="{StaticResource Help}" Click="Help_Click" VerticalAlignment="Center" AutomationProperties.Name="Ayuda de avance real"
                   ToolTip="Captura el avance medido de la obra a la fecha de corte. Los cortes son acumulados por fecha y se comparan con el programa fijado."/>
         </WrapPanel>
       </StackPanel>
@@ -103,7 +103,7 @@
         <Border Background="{DynamicResource Tint}" Padding="18,12">
           <WrapPanel VerticalAlignment="Center">
             <TextBlock Text="Avance acumulado por concepto" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" VerticalAlignment="Center"
+            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" VerticalAlignment="Center" AutomationProperties.Name="Ayuda de los avances por concepto"
                     ToolTip="Muestra la cantidad ejecutada acumulada a la fecha de corte, el porcentaje de avance físico y el valor ejecutado a precio unitario sin IVA."/>
           </WrapPanel>
         </Border>

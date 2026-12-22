@@ -171,7 +171,20 @@
             </vm:AdaptiveBar>
 
             <vm:SplitPanel PrimaryRatio="0.73" Breakpoint="800" Gap="16" StretchHeight="True">
-              <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="305" VerticalAlignment="Center" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
+              <Grid>
+                <vm:CurveChart Snapshot="{Binding Snapshot}" Ink="{DynamicResource Muted}" ShowPlanned="{Binding HasProgram}" ShowEarned="{Binding HasEarnedComparison}" ShowSpent="{Binding HasExpenses}" Height="305" Visibility="{Binding HasSeries,Converter={StaticResource BoolVisibility}}" VerticalAlignment="Center" AutomationProperties.Name="Curva S diaria con las series disponibles de programa, avance real y gastos al corte."/>
+                <StackPanel MinHeight="260" MaxWidth="470" Margin="16,24" VerticalAlignment="Center" Visibility="{Binding NoSeries,Converter={StaticResource BoolVisibility}}">
+                  <Border Width="56" Height="56" CornerRadius="14" Background="{DynamicResource AccentSoft}" HorizontalAlignment="Center" Margin="0,0,0,16">
+                    <Path Data="M 1,1 L 1,23 L 25,23 M 5,19 C 13,18 13,6 24,4" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <TextBlock Text="{Binding EmptyTitle}" FontSize="20" FontWeight="SemiBold" TextAlignment="Center"/>
+                  <TextBlock Text="{Binding EmptyText}" Foreground="{DynamicResource Muted}" FontSize="15" TextAlignment="Center" Margin="0,8,0,18"/>
+                  <WrapPanel HorizontalAlignment="Center" Visibility="{Binding HasWork,Converter={StaticResource BoolVisibility}}">
+                    <Button Content="Ir al programa" Command="{Binding Program}" Style="{StaticResource Primary}" Margin="6,2"/>
+                    <Button Content="Registrar gastos" Command="{Binding Expenses}" Margin="6,2"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Grid>
 
               <Border Background="{DynamicResource Tint}" CornerRadius="8" Padding="14,12" VerticalAlignment="Center">
                 <vm:ResponsivePanel ColumnsLimit="3" MinimumItemWidth="150" Gap="12">
@@ -203,7 +216,7 @@
               </Border>
             </vm:SplitPanel>
 
-            <TextBlock Text="{Binding SeriesGuidance}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <TextBlock Text="{Binding SeriesGuidance}" Visibility="{Binding HasSeries,Converter={StaticResource BoolVisibility}}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" Margin="0,8,0,0"/>
           </StackPanel>
         </Border>
 
@@ -343,13 +356,7 @@
           <TextBlock DockPanel.Dock="Right" Text="{Binding CounterText}" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" Margin="10,0,0,0" Visibility="{Binding HasCounter,Converter={StaticResource BoolVisibility}}" />
           <WrapPanel>
             <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
-            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" Visibility="{Binding HasDetailHelp,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}">
-              <Button.ToolTip>
-                <ToolTip>
-                  <TextBlock Text="{Binding DetailHelp}" />
-                </ToolTip>
-              </Button.ToolTip>
-            </Button>
+            <Button Style="{StaticResource FieldHelp}" Click="Help_Click" Visibility="{Binding HasDetailHelp,Converter={StaticResource BoolVisibility}}" ToolTip="{Binding DetailHelp}" AutomationProperties.Name="{Binding Label,StringFormat=Ayuda de {0}}" />
           </WrapPanel>
         </DockPanel>
         <Grid>
@@ -381,7 +388,7 @@
           <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Value,UpdateSourceTrigger=PropertyChanged}" Visibility="{Binding IsChoice,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" />
           <DatePicker SelectedDate="{Binding DateValue,Mode=TwoWay,UpdateSourceTrigger=PropertyChanged}" vm:FormInput.PeriodStart="{Binding DataContext.PeriodStart.DateValue,RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                       vm:FormInput.PeriodEnd="{Binding DataContext.PeriodEnd.DateValue,RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                      DisplayDateStart="{Binding DateMinimum}" DisplayDateEnd="{Binding DateMaximum}" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" ToolTip="Toca el campo para elegir una fecha." />
+                      DisplayDateStart="{Binding FirstDate,Mode=OneWay}" DisplayDateEnd="{Binding DateMaximum,Mode=OneWay}" Visibility="{Binding IsDate,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="{Binding Label}" ToolTip="Toca el campo para elegir una fecha." />
           <TextBlock Text="{Binding Placeholder}" Foreground="{DynamicResource Muted}" Opacity="0.72" Margin="13,0,36,0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Focusable="False">
             <TextBlock.Style>
               <Style TargetType="TextBlock">
@@ -1187,13 +1194,7 @@
                 </DockPanel>
                 <WrapPanel Margin="0,10,0,10">
                   <TextBlock Text="{Binding Title}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" />
-                  <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del formulario">
-                    <Button.ToolTip>
-                      <ToolTip>
-                        <TextBlock Text="{Binding Help}" />
-                      </ToolTip>
-                    </Button.ToolTip>
-                  </Button>
+                  <Button Style="{StaticResource Help}" Click="Help_Click" ToolTip="{Binding Help}" AutomationProperties.Name="Ayuda del formulario" />
                 </WrapPanel>
               </StackPanel>
               <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

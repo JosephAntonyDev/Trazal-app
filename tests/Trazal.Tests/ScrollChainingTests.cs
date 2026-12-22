@@ -24,6 +24,7 @@ namespace Trazal.Tests
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Trazal;component/DateControls.xaml", UriKind.Relative) });
             }
             ScrollChaining.Register();
+            CalendarLimits.Register();
         }
 
         private static void SimulateMouseWheel(UIElement target, int delta)

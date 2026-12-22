@@ -60,9 +60,26 @@ namespace Trazal.Desktop
         private bool isVisible = true;
         public bool IsVisible { get => isVisible; set => Set(ref isVisible, value); }
         private DateTime? dateMinimum;
-        public DateTime? DateMinimum { get => dateMinimum; set => Set(ref dateMinimum, value?.Date); }
+        public DateTime? DateMinimum { get => dateMinimum; set { if (Set(ref dateMinimum, value?.Date)) NotifyFirstDate(); } }
         private DateTime? dateMaximum;
         public DateTime? DateMaximum { get => dateMaximum; set => Set(ref dateMaximum, value?.Date); }
+        /// <summary>A qué periodo pertenecen los límites y cómo ampliarlo; se usa para explicar un día no disponible.</summary>
+        public string DateScope { get; set; } = "";
+        public string DateScopeHint { get; set; } = "";
+        /// <summary>Inicio del mismo periodo: esta fecha no puede quedar antes.</summary>
+        internal Field StartField { get; set; }
+        public DateTime? FirstDate => StartField?.DateValue > (DateMinimum ?? DateTime.MinValue) ? StartField.DateValue : DateMinimum;
+        internal void NotifyFirstDate() => Notify(nameof(FirstDate));
+        public string ExplainDate(DateTime day)
+        {
+            var insideLimits = !(day < DateMinimum) && !(day > DateMaximum);
+            if (insideLimits && day < StartField?.DateValue)
+                return "El término no puede ser antes del inicio (" + StartField.DateValue.Value.ToString("dd/MM/yyyy") + ").";
+            if (DateScope.Length > 0 && DateMinimum.HasValue && DateMaximum.HasValue)
+                return "El " + day.ToString("dd/MM/yyyy") + " está fuera del periodo " + DateScope + " (" + DateMinimum.Value.ToString("dd/MM/yyyy") + " – " + DateMaximum.Value.ToString("dd/MM/yyyy") + ")."
+                    + (DateScopeHint.Length > 0 ? " " + DateScopeHint : "");
+            return "El " + day.ToString("dd/MM/yyyy") + " no se puede elegir. " + CalendarLimits.Available(FirstDate, DateMaximum) + ".";
+        }
         public DateTime? DateValue
         {
             get { DateTime date; return DateTime.TryParseExact(Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) ? date : (DateTime?)null; }
@@ -128,8 +145,41 @@ namespace Trazal.Desktop
         public void SetServerError(string message) { serverError = message ?? ""; Error = serverError; }
         public void RefreshValidation() => refreshValidation?.Invoke();
         public string Value(string key) => Fields.Single(f => f.Key == key).Value.Trim();
+        private bool settingPeriod;
+        /// <summary>Cambia ambas fechas a la vez, por ejemplo al elegir otra obra.</summary>
+        public void SetPeriod(DateTime start, DateTime end)
+        {
+            settingPeriod = true;
+            try { PeriodStart.DateValue = start; PeriodEnd.DateValue = end; }
+            finally { settingPeriod = false; }
+            PeriodEnd.NotifyFirstDate();
+        }
+        // El término nunca queda antes del inicio: si el inicio lo rebasa, se mueve conservando la duración.
+        private void LinkPeriod()
+        {
+            Field start = PeriodStart, end = PeriodEnd;
+            if (start == null || end == null) return;
+            end.StartField = start;
+            var previous = start.DateValue;
+            start.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName != nameof(Field.DateValue)) return;
+                var first = start.DateValue;
+                var last = end.DateValue;
+                if (!settingPeriod && last < first)
+                {
+                    var moved = previous <= last ? first.Value + (last.Value - previous.Value) : first.Value;
+                    if (moved > end.DateMaximum && end.DateMaximum >= first) moved = end.DateMaximum.Value;
+                    end.DateValue = moved;
+                    Toast.Show("El término se movió al " + moved.ToString("dd/MM/yyyy") + " para que no quede antes del inicio. Puedes cambiarlo.");
+                }
+                previous = first;
+                end.NotifyFirstDate();
+            };
+        }
         public void Configure(Action validate, Action save, Action cancel, bool editing)
         {
+            LinkPeriod();
             var original = Fields.Select(f => f.IsVisible ? f.ComparableValue : "").ToArray();
             Func<bool> isUnchanged = () => editing && Fields.Select(f => f.IsVisible ? f.ComparableValue : "").SequenceEqual(original);
             var canSave = false;
@@ -578,8 +628,12 @@ namespace Trazal.Desktop
                 placeholder: "Ej. 250.00",
                 detailHelp: "Captura el precio unitario antes de IVA usando punto decimal (hasta 4 decimales). El importe del concepto (Cantidad × Precio) se redondea a centavos.");
             var startField = e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? targetWork.StartDate).ToFieldDate());
-            var endField = e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? targetWork.EndDate).ToFieldDate(),
-                help: "Periodo de la obra: " + targetWork.StartDate.ToString("dd/MM/yyyy") + " – " + targetWork.EndDate.ToString("dd/MM/yyyy") + ".");
+            var endField = e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? targetWork.EndDate).ToFieldDate());
+            foreach (var field in new[] { startField, endField })
+            {
+                field.DateScope = "de la obra";
+                field.DateScopeHint = "Para usar más días, amplía sus fechas en «Editar obra».";
+            }
 
             Action<Work> applyWorkBounds = w =>
             {
@@ -587,7 +641,9 @@ namespace Trazal.Desktop
                 startField.DateMaximum = w.EndDate;
                 endField.DateMinimum = w.StartDate;
                 endField.DateMaximum = w.EndDate;
-                endField.Help = "Periodo de la obra: " + w.StartDate.ToString("dd/MM/yyyy") + " – " + w.EndDate.ToString("dd/MM/yyyy") + ".";
+                endField.Help = w.StartDate.Date == w.EndDate.Date
+                    ? "La obra dura un solo día (" + w.StartDate.ToString("dd/MM/yyyy") + "). Para usar más días, amplía sus fechas en «Editar obra»."
+                    : "Periodo de la obra: " + w.StartDate.ToString("dd/MM/yyyy") + " – " + w.EndDate.ToString("dd/MM/yyyy") + ".";
             };
             applyWorkBounds(targetWork);
 
@@ -605,8 +661,7 @@ namespace Trazal.Desktop
                     if (args.PropertyName != nameof(Field.Value)) return;
                     var w = getWork();
                     applyWorkBounds(w);
-                    startField.Value = w.StartDate.ToFieldDate();
-                    endField.Value = w.EndDate.ToFieldDate();
+                    e.SetPeriod(w.StartDate, w.EndDate);
                 };
             }
 

@@ -51,6 +51,13 @@ namespace Trazal.Desktop
         public bool HasEarnedComparison => HasProgram && HasProgress;
         public bool HasCostComparison => HasEarnedComparison && HasExpenses;
 
+        public bool HasSeries => HasProgram || HasExpenses;
+        public bool NoSeries => !HasSeries;
+        public string EmptyTitle => HasWork ? "Aún no hay datos para la gráfica" : "Selecciona una obra";
+        public string EmptyText => !HasWork ? "Elige una obra para ver su Curva S."
+            : !Cut.HasValue ? "Elige una fecha de corte para ver su Curva S."
+            : "La Curva S compara lo programado, lo ejecutado y lo gastado. Fija el programa para ver la primera curva; los avances y gastos se agregan conforme los registres.";
+
         public string Planned => Snapshot == null ? "—" : Mx.Money(Snapshot.Planned);
         public string Earned => Snapshot == null ? "—" : Mx.Money(Snapshot.Earned);
         public string Spent => Snapshot == null ? "—" : Mx.Money(Snapshot.Spent);
@@ -198,7 +205,7 @@ namespace Trazal.Desktop
             }
             foreach (var name in new[]
             {
-                "Snapshot", "HasProgram", "HasProgress", "HasExpenses", "HasEarnedComparison", "HasCostComparison",
+                "Snapshot", "HasProgram", "HasProgress", "HasExpenses", "HasSeries", "NoSeries", "EmptyTitle", "EmptyText", "HasEarnedComparison", "HasCostComparison",
                 "Planned", "Earned", "Spent", "PlannedDisplay", "PlannedNote", "EarnedDisplay", "EarnedNote", "SpentDisplay", "SpentNote",
                 "Spi", "Cpi", "SpiBadge", "SpiAlert", "SpiPositive", "CpiBadge", "CpiAlert", "CpiPositive",
                 "ScheduleVariance", "CostVariance",

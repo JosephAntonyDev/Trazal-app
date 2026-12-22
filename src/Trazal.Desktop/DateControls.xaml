@@ -20,10 +20,11 @@
     <Style.Triggers>
       <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Hover}"/></Trigger>
       <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
-      <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Opacity" Value="1"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Opacity" Value="0.38"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
     </Style.Triggers>
   </Style>
   <local:CalendarRangeConverter x:Key="InPeriod"/>
+  <local:CalendarNoteConverter x:Key="CalendarNote"/>
   <Style x:Key="CalendarDay" TargetType="CalendarDayButton" BasedOn="{StaticResource CalendarCell}">
     <Setter Property="Tag">
       <Setter.Value>
@@ -49,6 +50,14 @@
       </Trigger>
       <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource Yellow}"/><Setter Property="Foreground" Value="#30342B"/><Setter Property="Opacity" Value="1"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
       <Trigger Property="IsBlackedOut" Value="True"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="Opacity" Value="1"/><Setter Property="Cursor" Value="Arrow"/></Trigger>
+      <!-- Fuera de rango. Va al final: WPF no limpia el estado anterior de estos botones (seleccionado, hoy). -->
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="Opacity" Value="0.38"/>
+      </Trigger>
     </Style.Triggers>
   </Style>
   <Style x:Key="CalendarPeriod" TargetType="CalendarButton" BasedOn="{StaticResource CalendarCell}">
@@ -86,6 +95,17 @@
               <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
             </Grid>
           </Grid>
+          <TextBlock Foreground="{DynamicResource Muted}" FontSize="14" TextAlignment="Center" Margin="0,10,0,0">
+            <TextBlock.Text>
+              <MultiBinding Converter="{StaticResource CalendarNote}">
+                <Binding Path="DisplayDateStart" RelativeSource="{RelativeSource AncestorType=Calendar}"/>
+                <Binding Path="DisplayDateEnd" RelativeSource="{RelativeSource AncestorType=Calendar}"/>
+              </MultiBinding>
+            </TextBlock.Text>
+            <TextBlock.Style>
+              <Style TargetType="TextBlock"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style>
+            </TextBlock.Style>
+          </TextBlock>
         </StackPanel>
       </Border>
       <ControlTemplate.Triggers>

@@ -22,6 +22,7 @@ namespace Trazal.Desktop
             AppErrors.Attach(this, folder);
             PrepareRuntime(folder);
             ScrollChaining.Register();
+            CalendarLimits.Register();
             Thread.CurrentThread.CurrentCulture = Mx.Culture;
             Thread.CurrentThread.CurrentUICulture = Mx.Culture;
             // También los hilos de respaldo, reportes y sincronización.

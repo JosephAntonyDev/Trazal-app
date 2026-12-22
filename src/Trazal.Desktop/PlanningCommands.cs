@@ -16,6 +16,13 @@ namespace Trazal.Desktop
             if(!DateTime.TryParseExact(e.Value(key),"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date))throw new ArgumentException("Selecciona una fecha válida.");
             return date;
         }
+        private static void LimitToConcept(Field field, Concept c)
+        {
+            field.DateMinimum = c.PlannedStartDate;
+            field.DateMaximum = c.PlannedEndDate;
+            field.DateScope = "del concepto";
+            field.DateScopeHint = "Para usar más días, amplía sus fechas en «Editar concepto».";
+        }
         private void ReloadProgram(ProgramViewModel view,string message,DateTime? cut=null)
         {
             Dialog = null;
@@ -38,7 +45,7 @@ namespace Trazal.Desktop
             e.Add("start", "Inicio *", (view.Days.FirstOrDefault()?.Date ?? c.PlannedStartDate).ToFieldDate());
             e.Add("end", "Término *", (view.Days.LastOrDefault()?.Date ?? c.PlannedEndDate).ToFieldDate(),
                 help: "Rango del concepto: " + c.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + c.PlannedEndDate.ToString("dd/MM/yyyy") + ".");
-            foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
+            foreach (var field in e.Fields) LimitToConcept(field, c);
             Func<System.Collections.Generic.List<PlannedDay>> read = () => Scheduling.Distribute(c, ReadDate(e, "start"), ReadDate(e, "end"));
             e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read(), edit); ReloadProgram(view, edit == null ? "Distribución guardada como borrador." : "Programa fijado actualizado. El cambio quedó en el historial."); }, () => Dialog = null, false);
             Dialog = e;
@@ -67,7 +74,7 @@ namespace Trazal.Desktop
             };
             var start = e.Add("start", single ? "Fecha *" : "Inicio *", c.PlannedStartDate.ToFieldDate());
             if (!single) e.Add("end", "Término *", c.PlannedEndDate.ToFieldDate());
-            foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
+            foreach (var field in e.Fields) LimitToConcept(field, c);
             Field syncPhysicalField = null;
             if (single)
             {
@@ -116,8 +123,7 @@ namespace Trazal.Desktop
                     : "El importe sustituye el del día indicado. Usa cero para quitarlo. Sin asignaciones se vuelve al cálculo por cantidad."
             };
             var date = e.Add("date", "Fecha *", c.PlannedStartDate.ToFieldDate());
-            date.DateMinimum = c.PlannedStartDate;
-            date.DateMaximum = c.PlannedEndDate;
+            LimitToConcept(date, c);
             var field = e.Add("amount", "Importe sin IVA *", max: 22);
             var current = view.Independent;
             Func<System.Collections.Generic.List<PlannedAmount>> read = () =>
@@ -159,8 +165,7 @@ namespace Trazal.Desktop
             var defaultDate = existing?.Date ?? (DateTime.Today < c.PlannedStartDate ? c.PlannedStartDate : DateTime.Today > c.PlannedEndDate ? c.PlannedEndDate : DateTime.Today);
             var dateField = e.Add("date", "Fecha *", defaultDate.ToFieldDate(),
                 help: "Rango del concepto: " + c.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + c.PlannedEndDate.ToString("dd/MM/yyyy") + ".");
-            dateField.DateMinimum = c.PlannedStartDate;
-            dateField.DateMaximum = c.PlannedEndDate;
+            LimitToConcept(dateField, c);
             e.Add("quantity", "Cantidad del día (" + c.Unit + ") *",
                 existing?.Quantity.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
                 help: existing != null

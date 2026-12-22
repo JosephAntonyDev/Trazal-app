@@ -33,17 +33,9 @@ namespace Trazal.Desktop
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc); dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-            if (Snapshot == null || Snapshot.Points == null || Snapshot.Points.Count == 0)
-            {
-                Label(dc, "Selecciona una obra para ver su Curva S.", 16, 20);
-                return;
-            }
-            if (ActualWidth < 200) return;
-            if (!ShowPlanned && !ShowEarned && !ShowSpent)
-            {
-                Label(dc, "Aún no hay series disponibles al corte seleccionado.", 16, 20);
-                return;
-            }
+            // Sin series, la pantalla muestra qué falta en lugar de la gráfica.
+            if (Snapshot == null || Snapshot.Points == null || Snapshot.Points.Count == 0 || ActualWidth < 200) return;
+            if (!ShowPlanned && !ShowEarned && !ShowSpent) return;
             Max = Math.Max(1m, Snapshot.Points.Max(p => Math.Max(
                 ShowPlanned ? p.Planned : 0,
                 Math.Max(ShowEarned ? p.Earned ?? 0 : 0, ShowSpent ? p.Spent ?? 0 : 0))) * 1.1m);
