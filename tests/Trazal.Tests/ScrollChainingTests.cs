@@ -343,6 +343,25 @@ namespace Trazal.Tests
                     throw new Exception("El TextBox multilínea bloqueó el scroll padre tras alcanzar su límite inferior.");
             });
 
+            Check("Un aviso se conserva al terminar la acción y se quita al cambiar después de sección", () =>
+            {
+                var store = new LocalStore(Path.Combine(folder, "status.db"));
+                var work = new Work { Title = "Obra avisos", Type = Work.Types[0] };
+                store.SaveWork(work);
+                var shell = new ShellViewModel(store);
+                Action settle = () => System.Windows.Threading.Dispatcher.CurrentDispatcher.Invoke(new Action(() => { }), System.Windows.Threading.DispatcherPriority.ContextIdle);
+                shell.SetStatus("Obra creada");
+                shell.OpenWork(work);
+                Equal("Obra creada", shell.Status);
+                settle();
+                shell.OpenWork(work);
+                Equal("Obra creada", shell.Status);
+                settle();
+                shell.OpenHome();
+                Equal("", shell.Status);
+                shell.Dispose();
+            });
+
             Check("Vistas reales con tablas y bitácoras permiten scroll continuo en PageViewport", () =>
             {
                 var store = new LocalStore(Path.Combine(folder, "scroll-views.db"));
@@ -422,6 +441,16 @@ namespace Trazal.Tests
                     var draftWork = new Work { Title = "Obra borrador", Type = Work.Types[0], StartDate = start, EndDate = end };
                     store.SaveWork(draftWork);
                     shell.OpenImport(draftWork);
+                    LayoutRoot(root, 980, 520);
+                    var importPage = (ImportViewModel)shell.Page;
+                    Equal(true, importPage.NoFile);
+                    Equal(false, importPage.ShowSettings);
+                    Equal(null, FindDescendant<DataGrid>(viewport, g => g.Visibility == Visibility.Visible));
+                    var importSheet = new CatalogSheet { Name = "Catálogo", Width = 5 };
+                    importSheet.Rows.Add(new[] { "Clave", "Descripción", "Unidad", "Cantidad", "P. Unitario" });
+                    importSheet.Rows.Add(new[] { "EX-00", "Terracería", "m³", "5", "25" });
+                    importPage.LoadSheets(new List<CatalogSheet> { importSheet });
+                    Equal(true, importPage.ShowSettings);
                     LayoutRoot(root, 980, 520);
                     viewport.ScrollToVerticalOffset(0);
                     LayoutRoot(root, 980, 520);
@@ -584,6 +613,17 @@ namespace Trazal.Tests
                     var dateWatermark = FindDescendant<TextBlock>(host, tb => tb.Text != null && tb.Text.IndexOf("fecha", StringComparison.OrdinalIgnoreCase) >= 0 && tb.FontSize <= 14);
                     if (dateWatermark != null && dateWatermark.ActualHeight > 26)
                         throw new Exception("La marca de agua del DatePicker se partió en varias líneas.");
+
+                    // Desde la obra (alto fijo), las demás secciones deben recuperar su alto completo y poder desplazarse.
+                    foreach (var open in new Action[] { () => shell.OpenProgram(work), () => shell.OpenAvanceReal(work), () => shell.OpenFlujo(work), () => shell.OpenPerformance(work) })
+                    {
+                        shell.OpenWork(work);
+                        LayoutRoot(root, 1280, 720);
+                        open();
+                        LayoutRoot(root, 1280, 720);
+                        if (viewport.ScrollableHeight < 40)
+                            throw new Exception("Al venir de la obra, " + shell.Page.GetType().Name + " quedó sin desplazamiento.");
+                    }
 
                     // 3. Modales en altura mínima (680x440): área de campos siempre visible y utilizable.
                     shell.DeleteWork(draftWork);

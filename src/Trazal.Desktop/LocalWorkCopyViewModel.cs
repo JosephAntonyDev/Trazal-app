@@ -28,6 +28,7 @@ namespace Trazal.Desktop
         private readonly LocalStore target;
         private readonly Func<bool> identityIsCurrent;
         private readonly Action<bool> setBusy;
+        private readonly Action<string> report;
         private readonly string uid;
         private bool confirmed, working, completed;
         private string result = "", backupPath = "";
@@ -72,9 +73,9 @@ namespace Trazal.Desktop
         public ICommand SelectAll { get; }
         public ICommand Clear { get; }
         public ICommand Back { get; }
-        public LocalWorkCopyViewModel(PreparedLocalWorkCopy prepared, LocalStore target, string uid, string email, Func<bool> identityIsCurrent, Action<bool> setBusy, Action back)
+        public LocalWorkCopyViewModel(PreparedLocalWorkCopy prepared, LocalStore target, string uid, string email, Func<bool> identityIsCurrent, Action<bool> setBusy, Action back, Action<string> report = null)
         {
-            this.prepared = prepared; this.target = target; this.uid = uid; this.identityIsCurrent = identityIsCurrent; this.setBusy = setBusy;
+            this.prepared = prepared; this.target = target; this.uid = uid; this.identityIsCurrent = identityIsCurrent; this.setBusy = setBusy; this.report = report;
             Destination = "Destino: " + email;
             var existing = new HashSet<string>(target.GetWorks().Select(w => w.Id));
             Rows = prepared.Works.Select(w => new LocalWorkCopyRow(w, !existing.Contains(w.Id))).ToList();
@@ -98,8 +99,9 @@ namespace Trazal.Desktop
                 completed = true;
                 foreach (var row in Rows.Where(r => r.Include)) row.MarkCopied();
                 Result = copied.Copied + " obras copiadas · " + copied.Skipped + " ya presentes. Las originales siguen en tu espacio local. Puedes abrir tus obras ahora; para enviarlas a la nube, usa Sincronización.";
+                report?.Invoke(copied.Copied + (copied.Copied == 1 ? " obra copiada" : " obras copiadas") + " a tu cuenta. Las originales siguen en tu espacio local.");
             }
-            catch (Exception) { Result = "No se pudo completar la copia. No se agregaron obras parcialmente y los originales siguen intactos. Puedes volver a intentarlo."; }
+            catch (Exception) { Result = "No se pudo completar la copia. No se agregaron obras parcialmente y los originales siguen intactos. Puedes volver a intentarlo."; report?.Invoke("No se copió ninguna obra."); }
             finally { working = false; setBusy(false); Notify(nameof(CanEdit)); Notify(nameof(BlockingReason)); Notify(nameof(HasBlockingReason)); CommandManager.InvalidateRequerySuggested(); }
         }
         public void Dispose() { prepared.Dispose(); }
@@ -129,7 +131,7 @@ namespace Trazal.Desktop
                 if (!LocalCopyIdentityReady || accountSession.Current.Uid != uid) throw new InvalidOperationException();
                 Page = new LocalWorkCopyViewModel(prepared, store, uid, email,
                     () => LocalCopyIdentityReady && accountSession.Current.Uid == uid,
-                    value => busy = value, OpenHome);
+                    value => busy = value, OpenHome, message => Status = message);
                 prepared = null; Location = "Copiar obras locales";
                 Status = "Selecciona las obras y confirma tu cuenta de destino. Todavía no se ha copiado ninguna.";
             }

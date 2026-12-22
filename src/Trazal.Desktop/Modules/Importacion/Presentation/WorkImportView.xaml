@@ -140,7 +140,7 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <vm:AdaptiveBar MinimumPrimaryWidth="340" Gap="12" RowGap="8" Margin="0,4,0,10">
+            <vm:AdaptiveBar MinimumPrimaryWidth="640" Gap="12" RowGap="8" Margin="0,4,0,10">
               <ItemsControl ItemsSource="{Binding Tables}" VerticalAlignment="Center">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
@@ -158,12 +158,12 @@
                 <DataGrid ItemsSource="{Binding OpenGroup.Rows}" MaxHeight="420" MinRowHeight="44" CellStyle="{StaticResource PickCell}" CanUserSortColumns="False" FrozenColumnCount="1"
                           Visibility="{Binding ShowsConcepts,Converter={StaticResource BoolVisibility}}" AutomationProperties.Name="Conceptos encontrados">
                   <DataGrid.Columns>
-                    <DataGridTemplateColumn Header="Incluir" Width="80" MinWidth="80" CellTemplate="{StaticResource IncludeCell}"/>
-                    <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="140" MinWidth="140" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                    <DataGridTemplateColumn Header="Incluir" Width="76" MinWidth="76" CellTemplate="{StaticResource IncludeCell}"/>
+                    <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="120" MinWidth="120" ElementStyle="{StaticResource GridTextEllipsis}"/>
                     <DataGridTemplateColumn Header="Descripción" Width="*" MinWidth="215" CellTemplate="{StaticResource DescriptionCell}"/>
-                    <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity}" Width="130" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-                    <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="115" MinWidth="115" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-                    <DataGridTextColumn Header="Importe" Binding="{Binding Amount}" Width="140" MinWidth="140" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                    <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity}" Width="112" MinWidth="112" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                    <DataGridTextColumn Header="P. unitario" Binding="{Binding Price}" Width="105" MinWidth="105" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                    <DataGridTextColumn Header="Importe" Binding="{Binding Amount}" Width="130" MinWidth="130" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
                     <DataGridTextColumn Header="Fechas" Binding="{Binding Period}" Width="170" MinWidth="170" ElementStyle="{StaticResource GridTextEllipsis}"/>
                   </DataGrid.Columns>
                 </DataGrid>

@@ -35,6 +35,10 @@ namespace Trazal.Desktop
             // Curvas: se distinguen entre sí en ambos temas, también con daltonismo.
             Set("SeriesPlanned", dark ? "#4A90E2" : "#2A78D6");
             Set("SeriesEarned", dark ? "#25B583" : "#19A974");
+            // Colores que pide Google para su botón de acceso.
+            Set("GoogleFill", dark ? "#131314" : "#FFFFFF");
+            Set("GoogleStroke", dark ? "#8E918F" : "#747775");
+            Set("GoogleInk", dark ? "#E3E3E3" : "#1F1F1F");
             // Días de los calendarios: programado sin medir y sin nada que mostrar.
             Set("DayPlanned", dark ? "#2C4B6E" : "#CFE1F7");
             Set("DayEmpty", dark ? "#262C23" : "#F5F6EF");

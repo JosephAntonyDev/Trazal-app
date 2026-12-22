@@ -61,7 +61,7 @@ namespace Trazal.Desktop
 
             if (!data.Frozen)
             {
-                Status = "Primero fija el programa de obra (línea base) antes de registrar avances reales.";
+                Status = "Fija primero el programa de obra para poder registrar avances reales.";
                 return;
             }
 
@@ -113,7 +113,7 @@ namespace Trazal.Desktop
             {
                 Section = "TRAZAL / AVANCE REAL",
                 Title = lockConcept ? "Registrar avance" : "Capturar avance",
-                Help = "La cantidad se captura acumulada hasta la fecha de medición (nunca futura). Si la obra presenta atraso o inicio anticipado, puedes registrar fechas fuera del plazo planeado sin alterar la línea base."
+                Help = "La cantidad se captura acumulada hasta la fecha de medición (nunca futura). Si la obra presenta atraso o inicio anticipado, puedes registrar fechas fuera del plazo planeado sin cambiar el programa fijo."
             };
 
             Field conceptField = null;
@@ -144,7 +144,7 @@ namespace Trazal.Desktop
                 return;
             }
 
-            var dateField = e.Add("date", "Fecha de corte *", suggestedDate.ToFieldDate());
+            var dateField = e.Add("date", "Fecha de la medición *", suggestedDate.ToFieldDate());
             dateField.DateMaximum = today;
             dateField.Help = "Plazo planeado de la obra: " + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy")
                 + " · Máximo permitido: " + today.ToString("dd/MM/yyyy") + ".";

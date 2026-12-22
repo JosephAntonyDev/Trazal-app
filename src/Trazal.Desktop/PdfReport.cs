@@ -200,14 +200,14 @@ namespace Trazal.Desktop
                 double cardW = (contentWidth - gap * 3) / 4.0;
                 double cardH = 74;
 
-                string pvDisplay = report.Frozen ? Money(p.Planned) : "Sin línea base";
+                string pvDisplay = report.Frozen ? Money(p.Planned) : "Sin programa fijo";
                 string pvNote = !report.Frozen
                     ? "Fija el programa para habilitar PV"
                     : totalBudget > 0 ? (p.Planned / totalBudget * 100m).ToString("0.#", EsMx) + " % del presupuesto base" : "Programa base aprobado";
 
                 string evDisplay = report.Frozen && p.HasProgress ? Money(p.Earned) : "Sin avances";
                 string evNote = !report.Frozen
-                    ? "Requiere línea base aprobada"
+                    ? "Requiere el programa fijo"
                     : p.Percent.HasValue ? "Avance físico global: " + p.Percent.Value.ToString("0.#", EsMx) + " %" : "Sin mediciones al corte";
 
                 string acDisplay = Money(p.Spent);

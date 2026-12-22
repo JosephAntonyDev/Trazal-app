@@ -10,7 +10,7 @@
           <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0" VerticalAlignment="Center"/>
           <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del programa y los avances">
             <Button.ToolTip>
-              <TextBlock MaxWidth="340" TextWrapping="Wrap" Text="Selecciona un concepto. Primero reparte las unidades de trabajo. El importe se calcula automáticamente, salvo que elijas un reparto independiente. Al fijar la línea base, cada cambio al catálogo o al programa pide confirmación y queda en el historial. Los avances reales son acumulados por fecha y no se suman entre cortes."/>
+              <TextBlock MaxWidth="340" TextWrapping="Wrap" Text="Selecciona un concepto. Primero reparte las unidades de trabajo. El importe se calcula automáticamente, salvo que elijas un reparto independiente. Al fijar el programa, cada cambio al catálogo o al programa pide confirmación y queda en el historial. Los avances reales son acumulados por fecha y no se suman entre cortes."/>
             </Button.ToolTip>
           </Button>
         </WrapPanel>
@@ -79,7 +79,7 @@
           </WrapPanel>
         </vm:AdaptiveBar>
         <TextBlock Text="{Binding Totals}" Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0"/>
-        <TextBlock Text="{Binding ActionGuidance}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,8,0,0"
+        <TextBlock Text="{Binding ActionGuidance}" Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,8,0,0"
                    Visibility="{Binding HasActionGuidance, Converter={StaticResource BoolVisibility}}"/>
       </StackPanel>
     </Border>

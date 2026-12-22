@@ -282,6 +282,17 @@ namespace Trazal.Tests
                 var vm = new AccountViewModel(session, true, "", () => { }, () => { }, null, new FakeGoogle());
                 Equal(false, vm.GoogleSignIn.CanExecute(null));
             });
+            Check("Un campo vacío es una indicación y verificar el correo solo se ofrece si falta", () =>
+            {
+                var provider = new FakeIdentity(); var session = new AccountSession(provider, new MemorySession(), provider.Clock);
+                var form = new AccountViewModel(session, true, "", () => { }, () => { });
+                Equal(true, form.HasValidationMessage); Equal(true, form.MessageIsHint);
+                form.Email = "sin-arroba";
+                Equal(true, form.HasValidationMessage); Equal(false, form.MessageIsHint);
+                session.AuthenticateAsync("a@b.com", "password", false, false, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+                var account = new AccountViewModel(session, true, "", () => { }, () => { });
+                Equal(session.Current.EmailVerified, account.IsVerified); Equal(!account.IsVerified, account.NeedsVerification);
+            });
             Check("Google no requiere campos de contraseña y falta de configuración deshabilita botón", () =>
             {
                 var provider = new FakeIdentity(); var session = new AccountSession(provider, new MemorySession(), provider.Clock);

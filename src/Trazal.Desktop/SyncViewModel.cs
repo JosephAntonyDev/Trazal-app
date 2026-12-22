@@ -43,7 +43,7 @@ namespace Trazal.Desktop
                 {
                     Title = w.Title,
                     State = conflict ? "Requiere revisión" : copied ? "Con copia en la nube" : "Solo en este equipo",
-                    Detail = conflict ? state.Conflict : copied ? "Sincroniza para enviar los cambios locales." : "Se enviará al sincronizar."
+                    Detail = conflict ? state.Conflict : copied ? "Los cambios que hagas se envían al sincronizar." : "Se enviará al sincronizar."
                 };
             }).ToList();
             Run = new ActionCommand(async _ => await shell.SyncNow(), _ => connected && !shell.IsBusy);

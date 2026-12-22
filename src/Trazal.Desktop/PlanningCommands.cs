@@ -200,14 +200,14 @@ namespace Trazal.Desktop
         {
             var e = new Editor
             {
-                Section = "TRAZAL / LÍNEA BASE",
+                Section = "TRAZAL / PROGRAMA DE OBRA",
                 Title = "Fijar programa",
-                SaveLabel = "Fijar línea base",
+                SaveLabel = "Fijar programa",
                 SummaryText = "Se protegerán el catálogo, los precios, las cantidades y los importes programados por fecha.",
                 Help = "Después, cada cambio al programa pedirá confirmación y quedará en el historial. Los avances y gastos seguirán abiertos. Las penalizaciones se gestionan externamente; las fechas sirven como recordatorio."
             };
-            e.Add("confirm", "Confirmación *", choices: new[] { "Revisé el presupuesto y el programa; fijar línea base" }, placeholder: "Confirma que terminaste la revisión");
-            e.Configure(() => { if (e.Value("confirm") == "") throw new ArgumentException("Selecciona la confirmación para fijar la línea base."); }, () => { store.FreezeProgram(view.Work.Id); ReloadProgram(view, "Programa fijado. Ya puedes registrar avances reales."); }, () => Dialog = null, false);
+            e.Add("confirm", "Confirmación *", choices: new[] { "Revisé el presupuesto y el programa; quiero fijarlo" }, placeholder: "Confirma que terminaste la revisión");
+            e.Configure(() => { if (e.Value("confirm") == "") throw new ArgumentException("Selecciona la confirmación para fijar el programa."); }, () => { store.FreezeProgram(view.Work.Id); ReloadProgram(view, "Programa fijado. Ya puedes registrar avances reales."); }, () => Dialog = null, false);
             Dialog = e;
         }
         public void RecordProgress(ProgramViewModel view)

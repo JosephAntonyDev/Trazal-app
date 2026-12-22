@@ -173,7 +173,7 @@
             <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}"
                                 Width="118" MinWidth="118" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}"
-                                Width="*" MinWidth="220" ElementStyle="{StaticResource GridTextWrap}"/>
+                                Width="*" MinWidth="180" ElementStyle="{StaticResource GridTextWrap}"/>
             <DataGridTemplateColumn Header="Rubro" SortMemberPath="Rubric" Width="276" MinWidth="276">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
@@ -185,11 +185,17 @@
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
             <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}"
-                                Width="148" MinWidth="148" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
-            <DataGridTextColumn Header="IVA (%)" Binding="{Binding Vat,StringFormat={}{0:0.##} %}"
-                                Width="92" MinWidth="92" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
-            <DataGridTextColumn Header="Total con IVA" Binding="{Binding Total,StringFormat={}{0:C2}}"
-                                Width="148" MinWidth="148" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                                Width="142" MinWidth="142" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+            <DataGridTemplateColumn Header="Total con IVA" SortMemberPath="Total" Width="142" MinWidth="142" HeaderStyle="{StaticResource RightColumnHeader}">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Total,StringFormat={}{0:C2}}" HorizontalAlignment="Right" TextWrapping="NoWrap"/>
+                    <TextBlock Text="{Binding Vat,StringFormat=IVA {0:0.##} %}" Foreground="{DynamicResource Muted}" FontSize="13" HorizontalAlignment="Right" TextWrapping="NoWrap" Margin="0,1,0,0"/>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Width="96" MinWidth="96">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
@@ -214,15 +220,21 @@
             <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}"
                                 Width="118" MinWidth="118" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Referencia" Binding="{Binding Description}"
-                                Width="*" MinWidth="220" ElementStyle="{StaticResource GridTextWrap}"/>
+                                Width="*" MinWidth="180" ElementStyle="{StaticResource GridTextWrap}"/>
             <DataGridTextColumn Header="Tipo" Binding="{Binding Category}"
                                 Width="236" MinWidth="220" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}"
-                                Width="148" MinWidth="148" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
-            <DataGridTextColumn Header="IVA (%)" Binding="{Binding Vat,StringFormat={}{0:0.##} %}"
-                                Width="92" MinWidth="92" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
-            <DataGridTextColumn Header="Total con IVA" Binding="{Binding Total,StringFormat={}{0:C2}}"
-                                Width="148" MinWidth="148" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                                Width="142" MinWidth="142" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+            <DataGridTemplateColumn Header="Total con IVA" SortMemberPath="Total" Width="142" MinWidth="142" HeaderStyle="{StaticResource RightColumnHeader}">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Total,StringFormat={}{0:C2}}" HorizontalAlignment="Right" TextWrapping="NoWrap"/>
+                    <TextBlock Text="{Binding Vat,StringFormat=IVA {0:0.##} %}" Foreground="{DynamicResource Muted}" FontSize="13" HorizontalAlignment="Right" TextWrapping="NoWrap" Margin="0,1,0,0"/>
+                  </StackPanel>
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
             <DataGridTemplateColumn Width="96" MinWidth="96">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>

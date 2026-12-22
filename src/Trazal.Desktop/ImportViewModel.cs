@@ -140,14 +140,18 @@ namespace Trazal.Desktop
             {
                 if (!Set(ref settingsOpen, value)) return;
                 Notify(nameof(SettingsClosed));
+                Notify(nameof(ShowSettings));
                 Notify(nameof(PreviewSource));
             }
         }
         public bool SettingsClosed => !SettingsOpen;
+        public bool HasFile => Sheet != null;
+        public bool NoFile => !HasFile;
+        public bool ShowSettings => SettingsOpen && HasFile;
         public bool HasPreview => Rows.Count > 0;
         public string PreviewSource => SettingsOpen || Sheet == null ? SheetRangeHelp : Automatic ? "Conceptos encontrados en la hoja «" + Sheet.Name + "»" : $"{Sheet.Name}  ·  Filas {First}–{Last}";
         public string ValidSubtotal => Mx.Money(validSubtotal);
-        public string Summary => Automatic ? AutomaticSummary : !HasPreview ? "Prepara la vista previa para revisar las filas." :
+        public string Summary => Automatic ? AutomaticSummary : NoFile ? "" : !HasPreview ? "Prepara la vista previa para revisar las filas." :
             $"{includedCount} seleccionadas  ·  {Rows.Count - includedCount} omitidas  ·  {errorCount} con errores";
         // Un catálogo puede traer miles de filas: se cuentan una vez por cambio, no cada vez que la pantalla pregunta.
         private int includedCount, errorCount;
@@ -364,12 +368,13 @@ namespace Trazal.Desktop
             sheets=read;catalogs=found;Notify(nameof(Sheets));
             var best=found.Values.OrderByDescending(c=>c.HasPrices).ThenByDescending(c=>c.Valid.Count()).FirstOrDefault();
             importAll=true;Notify(nameof(ImportAll));Notify(nameof(ChooseSome));Notify(nameof(ShowsCheckboxes));
-            Sheet=best?.Sheet??sheets.FirstOrDefault();
+            Sheet=best?.Sheet??sheets.FirstOrDefault();NotifyFile();
             Error=best!=null?"":sheets.Any(s=>ExcelMovements.Find(s)!=null)?"Este archivo trae cobros y gastos, no conceptos. Impórtalo desde Flujo de efectivo."
                 :"No encontramos conceptos en este archivo. Indica la hoja, las filas y las columnas para prepararlos manualmente.";
         }
         // Also used by integration tests: same workflow as the file picker.
-        public void LoadSheets(List<CatalogSheet> source){sheets=source;Notify(nameof(Sheets));Sheet=sheets.FirstOrDefault();}
+        public void LoadSheets(List<CatalogSheet> source){sheets=source;Notify(nameof(Sheets));Sheet=sheets.FirstOrDefault();NotifyFile();}
+        private void NotifyFile(){Notify(nameof(HasFile));Notify(nameof(NoFile));Notify(nameof(ShowSettings));Notify(nameof(Summary));}
         private void Detect()
         {
             if(Sheet==null)return;

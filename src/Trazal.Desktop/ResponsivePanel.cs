@@ -70,6 +70,14 @@ namespace Trazal.Desktop
             set => SetValue(ViewportHeightProperty, value);
         }
 
+        protected override void OnContentChanged(object oldContent, object newContent)
+        {
+            base.OnContentChanged(oldContent, newContent);
+            // Una página de alto fijo deja medido el contenido con ese límite: sin esto, la siguiente
+            // hereda el alto, no crece y todo lo que queda debajo resulta inalcanzable.
+            InvalidateMeasure();
+        }
+
         private bool IsBoundedGridPage()
         {
             var page = Content;

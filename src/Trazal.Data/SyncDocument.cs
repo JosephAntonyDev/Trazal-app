@@ -250,9 +250,9 @@ namespace Trazal.Data
             if (money.Any(a => !ids.Contains(a.ConceptId)) || ds.Any(d => !ids.Contains(d.ConceptId)) || ps.Any(p => !ids.Contains(p.ConceptId)))
                 throw new ArgumentException("Registro sin concepto.");
             if (Frozen && cs.Count == 0)
-                throw new ArgumentException("Línea base vacía.");
+                throw new ArgumentException("El programa fijo está vacío.");
             if (!Frozen && ps.Count > 0)
-                throw new ArgumentException("Avances sin línea base.");
+                throw new ArgumentException("Avances sin programa fijo.");
 
             var moneyGroups = money.ToLookup(a => a.ConceptId);
             var planGroups = ds.ToLookup(d => d.ConceptId);

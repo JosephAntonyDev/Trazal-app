@@ -106,6 +106,10 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
             }
         }
         public bool HasValidationMessage => !string.IsNullOrEmpty(ValidationMessage);
+        /// <summary>Un campo todavía vacío es algo por hacer, no un error.</summary>
+        public bool MessageIsHint => string.IsNullOrWhiteSpace(email) || (HasPassword && Credentials.IsEmail(email) && (string.IsNullOrEmpty(password) || (IsRegistration && password.Length >= 8 && string.IsNullOrEmpty(confirmation))));
+        public bool IsVerified => session?.Current?.EmailVerified == true;
+        public bool NeedsVerification => !IsVerified;
         public string Message
         {
             get => message;
@@ -204,7 +208,7 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
             catch (IdentityException ex) { IsErrorMessage = true; Message = ex.Message; }
             catch (ArgumentException ex) { IsErrorMessage = true; Message = ex.Message; }
             catch (Exception) { IsErrorMessage = true; Message = "No se pudo completar la operación. Tus obras siguen guardadas en este equipo."; }
-            finally { working = false; UpdateWorking(); Notify(nameof(SessionStatus)); Notify(nameof(PasswordAvailable)); Notify(nameof(PasswordHint)); NotifyValidation(); }
+            finally { working = false; UpdateWorking(); Notify(nameof(SessionStatus)); Notify(nameof(IsVerified)); Notify(nameof(NeedsVerification)); Notify(nameof(PasswordAvailable)); Notify(nameof(PasswordHint)); NotifyValidation(); }
         }
         private void ClearSecretFields()
         {
@@ -220,6 +224,7 @@ namespace Trazal.Desktop.Modules.Identity.Presentation
         {
             Notify(nameof(ValidationMessage));
             Notify(nameof(HasValidationMessage));
+            Notify(nameof(MessageIsHint));
             RefreshCommands();
         }
         private void UpdateWorking() { setWorkspaceBusy?.Invoke(working); Notify(nameof(IsWorking)); Notify(nameof(CanEdit)); Notify(nameof(SubmitLabel)); NotifyValidation(); }

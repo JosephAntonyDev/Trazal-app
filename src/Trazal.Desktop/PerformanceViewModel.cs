@@ -37,7 +37,7 @@ namespace Trazal.Desktop
         private WorkData data = new WorkData();
         public bool Frozen => HasWork && data.Frozen;
         public string Baseline => !HasWork ? "Selecciona una obra para ver sus datos." :
-            Frozen ? "Línea base fijada · MXN sin IVA" : "Programa en borrador · fija la línea base para comparar";
+            Frozen ? "Programa fijo · MXN sin IVA" : "Programa en borrador · fíjalo para comparar";
 
         public DateTime? Cut
         {
@@ -61,7 +61,7 @@ namespace Trazal.Desktop
         public string Planned => Snapshot == null ? "—" : Mx.Money(Snapshot.Planned);
         public string Earned => Snapshot == null ? "—" : Mx.Money(Snapshot.Earned);
         public string Spent => Snapshot == null ? "—" : Mx.Money(Snapshot.Spent);
-        public string PlannedDisplay => HasProgram ? Planned : "Sin línea base";
+        public string PlannedDisplay => HasProgram ? Planned : "Sin programa fijo";
         public string PlannedNote => HasProgram ? PartOfBudget(Snapshot.Planned) : "Fija el programa";
         public string EarnedDisplay => HasEarnedComparison ? Earned : "Sin avances";
         public string EarnedNote => HasEarnedComparison ? PartOfBudget(Snapshot.Earned) : "Registra avances";
@@ -69,8 +69,8 @@ namespace Trazal.Desktop
         public string SpentNote => HasExpenses ? PartOfBudget(Snapshot.Spent) : "Sin gastos al corte";
         private string PartOfBudget(decimal value) => Snapshot.Budget == 0 ? "Sin IVA" : Mx.Percent(value / Snapshot.Budget * 100m) + " del presupuesto";
         public DateTime PeriodEnd => HasWork ? Work.EndDate.Date : DateTime.MinValue;
-        public string Spi => !Frozen ? "Sin línea base" : HasEarnedComparison ? Ratio(Snapshot.Spi) : "No disponible";
-        public string Cpi => !Frozen ? "Sin línea base" : HasCostComparison ? Ratio(Snapshot.Cpi) : "No disponible";
+        public string Spi => !Frozen ? "Sin programa fijo" : HasEarnedComparison ? Ratio(Snapshot.Spi) : "No disponible";
+        public string Cpi => !Frozen ? "Sin programa fijo" : HasCostComparison ? Ratio(Snapshot.Cpi) : "No disponible";
         public string SpiBadge => !Frozen ? "Borrador" : HasEarnedComparison ? Snapshot.ScheduleLabel : "Pendiente";
         public bool SpiAlert => HasEarnedComparison && Snapshot.Spi.HasValue && PerformanceSnapshot.IsLow(Snapshot.Spi);
         public bool SpiPositive => HasEarnedComparison && Snapshot.Spi.HasValue && !PerformanceSnapshot.IsLow(Snapshot.Spi);

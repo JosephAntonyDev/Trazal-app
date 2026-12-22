@@ -46,7 +46,7 @@ namespace Trazal.Data
                 new object[]{"Presupuesto sin IVA",budget.Subtotal},new object[]{"IVA presupuesto",(object)budget.Tax??"Por definir"},new object[]{"Total presupuesto",(object)budget.Total??"IVA pendiente"},
                 new object[]{"Programado al corte (PV)",p.Planned},new object[]{"Ejecutado al corte (EV)",p.Earned},new object[]{"Gastos al corte (AC)",p.Spent},
                 new object[]{"IVA de gastos",expenses.Sum(e=>e.Tax)},new object[]{"Gastos con IVA",expenses.Sum(e=>e.Total)},
-                new object[]{"SPI",report.Frozen?(object)p.Spi??"No disponible":"Sin línea base"},new object[]{"CPI orientativo",report.Frozen?(object)p.Cpi??"No disponible":"Sin línea base"},
+                new object[]{"SPI",report.Frozen?(object)p.Spi??"No disponible":"Sin programa fijo"},new object[]{"CPI orientativo",report.Frozen?(object)p.Cpi??"No disponible":"Sin programa fijo"},
                 new object[]{"Criterio",Method},new object[]{"Alcance del reporte","Presupuesto y programa completos. Avances y gastos hasta el corte."}
             });
             var b = report.Add("Presupuesto",new[]{"Clave","Trabajo / descripción","Unidad","Cantidad","P. unitario sin IVA","Importe sin IVA"},new double[]{16,58,12,18,22,22});

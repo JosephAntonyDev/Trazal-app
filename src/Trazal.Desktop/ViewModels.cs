@@ -144,7 +144,10 @@ namespace Trazal.Desktop
         private Action refreshValidation;
         public string Error { get => error; set { if (Set(ref error, value ?? "")) Notify(nameof(HasError)); } }
         public bool HasError => !string.IsNullOrEmpty(Error);
-        public void SetServerError(string message) { serverError = message ?? ""; Error = serverError; }
+        private bool messageIsHint;
+        /// <summary>El mensaje solo indica qué falta para guardar; no hay nada mal en lo escrito.</summary>
+        public bool MessageIsHint { get => messageIsHint; private set => Set(ref messageIsHint, value); }
+        public void SetServerError(string message) { MessageIsHint = false; serverError = message ?? ""; Error = serverError; }
         public void RefreshValidation() => refreshValidation?.Invoke();
         public string Value(string key) => Fields.Single(f => f.Key == key).Value.Trim();
         private bool settingPeriod;
@@ -193,6 +196,7 @@ namespace Trazal.Desktop
                 catch (Exception ex) { message = ex.Message; }
                 var unchanged = message == "" && isUnchanged();
                 canSave = message == "" && !unchanged;
+                MessageIsHint = unchanged && string.IsNullOrEmpty(serverError);
                 Error = !string.IsNullOrEmpty(serverError) ? serverError
                     : unchanged ? "Modifica algún campo para habilitar «" + SaveLabel + "»." : message;
             };
@@ -360,6 +364,7 @@ namespace Trazal.Desktop
             private set
             {
                 if (ReferenceEquals(page, value)) return;
+                if (statusIsOld && !busy && page?.GetType() != value?.GetType()) Status = "";
                 (page as IDisposable)?.Dispose();
                 Set(ref page, value);
                 Notify(nameof(IsWorksSection));
@@ -380,7 +385,19 @@ namespace Trazal.Desktop
         public string Welcome => string.IsNullOrWhiteSpace(profile.FirstName) ? "Bienvenido" : "Bienvenido, " + profile.FirstName;
         public string Initials => profile.Initials;
         public string Location { get => location; private set => Set(ref location, value); }
-        public string Status { get => status; private set => Set(ref status, value); }
+        // Un aviso pertenece a la acción que lo produjo: al pasar después a otra sección ya no aplica.
+        private bool statusIsOld;
+        public string Status
+        {
+            get => status;
+            private set
+            {
+                Set(ref status, value);
+                statusIsOld = false;
+                System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,
+                    new Action(() => { if (status == value) statusIsOld = true; }));
+            }
+        }
         public string[] Themes => new[] { "Sistema", "Claro", "Oscuro" };
         public string ThemeName { get => theme; set { if (!Themes.Contains(value)) return; if (Set(ref theme, value)) { Theme.Apply(value); Safe(() => store.SaveSetting("theme", value)); } } }
         public string[] DisplayModes => DisplayMode.Options;
@@ -440,7 +457,7 @@ namespace Trazal.Desktop
         {
             if (!store.CanDeleteWork(work.Id))
             {
-                var blockedMessage = "No se puede eliminar: esta obra está sincronizada o tiene una sincronización pendiente. La API actual no permite borrar su copia remota.";
+                var blockedMessage = "No se puede eliminar: esta obra ya tiene copia en la nube o está por enviarse, y Trazal todavía no puede borrar esa copia.";
                 Status = blockedMessage;
                 Dialog?.SetServerError(blockedMessage);
                 return;

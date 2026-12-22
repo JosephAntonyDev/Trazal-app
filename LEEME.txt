@@ -1,4 +1,4 @@
-TRAZAL — VISTA PREVIA 0.9.2
+TRAZAL — VISTA PREVIA 0.9.3
 
 Si usaste el instalador, abre Trazal desde el menú Inicio o el escritorio. Para quitarlo, usa Configuración o Panel de control > Programas: tus obras se conservan.
 Si recibiste el ZIP portable, extrae la carpeta completa y abre Trazal.exe. Conserva las DLL y las carpetas x86/x64 junto al ejecutable.
@@ -86,3 +86,10 @@ Al capturar, muestra en cuánto quedará el concepto antes de guardar.
 NOVEDADES 0.9.2
 Importar desde Excel trae datos a Trazal; Descargar guarda una copia en tu equipo.
 Antes los dos botones se parecían demasiado: ahora tienen icono y nombre distintos.
+
+NOVEDADES 0.9.3
+Manual de usuario en PDF, con el recorrido completo paso a paso.
+Continuar con Google muestra el logotipo oficial de Google.
+Programa, Avance real, Flujo y Curva S se desplazan bien al abrirlos desde una obra.
+Gastos y Flujo muestran todas sus columnas, incluida «Editar», en pantallas de laptop.
+Los avisos de abajo se quitan al cambiar de sección.

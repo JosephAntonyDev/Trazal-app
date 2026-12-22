@@ -200,7 +200,7 @@ namespace Trazal.Tests
                     editProject.SecondaryAction.Execute(null);
                     Equal(true, linkedShell.DialogOpen);
                     Equal(true, object.ReferenceEquals(editProject, linkedShell.Dialog));
-                    Equal(true, linkedShell.Status.Contains("API actual no permite borrar"));
+                    Equal(true, linkedShell.Status.Contains("todavía no puede borrar esa copia"));
                     linkedShell.Dispose();
                     var rejected = false;
                     try { linkedStore.DeleteWork(linkedWork.Id); }

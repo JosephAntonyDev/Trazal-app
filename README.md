@@ -22,6 +22,8 @@ En **Mi cuenta** están inicio de sesión, registro, recuperación y Google. Con
 
 Para compartir Trazal, genera el **instalador** con `.\build.ps1 -Test -Installer` y envía `artifacts/Trazal-<versión>-Instalador.exe`. Instala sin permisos de administrador, actualiza versiones anteriores y conserva las obras al desinstalar. Consulta [Instalador y firma digital](docs/INSTALADOR-Y-FIRMA.md) para las advertencias de Windows.
 
+Para aprender a usarlo, abre el [Manual de usuario](docs/Manual-de-usuario-Trazal.pdf) (PDF, versión 0.9.3): recorre todas las secciones paso a paso, con capturas. Sus datos son inventados.
+
 También existe el paquete portable (`.\build.ps1 -Package`): extrae **todo** el ZIP y conserva las DLL y subcarpetas x86/x64. Ninguno incorpora .NET Framework.
 
 Requiere **.NET Framework 4.8**. El destino previsto es Windows 7 **SP1**, tanto x86 como x64 mediante AnyCPU y los binarios SQLite correspondientes. La compilación y las pruebas realizadas en el equipo de desarrollo **no certifican Windows 7**: hay que comprobar runtime, DLL nativa y renderizado en el equipo real. RAM de diseño: 4 GB; arquitectura del ingeniero, SP1 y rendimiento pendientes de confirmar. [Requisitos de Microsoft](https://learn.microsoft.com/en-us/dotnet/framework/get-started/system-requirements).
@@ -138,7 +140,7 @@ En una obra abre **Curva S y reportes**. Selecciona el corte con el calendario. 
 - PV: suma del importe de cada concepto multiplicado por su cantidad programada acumulada / cantidad contratada.
 - EV: mismo cálculo con la última cantidad ejecutada acumulada; nunca se suman mediciones acumuladas. El porcentaje global se pondera por importe, no es el promedio simple de porcentajes.
 - AC: todos los gastos de esta obra fechados hasta el corte, sin IVA.
-- SPI = EV/PV; CPI = EV/AC. Sin denominador se muestra **No disponible**; sin línea base fijada no se presentan índices. CPI es orientativo: precios con utilidad y compras anticipadas no son una base de costo devengado. No representa utilidad contable. [Referencia de las fórmulas](https://www.pmi.org/learning/library/practical-calculation-schedule-variance-7028).
+- SPI = EV/PV; CPI = EV/AC. Sin denominador se muestra **No disponible**; sin programa fijado no se presentan índices. CPI es orientativo: precios con utilidad y compras anticipadas no son una base de costo devengado. No representa utilidad contable. [Referencia de las fórmulas](https://www.pmi.org/learning/library/practical-calculation-schedule-variance-7028).
 - Se redondea el acumulado por concepto a dos decimales, como en la vista de programa, para conservar el total del presupuesto.
 
 **Descargar PDF** crea un documento paginado con gráfica, resumen, presupuesto, período programado por concepto, historial de avances al corte, gastos y totales por categoría. Hay tres exportaciones a Excel, con fechas e importes tipados, encabezados fijos y formato listo para imprimir:
