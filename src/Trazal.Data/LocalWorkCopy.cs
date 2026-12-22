@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.SQLite;
 using System.IO;
 using System.Linq;
 using Trazal.Core;
@@ -47,7 +48,7 @@ namespace Trazal.Data
                 throw new ArgumentException("Selecciona al menos una obra de la lista.");
             var result = new LocalWorkCopyResult();
             // Keep an independent recovery point before any target mutation. Never copy profile or cloud state.
-            result.BackupPath = Path.Combine(Path.GetDirectoryName(FilePath), "Antes-de-copiar-obras-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".trazal");
+            result.BackupPath = SafetyPath("Antes-de-copiar-obras-");
             Backup(result.BackupPath);
             using (var db = Open())
             {
@@ -60,22 +61,27 @@ namespace Trazal.Data
                     {
                         // Stable work IDs make retries safe; an existing work is never replaced, even if edited.
                         if (Scalar(db, "SELECT id FROM works WHERE id=@p0", tx, id) != null) { result.Skipped++; continue; }
-                        Execute(db, "INSERT INTO works(id,title,type,scope,vat,created,start_date,end_date) SELECT id,title,type,scope,vat,created,start_date,end_date FROM local_copy.works WHERE id=@p0", tx, id);
-                        Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) SELECT id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date FROM local_copy.concepts WHERE work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO planned_days(concept_id,date,quantity) SELECT p.concept_id,p.date,p.quantity FROM local_copy.planned_days p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO baselines(work_id,approved) SELECT work_id,approved FROM local_copy.baselines WHERE work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO progress(id,concept_id,date,quantity,note) SELECT p.id,p.concept_id,p.date,p.quantity,p.note FROM local_copy.progress p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO financial_works SELECT work_id FROM local_copy.financial_works WHERE work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO incomes SELECT id,work_id,date,category,description,amount,vat FROM local_copy.incomes WHERE work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO planned_amounts SELECT a.concept_id,a.date,a.amount FROM local_copy.planned_amounts a JOIN local_copy.concepts c ON c.id=a.concept_id WHERE c.work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO program_changes SELECT id,work_id,at,author,action,detail,reason FROM local_copy.program_changes WHERE work_id=@p0", tx, id);
-                        Execute(db, "INSERT INTO expenses(id,work_id,date,category,description,amount,vat) SELECT id,work_id,date,category,description,amount,vat FROM local_copy.expenses WHERE work_id=@p0", tx, id);
+                        CopyWorkFromAttached(db, tx, id);
                         result.Copied++;
                     }
                     tx.Commit();
                 }
             }
             return result;
+        }
+        // Copia una obra completa, tal como está escrita, desde la base adjunta «local_copy».
+        private static void CopyWorkFromAttached(SQLiteConnection db, SQLiteTransaction tx, string id)
+        {
+            Execute(db, "INSERT INTO works(id,title,type,scope,vat,created,start_date,end_date) SELECT id,title,type,scope,vat,created,start_date,end_date FROM local_copy.works WHERE id=@p0", tx, id);
+            Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) SELECT id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date FROM local_copy.concepts WHERE work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO planned_days(concept_id,date,quantity) SELECT p.concept_id,p.date,p.quantity FROM local_copy.planned_days p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO baselines(work_id,approved) SELECT work_id,approved FROM local_copy.baselines WHERE work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO progress(id,concept_id,date,quantity,note) SELECT p.id,p.concept_id,p.date,p.quantity,p.note FROM local_copy.progress p JOIN local_copy.concepts c ON c.id=p.concept_id WHERE c.work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO financial_works SELECT work_id FROM local_copy.financial_works WHERE work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO incomes SELECT id,work_id,date,category,description,amount,vat FROM local_copy.incomes WHERE work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO planned_amounts SELECT a.concept_id,a.date,a.amount FROM local_copy.planned_amounts a JOIN local_copy.concepts c ON c.id=a.concept_id WHERE c.work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO program_changes SELECT id,work_id,at,author,action,detail,reason FROM local_copy.program_changes WHERE work_id=@p0", tx, id);
+            Execute(db, "INSERT INTO expenses(id,work_id,date,category,description,amount,vat) SELECT id,work_id,date,category,description,amount,vat FROM local_copy.expenses WHERE work_id=@p0", tx, id);
         }
     }
 }

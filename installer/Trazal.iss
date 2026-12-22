@@ -43,7 +43,7 @@ Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
 [Messages]
 WelcomeLabel2=Se instalará [name/ver] en este equipo.%n%nSi ya lo tenías instalado, se actualizará y conservará tus obras.
-ConfirmUninstall=¿Seguro que quieres desinstalar %1?%n%nTus obras, tu perfil y tus respaldos NO se borran: seguirán en este equipo y aparecerán otra vez si vuelves a instalar Trazal.%n%nSi vas a cambiar de computadora, pulsa No, abre Trazal y usa «Guardar respaldo» antes de desinstalar.
+ConfirmUninstall=¿Seguro que quieres desinstalar %1?%n%nTus obras, tu perfil y tus respaldos NO se borran: seguirán en este equipo y aparecerán otra vez si vuelves a instalar Trazal.%n%nSi vas a cambiar de computadora, pulsa No, abre Trazal y usa «Descargar todas» en Mis obras antes de desinstalar.
 UninstalledAll=%1 se desinstaló correctamente. Gracias por usarlo.%n%nTus obras siguen guardadas en este equipo. Para recuperarlas, vuelve a instalar Trazal.
 UninstalledMost=%1 se desinstaló, pero algunos archivos del programa no se pudieron quitar. Puedes borrarlos a mano.%n%nTus obras siguen guardadas en este equipo.
 

@@ -508,6 +508,7 @@ namespace Trazal.Desktop
                 {
                     var import = Build();
                     await Task.Run(() => store.ImportWork(import));
+                    shell.WorksPlace.Reset();
                     var dates = import.Progress.Select(p => p.Date).Concat(import.Movements.Select(m => m.Date)).Where(d => d <= DateTime.Today).ToList();
                     if (import.Freeze) shell.OpenPerformance(import.Work, dates.Count > 0 ? dates.Max() : (DateTime?)null);
                     else if (import.Concepts.Count > 0) shell.OpenWork(import.Work);

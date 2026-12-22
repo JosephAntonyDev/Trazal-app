@@ -1,4 +1,4 @@
-TRAZAL — VISTA PREVIA 0.9.3
+TRAZAL — VISTA PREVIA 0.10.0
 
 Si usaste el instalador, abre Trazal desde el menú Inicio o el escritorio. Para quitarlo, usa Configuración o Panel de control > Programas: tus obras se conservan.
 Si recibiste el ZIP portable, extrae la carpeta completa y abre Trazal.exe. Conserva las DLL y las carpetas x86/x64 junto al ejecutable.
@@ -93,3 +93,11 @@ Continuar con Google muestra el logotipo oficial de Google.
 Programa, Avance real, Flujo y Curva S se desplazan bien al abrirlos desde una obra.
 Gastos y Flujo muestran todas sus columnas, incluida «Editar», en pantallas de laptop.
 Los avisos de abajo se quitan al cambiar de sección.
+
+NOVEDADES 0.10.0
+¿Cambias de computadora? En Mis obras, pulsa Descargar todas: guarda un .zip con todas
+tus obras y un Excel de cada una. En la otra computadora usa Importar .zip y elige cuáles.
+Importar .zip agrega las obras sin borrar las que ya hay. Restaurar respaldo reemplaza todo.
+Si usas cuenta, inicia sesión en la computadora nueva antes de importar.
+El .zip no lleva tu perfil ni tu cuenta y no está cifrado: guárdalo en un lugar seguro.
+Con más de 12 obras, Mis obras se divide en páginas de 12, 24 o 48.

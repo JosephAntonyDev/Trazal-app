@@ -31,6 +31,7 @@
     <Compile Include="WorkImport.cs" />
     <Compile Include="Restore.cs" />
     <Compile Include="LocalWorkCopy.cs" />
+    <Compile Include="WorkPackage.cs" />
     <Compile Include="WorkReport.cs" />
     <Compile Include="ExcelBook.cs" />
     <Compile Include="ExcelReport.cs" />

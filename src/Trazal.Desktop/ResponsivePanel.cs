@@ -85,6 +85,7 @@ namespace Trazal.Desktop
                 || page is BudgetViewModel
                 || page is ImportViewModel
                 || page is WorkImportViewModel
+                || page is WorkPackageViewModel
                 || page is SyncViewModel;
         }
 

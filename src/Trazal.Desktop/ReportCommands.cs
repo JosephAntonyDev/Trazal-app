@@ -80,16 +80,21 @@ namespace Trazal.Desktop
             }
             catch (Exception ex)
             {
-                // El caso más común: el archivo anterior sigue abierto en Excel o en el lector de PDF.
-                var inUse = (ex is IOException || ex is UnauthorizedAccessException) && File.Exists(path);
-                Status = inUse ? "No se pudo reemplazar «" + Path.GetFileName(path) + "». Si lo tienes abierto, ciérralo y vuelve a descargarlo, o usa otro nombre."
-                    : ex is DirectoryNotFoundException ? "No se pudo descargar: esa carpeta ya no está disponible. Elige otra."
-                    : ex is UnauthorizedAccessException ? "No se pudo descargar: Windows no permite guardar en esa carpeta. Elige otra, por ejemplo Documentos."
-                    : "No se pudo descargar: " + ex.Message;
+                Status = ExportError(ex, path);
                 Toast.Show(Status);
                 return false;
             }
             finally { busy = false; }
+        }
+
+        private static string ExportError(Exception ex, string path)
+        {
+            // El caso más común: el archivo anterior sigue abierto en Excel o en el lector de PDF.
+            var inUse = (ex is IOException || ex is UnauthorizedAccessException) && File.Exists(path);
+            return inUse ? "No se pudo reemplazar «" + Path.GetFileName(path) + "». Si lo tienes abierto, ciérralo y vuelve a descargarlo, o usa otro nombre."
+                : ex is DirectoryNotFoundException ? "No se pudo descargar: esa carpeta ya no está disponible. Elige otra."
+                : ex is UnauthorizedAccessException ? "No se pudo descargar: Windows no permite guardar en esa carpeta. Elige otra, por ejemplo Documentos."
+                : "No se pudo descargar: " + ex.Message;
         }
 
         /// <summary>Nombre que se entiende fuera de Trazal, por ejemplo «Camino rural - Curva S - 2026-12-22.xlsx».</summary>
@@ -117,7 +122,7 @@ namespace Trazal.Desktop
                 var saved=await Task.Run(()=>store.Restore(prepared));
                 profile=store.GetProfile();Notify(nameof(Welcome));Notify(nameof(Initials));
                 theme=store.GetSetting("theme","Sistema");Theme.Apply(theme);Notify(nameof(ThemeName));
-                OpenHome();Status="Restauración completa. Copia anterior: "+saved;
+                WorksPlace.Reset();OpenHome();Status="Restauración completa. Copia anterior: "+saved;
             }
             catch(Exception ex){Status="No se pudo restaurar el respaldo: "+ex.Message;}
             finally{prepared.Dispose();busy=false;}

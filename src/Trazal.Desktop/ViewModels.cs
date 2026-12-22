@@ -260,20 +260,26 @@ namespace Trazal.Desktop
         private readonly ShellViewModel shell;
         private readonly List<Work> works;
         private readonly List<WorkCard> cards;
-        private string search = "", type = "Todos los tipos";
+        private readonly WorksPlace place;
+        private List<WorkCard> found = new List<WorkCard>();
+        // Solo las tarjetas de la página actual: con cientos de obras, dibujarlas todas haría lenta la pantalla.
         public List<WorkCard> Items { get; private set; } = new List<WorkCard>();
-        public string[] Types => new[] { "Todos los tipos" }.Concat(Work.Types).ToArray();
-        public string Search { get => search; set { if (Set(ref search, value)) Filter(); } }
-        public string Type { get => type; set { if (Set(ref type, value)) Filter(); } }
-        public string Count => Items.Count + (Items.Count == 1 ? " obra" : " obras");
-        public bool Empty => Items.Count == 0;
+        public Pager Pager { get; }
+        public string[] Types => new[] { WorksPlace.AllTypes }.Concat(Work.Types).ToArray();
+        public string Search { get => place.Search; set { if (place.Search == value) return; place.Search = value ?? ""; Notify(nameof(Search)); Filter(true); } }
+        public string Type { get => place.Type; set { if (value == null || place.Type == value) return; place.Type = value; Notify(nameof(Type)); Filter(true); } }
+        public string Count => found.Count + (found.Count == 1 ? " obra" : " obras");
+        public bool Empty => found.Count == 0;
+        public bool NoWorks => works.Count == 0;
         public string EmptyTitle => works.Count == 0 ? "Tu próxima obra empieza aquí." : "No encontramos esa obra.";
         public string EmptyDescription => works.Count == 0 ? "Crea una obra y construye su presupuesto concepto por concepto, o impórtala completa desde tus archivos de Excel." : "Prueba con otro nombre, alcance o tipo de obra.";
         public string Total => Mx.Money(works.Sum(w => w.Subtotal));
-        public string FilteredTotal => Mx.Money(Items.Sum(i => i.Work.Subtotal));
-        public string PortfolioSummary => Items.Count + (Items.Count == 1 ? " obra · " : " obras · ") + FilteredTotal + " sin IVA";
+        public string FilteredTotal => Mx.Money(found.Sum(i => i.Work.Subtotal));
+        public string PortfolioSummary => found.Count + (found.Count == 1 ? " obra · " : " obras · ") + FilteredTotal + " sin IVA";
         public ICommand Create => shell.CreateWork;
         public ICommand Import => shell.ImportWork;
+        public ICommand ExportAll => shell.ExportAllWorks;
+        public ICommand ImportAll => shell.ImportAllWorks;
         public HomeViewModel(ShellViewModel shell, List<Work> works, HashSet<string> frozenWorkIds = null)
         {
             this.shell = shell;
@@ -284,12 +290,24 @@ namespace Trazal.Desktop
                 IsFrozen = frozenWorkIds != null && frozenWorkIds.Contains(w.Id),
                 Open = new ActionCommand(_ => shell.OpenWork(w))
             }).ToList();
-            Filter();
+            place = shell.WorksPlace;
+            Pager = new Pager(place.Size, place.Page, () =>
+            {
+                if (place.Size != Pager.Size) { place.Size = Pager.Size; shell.SaveWorksPerPage(place.Size); }
+                ShowPage(false);
+            });
+            Filter(false);
         }
-        private void Filter()
+        private void ShowPage(bool first)
         {
-            Items = cards.Where(c => (type == "Todos los tipos" || c.Type == type) && Mx.Contains(c.Work.Title + " " + c.Work.Type + " " + c.Work.Scope, search)).ToList();
+            Items = Pager.Slice(found, first);
+            place.Page = Pager.Page;
             Notify(nameof(Items));
+        }
+        private void Filter(bool first)
+        {
+            found = cards.Where(c => (Type == WorksPlace.AllTypes || c.Type == Type) && Mx.Contains(c.Work.Title + " " + c.Work.Type + " " + c.Work.Scope, Search)).ToList();
+            ShowPage(first);
             Notify(nameof(Empty)); Notify(nameof(Count)); Notify(nameof(FilteredTotal)); Notify(nameof(PortfolioSummary)); Notify(nameof(EmptyTitle)); Notify(nameof(EmptyDescription));
         }
     }
@@ -378,7 +396,7 @@ namespace Trazal.Desktop
                 Notify(nameof(IsAccountSection));
             }
         }
-        public bool IsWorksSection => Page is LocalWorkCopyViewModel || Page is HomeViewModel || Page is WorkViewModel || Page is ExpensesViewModel || Page is ImportViewModel || Page is WorkImportViewModel import && import.Target == ImportTarget.NewWork;
+        public bool IsWorksSection => Page is LocalWorkCopyViewModel || Page is HomeViewModel || Page is WorkViewModel || Page is ExpensesViewModel || Page is ImportViewModel || Page is WorkPackageViewModel || Page is WorkImportViewModel import && import.Target == ImportTarget.NewWork;
         public bool IsProfileSection => Page is ProfileViewModel;
         public Editor Dialog { get => dialog; private set { Set(ref dialog, value); Notify(nameof(DialogOpen)); } }
         public bool DialogOpen => Dialog != null;
@@ -432,6 +450,7 @@ namespace Trazal.Desktop
             ManageBackups = new ActionCommand(_ => OpenBackupOptions(), _ => !busy && !DialogOpen);
             RestoreBackup = new ActionCommand(async _ => await ChooseRestore(), _ => !busy && !DialogOpen);
             ConfigureImport();
+            ConfigurePackages();
             ConfigureBudget();
             ConfigurePrograma();
             ConfigureAvanceReal();
@@ -559,6 +578,7 @@ namespace Trazal.Desktop
                 Action<ProgramEdit> commit = edit =>
                 {
                     store.SaveWork(w, edit);
+                    if (existing == null) WorksPlace.Reset();
                     Dialog = null;
                     if (afterSave != null) afterSave(w); else OpenWork(w);
                     Status = existing == null ? "Obra creada y guardada en este equipo."

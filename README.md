@@ -22,7 +22,7 @@ En **Mi cuenta** están inicio de sesión, registro, recuperación y Google. Con
 
 Para compartir Trazal, genera el **instalador** con `.\build.ps1 -Test -Installer` y envía `artifacts/Trazal-<versión>-Instalador.exe`. Instala sin permisos de administrador, actualiza versiones anteriores y conserva las obras al desinstalar. Consulta [Instalador y firma digital](docs/INSTALADOR-Y-FIRMA.md) para las advertencias de Windows.
 
-Para aprender a usarlo, abre el [Manual de usuario](docs/Manual-de-usuario-Trazal.pdf) (PDF, versión 0.9.3): recorre todas las secciones paso a paso, con capturas. Sus datos son inventados.
+Para aprender a usarlo, abre el [Manual de usuario](docs/Manual-de-usuario-Trazal.pdf) (PDF, versión 0.10.0): recorre todas las secciones paso a paso, con capturas. Sus datos son inventados.
 
 También existe el paquete portable (`.\build.ps1 -Package`): extrae **todo** el ZIP y conserva las DLL y subcarpetas x86/x64. Ninguno incorpora .NET Framework.
 
@@ -33,6 +33,26 @@ Requiere **.NET Framework 4.8**. El destino previsto es Windows 7 **SP1**, tanto
 Dentro del presupuesto, abre **Gastos de la obra**. Permite crear y editar registros por fecha elegida en calendario, categoría, descripción, importe sin IVA y tasa de IVA opcional. El IVA vacío se guarda como 0 %, sin impuesto adicional. Incluye Servicios, Gastos de oficina, Gastos de oficina de campo y Depreciación, mantenimiento y rentas, inspirados en los encabezados del Excel revisado; no incorpora datos ni nombres del cliente. Filtro por categoría, subtotales sin IVA y totales filtrados con IVA. Funciona sin conceptos ni programa aprobado. Los gastos no modifican el presupuesto ni generan avance.
 
 Al abrir una base anterior a v7, se crea primero una copia `trazal.db.v<versión>-<id>.trazal` junto a la base y luego se migra en una transacción. Usa la versión nueva para seguir trabajando: las anteriores no admiten el esquema v7, que agrega el historial de cambios al programa fijado. Los respaldos completos incluyen gastos, programa e historial de avances.
+
+## Todas las obras en un .zip (0.10.0)
+
+Pensado para cambiar de computadora. En **Mis obras**, **Descargar todas** guarda un .zip con:
+
+| Contenido | Para qué sirve |
+|---|---|
+| `obras.trazal` | Los datos completos de todas las obras. Es lo que lee **Importar .zip** |
+| `Excel/` | Un libro por obra, para consultarlas sin Trazal |
+| `LEEME.txt` | Instrucciones para quien reciba el archivo |
+
+**Importar .zip** muestra la lista antes de guardar. Las obras nuevas vienen marcadas; las que ya existen con otros datos se conservan, salvo que se marquen para reemplazarlas y se confirme. Una obra que ya tiene copia en la nube no se reemplaza desde el archivo: se actualiza con Sincronización. Antes de importar se crea `Antes-de-importar-obras-….trazal`, y todo entra en una sola transacción: si algo falla, no se importa ninguna.
+
+- **No es el respaldo.** El respaldo `.trazal` incluye el perfil y, al restaurarlo, reemplaza todo. El .zip solo lleva obras y las agrega.
+- **Cuenta.** El .zip no guarda el usuario ni el perfil, solo una huella SHA-256 de la cuenta. Si se importa con la misma sesión iniciada, conserva la revisión de cada obra y no genera conflictos al sincronizar. Sin sesión o con otra cuenta, entran como obras nuevas.
+- **No está cifrado.** Contiene importes y datos de las obras.
+
+## Páginas en Mis obras (0.10.0)
+
+Con más de 12 obras, la lista se divide en páginas de 12, 24 o 48. Solo se dibujan las tarjetas visibles. La búsqueda y el filtro recorren todas las obras, y al volver de una obra se conserva la página. La lógica está en `Pager.cs`.
 
 ## Importar desde Excel (0.8.0)
 

@@ -573,10 +573,11 @@
       </Grid>
     </DataTemplate>
     <DataTemplate xmlns:imp="clr-namespace:Trazal.Desktop.Modules.Importacion.Presentation" DataType="{x:Type vm:WorkImportViewModel}"><imp:WorkImportView/></DataTemplate>
+    <DataTemplate xmlns:imp="clr-namespace:Trazal.Desktop.Modules.Importacion.Presentation" DataType="{x:Type vm:WorkPackageViewModel}"><imp:WorkPackageView/></DataTemplate>
     <DataTemplate xmlns:pgm="clr-namespace:Trazal.Desktop.Modules.Programa.Presentation" DataType="{x:Type vm:ProgramViewModel}"><pgm:ProgramaView/></DataTemplate>
     <DataTemplate DataType="{x:Type vm:HomeViewModel}">
       <StackPanel Margin="32,24,32,24">
-        <vm:AdaptiveBar MinimumPrimaryWidth="340" Gap="20" RowGap="10" Margin="0,0,0,18">
+        <vm:AdaptiveBar MinimumPrimaryWidth="410" Gap="20" RowGap="10" Margin="0,0,0,18">
           <StackPanel>
             <TextBlock Text="TU ESPACIO DE TRABAJO" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
             <TextBlock Text="Cada obra, bajo control." Style="{StaticResource Heading}" Margin="0,0,0,2" />
@@ -609,9 +610,28 @@
             </StackPanel>
           </vm:ResponsivePanel>
         </Border>
-        <vm:AdaptiveBar MinimumPrimaryWidth="160" Gap="16" RowGap="4" Margin="0,0,0,14">
-          <TextBlock Text="Mis obras" Style="{StaticResource SectionTitle}" />
-          <TextBlock Text="{Binding PortfolioSummary}" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+        <vm:AdaptiveBar x:Name="WorksBar" MinimumPrimaryWidth="250" Gap="16" RowGap="8" Margin="0,0,0,14">
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="Mis obras" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="{Binding PortfolioSummary}" Foreground="{DynamicResource Muted}" FontWeight="SemiBold" FontSize="14" Margin="0,2,0,0" />
+          </StackPanel>
+          <WrapPanel VerticalAlignment="Center">
+            <Button Command="{Binding ExportAll}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Descargar todas mis obras" ToolTip="Guarda todas tus obras en un solo archivo .zip, para pasarlas a otra computadora.">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconDownload}" Width="16" Height="16" Margin="0,0,8,0" />
+                <TextBlock Text="Descargar todas" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Command="{Binding ImportAll}" MinHeight="40" Padding="14,8" Margin="0,2,0,2" AutomationProperties.Name="Importar obras desde un .zip" ToolTip="Trae las obras que descargaste en otra computadora. Se agregan a las que ya tienes.">
+              <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Path Style="{StaticResource IconPath}" Data="{StaticResource IconBox}" Width="16" Height="16" Margin="0,0,8,0" />
+                <TextBlock Text="Importar .zip" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda para descargar e importar todas las obras">
+              <Button.ToolTip><TextBlock Text="¿Cambias de computadora? Pulsa «Descargar todas», copia el archivo .zip y ábrelo en la otra con «Importar .zip». Las obras se agregan sin borrar las que ya tengas.&#x0a;&#x0a;«Restaurar respaldo» es distinto: reemplaza todas las obras y el perfil."/></Button.ToolTip>
+            </Button>
+          </WrapPanel>
         </vm:AdaptiveBar>
         <Border Style="{StaticResource Card}" Visibility="{Binding Empty,Converter={StaticResource BoolVisibility}}" Padding="32,46">
           <StackPanel HorizontalAlignment="Center" MaxWidth="520">
@@ -624,6 +644,7 @@
               <Button Content="Importar desde Excel" Command="{Binding Import}" Margin="0,2,10,2" />
               <Button Content="Crear obra" Style="{StaticResource Primary}" Command="{Binding Create}" Margin="0,2,0,2" />
             </WrapPanel>
+            <TextBlock Text="¿Cambiaste de computadora? Descarga todas tus obras en la anterior y tráelas aquí con «Importar .zip»." Style="{StaticResource MutedText}" FontSize="14" TextAlignment="Center" TextWrapping="Wrap" Margin="0,18,0,0" Visibility="{Binding NoWorks,Converter={StaticResource BoolVisibility}}" />
           </StackPanel>
         </Border>
         <ItemsControl ItemsSource="{Binding Items}" HorizontalContentAlignment="Stretch">
@@ -687,6 +708,22 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <vm:AdaptiveBar x:Name="WorksPager" MinimumPrimaryWidth="330" Gap="16" RowGap="10" Margin="0,18,0,14" Visibility="{Binding Pager.Visible,Converter={StaticResource BoolVisibility}}">
+          <WrapPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding Pager.Range}" Foreground="{DynamicResource Muted}" FontSize="15" VerticalAlignment="Center" Margin="0,0,14,0" AutomationProperties.LiveSetting="Polite" />
+            <ComboBox ItemsSource="{Binding Pager.SizeOptions,Mode=OneTime}" SelectedItem="{Binding Pager.SizeOption}" Width="160" MinHeight="40" AutomationProperties.Name="Obras por página" />
+          </WrapPanel>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Visibility="{Binding Pager.HasPages,Converter={StaticResource BoolVisibility}}">
+            <Button Content="‹" Command="{Binding Pager.Previous}" Style="{StaticResource PageButton}" FontSize="20" ToolTip="Página anterior" AutomationProperties.Name="Página anterior" />
+            <ItemsControl ItemsSource="{Binding Pager.Slots}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate><Button Content="{Binding Label}" Command="{Binding Open}" Tag="{Binding IsCurrent}" Style="{StaticResource PageButton}" AutomationProperties.Name="{Binding Name}" /></DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Content="›" Command="{Binding Pager.Next}" Style="{StaticResource PageButton}" FontSize="20" Margin="0" ToolTip="Página siguiente" AutomationProperties.Name="Página siguiente" />
+          </StackPanel>
+        </vm:AdaptiveBar>
         <TextBlock Text="Los importes de las obras se muestran sin IVA." Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,8,0,0" />
       </StackPanel>
     </DataTemplate>
@@ -1152,7 +1189,7 @@
                   <TextBlock Text="Restaurar respaldo" VerticalAlignment="Center" Margin="0,-1,0,0" />
                 </StackPanel>
               </Button>
-              <TextBlock Text="VISTA PREVIA · 0.9" FontSize="14" Foreground="{DynamicResource Muted}" Margin="8,10,0,0" />
+              <TextBlock Text="VISTA PREVIA · 0.10" FontSize="14" Foreground="{DynamicResource Muted}" Margin="8,10,0,0" />
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>

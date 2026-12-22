@@ -18,6 +18,7 @@ namespace Trazal.Desktop
         public MainWindow()
         {
             InitializeComponent();
+            PageViewport.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler(PageButton_Click));
             SourceInitialized += (_, __) => ScrollChaining.EnableHorizontalWheel(this);
             // WorkArea is expressed in WPF device-independent units at the system DPI.
             var area = SystemParameters.WorkArea;
@@ -81,6 +82,20 @@ namespace Trazal.Desktop
                 var found = FindTextBox(child); if (found != null) return found;
             }
             return null;
+        }
+        // Al cambiar de página, la lista nueva se lee desde su primera obra y no desde el final.
+        private void PageButton_Click(object sender, RoutedEventArgs e)
+        {
+            var node = e.OriginalSource as Visual;
+            while (node != null && node != PageViewport && (node as FrameworkElement)?.Name != "WorksPager") node = VisualTreeHelper.GetParent(node) as Visual;
+            var panel = node == null || node == PageViewport ? null : VisualTreeHelper.GetParent(node) as Panel;
+            if (panel == null) return;
+            Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new System.Action(() =>
+            {
+                foreach (UIElement child in panel.Children)
+                    if (child is FrameworkElement bar && bar.Name == "WorksBar" && bar.IsDescendantOf(PageViewport))
+                        PageViewport.ScrollToVerticalOffset(PageViewport.VerticalOffset + bar.TranslatePoint(new Point(), PageViewport).Y - 12);
+            }));
         }
         private void Help_Click(object sender, RoutedEventArgs e)
             => HelpPopover.Show(sender);

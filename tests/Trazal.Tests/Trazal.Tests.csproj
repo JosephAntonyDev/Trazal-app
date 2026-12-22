@@ -32,7 +32,7 @@
     <Compile Include="Program.cs" />
     <ProjectReference Include="..\..\src\Trazal.Identity\Trazal.Identity.csproj"><Project>{D51722F8-99A1-4B64-9339-AB08D7B87E05}</Project><Name>Trazal.Identity</Name></ProjectReference>
     <Compile Include="IdentityTests.cs"/>
-    <Compile Include="LocalWorkCopyTests.cs"/>
+    <Compile Include="LocalWorkCopyTests.cs"/><Compile Include="WorkPackageTests.cs"/>
     <Compile Include="ScrollChainingTests.cs"/>
     <Compile Include="DateFormTests.cs"/>
     <Compile Include="PerformanceTests.cs"/>

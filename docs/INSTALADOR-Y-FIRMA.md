@@ -17,7 +17,7 @@ Genera `artifacts/Trazal-<versión>-Instalador.exe` y su huella `.sha256`. La pr
 - Instala para el usuario actual, sin permisos de administrador, en `%LOCALAPPDATA%\Programs\Trazal`. Requiere Windows 7 SP1 o posterior.
 - Si falta .NET Framework 4.8, lo explica y ofrece abrir la página oficial de Microsoft.
 - Instalar una versión nueva actualiza la anterior. Si Trazal está abierto, pide cerrarlo.
-- Al desinstalar pide confirmación, recuerda guardar un respaldo y avisa que las obras se conservan en `%LOCALAPPDATA%\Trazal`. El desinstalador nunca borra esa carpeta.
+- Al desinstalar pide confirmación, recuerda usar «Descargar todas» si vas a cambiar de computadora y avisa que las obras se conservan en `%LOCALAPPDATA%\Trazal`. El desinstalador nunca borra esa carpeta.
 
 ## Advertencias de Windows
 

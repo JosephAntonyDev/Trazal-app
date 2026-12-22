@@ -159,7 +159,7 @@ namespace Trazal.Data
             if (prepared == null || !File.Exists(prepared.FilePath)) throw new ArgumentException("Vuelve a seleccionar el respaldo.");
             var staged = new LocalStore(prepared.FilePath); staged.ValidateRestoredData(prepared);
             staged.ResetSyncAfterRestore(); // A restored backup must never replay an old upload or account binding.
-            var safety = Path.Combine(Path.GetDirectoryName(FilePath), "Antes-de-restaurar-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + "-" + Guid.NewGuid().ToString("N") + ".trazal");
+            var safety = SafetyPath("Antes-de-restaurar-");
             Backup(safety); // Failure here never changes the active database.
             File.Replace(prepared.FilePath, FilePath, null); // Same volume, atomic replacement after validation.
             return safety;

@@ -87,7 +87,11 @@
     <Compile Include="Modules\Importacion\Presentation\ImportGroup.cs" />
     <Compile Include="Modules\Importacion\Presentation\WorkImportViewModel.cs" />
     <Compile Include="Modules\Importacion\Presentation\WorkImportView.xaml.cs" />
+    <Compile Include="Modules\Importacion\Presentation\WorkPackageCommands.cs" />
+    <Compile Include="Modules\Importacion\Presentation\WorkPackageViewModel.cs" />
+    <Compile Include="Modules\Importacion\Presentation\WorkPackageView.xaml.cs" />
     <Page Include="Modules\Importacion\Presentation\WorkImportView.xaml" />
+    <Page Include="Modules\Importacion\Presentation\WorkPackageView.xaml" />
     <Compile Include="ProgramViewModel.cs" />
     <Compile Include="PlanningCommands.cs" />
     <Compile Include="ProgramEditCommands.cs" />
@@ -98,6 +102,7 @@
     <Compile Include="ReportCommands.cs" />
     <Compile Include="SyncViewModel.cs" />
     <Compile Include="LocalWorkCopyViewModel.cs" />
+    <Compile Include="Pager.cs" />
     <Compile Include="Theme.cs" />
     <Compile Include="ResponsivePanel.cs" />
     <Compile Include="FormInput.cs" />

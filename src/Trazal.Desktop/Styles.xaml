@@ -36,6 +36,8 @@
   <Geometry x:Key="IconExcel">M 4,5 L 20,5 L 20,19 L 4,19 Z M 4,10 L 20,10 M 10,5 L 10,19 M 15,5 L 15,19</Geometry>
   <!-- Descargar es sacar datos de Trazal; IconExcel queda para traerlos desde un archivo. -->
   <Geometry x:Key="IconDownload">M 12,4 L 12,15 M 8,11 L 12,15 L 16,11 M 4,17 L 4,20 L 20,20 L 20,17</Geometry>
+  <!-- Caja con flecha hacia dentro: traer un archivo con muchas obras. -->
+  <Geometry x:Key="IconBox">M 4,9 L 4,20 L 20,20 L 20,9 M 4,9 L 8,9 M 16,9 L 20,9 M 12,3 L 12,14 M 8.5,10.5 L 12,14 L 15.5,10.5</Geometry>
   <Geometry x:Key="IconPdf">M 6,3 L 14,3 L 18,7 L 18,21 L 6,21 Z M 14,3 L 14,7 L 18,7 M 12,11 L 12,17 M 9.5,14.5 L 12,17 L 14.5,14.5</Geometry>
   <Geometry x:Key="IconEdit">M 15.5,4.5 L 19.5,8.5 L 9,19 L 5,19 L 5,15 Z</Geometry>
   <Style x:Key="IconPath" TargetType="Path">
@@ -500,6 +502,25 @@
         <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
         <Setter Property="BorderBrush" Value="#C8B13A" />
         <Setter Property="FontWeight" Value="SemiBold" />
+      </DataTrigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="PageButton" TargetType="Button" BasedOn="{StaticResource FilterChip}">
+    <Setter Property="MinWidth" Value="40" />
+    <Setter Property="MinHeight" Value="40" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="FontSize" Value="15" />
+    <Setter Property="Margin" Value="0,0,6,0" />
+    <Style.Triggers>
+      <!-- Los puntos suspensivos no son una página: se ven como texto. -->
+      <DataTrigger Binding="{Binding Content, RelativeSource={RelativeSource Self}}" Value="…">
+        <Setter Property="Template">
+          <Setter.Value>
+            <ControlTemplate TargetType="Button">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{DynamicResource Muted}" />
+            </ControlTemplate>
+          </Setter.Value>
+        </Setter>
       </DataTrigger>
     </Style.Triggers>
   </Style>
