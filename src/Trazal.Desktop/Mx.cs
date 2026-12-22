@@ -12,6 +12,11 @@ namespace Trazal.Desktop
         public static string Quantity(decimal value) => value.ToString("#,##0.####", Culture);
         public static string Day(DateTime value) => value.ToString("dd/MM/yyyy", Culture);
         public static string Period(DateTime start, DateTime end) => Day(start) + " – " + Day(end);
+        public static string Days(DateTime start, DateTime end)
+        {
+            var days = (end.Date - start.Date).Days + 1;
+            return Quantity(days) + (days == 1 ? " día" : " días");
+        }
         public static string Percent(decimal value) => value.ToString("0.#", Culture) + " %";
 
         /// <summary>Fecha tal como la guardan los formularios.</summary>

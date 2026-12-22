@@ -1,3 +1,4 @@
+using System.Windows.Threading;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -81,6 +82,7 @@ namespace Trazal.Desktop
         private const double WideScreen = 2000;
         private readonly DataGrid grid;
         private readonly int fixedColumns;
+        private readonly int frozen;
         private readonly double width;
         private readonly string headerFormat;
         private readonly Dictionary<DataGridColumn, DataGridLength> originalWidths;
@@ -92,17 +94,29 @@ namespace Trazal.Desktop
         public TimelineColumns(DataGrid grid, double width, string headerFormat, double rowHeight, int frozen)
         {
             grid.RowHeight = rowHeight;
-            grid.SizeChanged += (_, __) =>
-            {
-                var room = grid.Columns.Take(frozen).Sum(column => column.ActualWidth) <= grid.ActualWidth / 2;
-                grid.FrozenColumnCount = room ? frozen : 0;
-            };
+            grid.SizeChanged += (_, __) => FreezeColumns();
             this.grid = grid;
+            this.frozen = frozen;
             this.width = width;
             this.headerFormat = headerFormat;
             fixedColumns = grid.Columns.Count;
             hasFlexibleColumn = grid.Columns.Any(column => column.Width.IsStar);
             originalWidths = grid.Columns.ToDictionary(column => column, column => column.Width);
+        }
+
+        private void FreezeColumns()
+        {
+            var used = grid.Columns.Take(frozen).Where(column => column.Visibility == Visibility.Visible).Sum(column => column.ActualWidth);
+            grid.FrozenColumnCount = used <= grid.ActualWidth / 2 ? frozen : 0;
+        }
+
+        /// <summary>Oculta una columna que no aporta en la vista actual y vuelve a calcular cuáles se quedan fijas.</summary>
+        public void ShowColumn(int index, bool visible)
+        {
+            var next = visible ? Visibility.Visible : Visibility.Collapsed;
+            if (grid.Columns[index].Visibility == next) return;
+            grid.Columns[index].Visibility = next;
+            grid.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(FreezeColumns));
         }
 
         public void Show(List<TimelineDay> days)

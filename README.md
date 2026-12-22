@@ -85,7 +85,8 @@ Los selectores de fecha comparten un calendario de 332 px, días de 40 px, naveg
 
 - Inicio con búsqueda sin distinguir acentos/mayúsculas por título, tipo y alcance; filtro por tipo.
 - Crear y editar obras: solo título/tipo obligatorios, alcance e IVA opcionales. Las fechas se definen en el programa. **Eliminar proyecto** está dentro de Editar obra, requiere confirmación y solo borra obras no sincronizadas ni pendientes; la API actual no permite borrar una copia remota.
-- Presupuesto manual por obra: clave, descripción, unidad, cantidad y precio final unitario sin IVA; edición y rechazo de claves duplicadas dentro de la misma obra. Su calendario diario cubre el periodo de la obra y marca en rojo las fechas con avances y en amarillo los días sin registro.
+- Presupuesto manual por obra: clave, descripción, unidad, cantidad y precio final unitario sin IVA; edición y rechazo de claves duplicadas dentro de la misma obra. Su calendario diario cubre el periodo de la obra y marca en rojo las fechas con avances y en amarillo los días sin registro. Cada concepto muestra qué porcentaje de su obra representa.
+- Flujo de efectivo: cobrado, gastado, saldo y presupuesto gastado al corte; reparto por tipo de costo y de cobro; gastos y cobros en pestañas, y estado de pérdidas y ganancias.
 - Cálculo decimal: importe por concepto redondeado a centavos, suma, IVA y total. IVA desconocido se distingue de 0 %. No hay desglose APU/indirectos/utilidad todavía.
 - Perfil completo en otra vista, con validación de correo opcional. Guardar se deshabilita sin cambios; formularios nuevos exigen el mínimo válido.
 - Tema claro/oscuro/sistema persistido, ayudas «?», navegación con teclado y diálogo que bloquea la vista de fondo.

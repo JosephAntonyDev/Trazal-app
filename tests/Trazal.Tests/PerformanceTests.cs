@@ -130,6 +130,76 @@ namespace Trazal.Tests
                 finally { window.DataContext = null; window.Close(); }
             });
 
+            Check("Las tarjetas de obras miden lo mismo y alinean sus renglones con cualquier texto", () =>
+            {
+                var store = new LocalStore(Path.Combine(folder, "cards.db"));
+                var longText = string.Join(" ", Enumerable.Repeat("Rehabilitación del camino, tramo km 0+000 al km 7+100", 5)).Substring(0, 180);
+                foreach (var texts in new[] { new[] { "Aula", "" }, new[] { longText, longText }, new[] { "Banqueta", longText }, new[] { longText, "Centro" } })
+                    store.SaveWork(new Work { Title = texts[0], Scope = texts[1], Type = Work.Types[0], StartDate = DateTime.Today, EndDate = DateTime.Today.AddDays(9) });
+                var shell = new ShellViewModel(store);
+                var window = new MainWindow { DataContext = shell };
+                var root = (UIElement)window.Content;
+                try
+                {
+                    foreach (var width in new[] { 664d, 1100d, 1520d })
+                    {
+                        shell.OpenHome();
+                        LayoutRoot(root, width, 800);
+                        var cards = Visuals<Button>(root).Where(b => b.DataContext is WorkCard && b.ActualHeight > 0).ToList();
+                        Equal(4, cards.Count);
+                        Equal(1, cards.Select(card => Math.Round(card.ActualHeight, 1) + ": " + string.Join(" ", Visuals<TextBlock>(card)
+                            .Select(text => Math.Round(text.TranslatePoint(new Point(0, 0), card).Y, 1)))).Distinct().Count());
+                    }
+                }
+                finally { window.DataContext = null; window.Close(); }
+            });
+
+            Check("Flujo y Presupuesto resumen proporciones, IVA y presupuesto gastado", () =>
+            {
+                var store = new LocalStore(Path.Combine(folder, "summaries.db"));
+                var start = DateTime.Today.AddDays(-20);
+                var work = new Work { Title = "Con IVA", Type = Work.Types[0], StartDate = start, EndDate = DateTime.Today, Vat = 16 };
+                var other = new Work { Title = "Sin IVA definido", Type = Work.Types[0], StartDate = start, EndDate = DateTime.Today };
+                store.SaveWork(work); store.SaveWork(other);
+                Func<Work, string, decimal, Concept> concept = (owner, code, price) => new Concept { WorkId = owner.Id, Code = code, Description = code, Unit = "m", Quantity = 1, UnitPrice = price, PlannedStartDate = start, PlannedEndDate = start.AddDays(4) };
+                store.SaveConcept(concept(work, "A", 750)); store.SaveConcept(concept(work, "B", 250)); store.SaveConcept(concept(other, "C", 500));
+                var shell = new ShellViewModel(store);
+
+                shell.OpenFlujo(work);
+                var flow = (Trazal.Desktop.Modules.FlujoEfectivo.Presentation.FlujoViewModel)shell.Page;
+                Equal("0 %", flow.CostShares[0].Percent);
+                Equal(true, flow.ShowEmptyExpenses);
+                store.SaveExpense(new Expense { WorkId = work.Id, Date = start, Category = "Materiales", Description = "Cemento", Amount = 900, Vat = 0 });
+                store.SaveExpense(new Expense { WorkId = work.Id, Date = start.AddDays(10), Category = "Central · Servicios", Description = "Luz", Amount = 300, Vat = 16 });
+                store.SaveIncome(new Income { WorkId = work.Id, Date = start, Category = Income.Categories[0], Description = "Anticipo", Amount = 1000, Vat = 0 });
+                flow.Reload();
+                Equal("75 %|25 %|0 %", string.Join("|", flow.CostShares.Select(s => s.Percent)));
+                Equal("100 %|0 %", string.Join("|", flow.IncomeShares.Select(s => s.Percent)));
+                Equal("Gastos (2)", flow.ExpensesTabLabel); Equal("Cobros (1)", flow.IncomeTabLabel);
+                Equal("120 %", flow.BudgetPercentDisplay); Equal(100d, flow.BudgetPercentValue); Equal(true, flow.IsOverBudget);
+                Equal(true, flow.IsNetNegative);
+                Equal("Sin IVA registrado", flow.PeriodCollectedSubdetail);
+                // Consultar solo una parte del periodo no cambia cuánto presupuesto lleva gastado la obra.
+                flow.From = start.AddDays(5);
+                Equal("0 %|100 %|0 %", string.Join("|", flow.CostShares.Select(s => s.Percent)));
+                Equal(true, flow.CostShares[0].Accumulated.EndsWith(ShellViewModel.Money(900)));
+                Equal("120 %", flow.BudgetPercentDisplay);
+                flow.ShowIncomeTab.Execute(null);
+                Equal(true, flow.IsIncomeTab && !flow.IsExpensesTab && flow.ShowEmptyIncome && !flow.ShowEmptyExpenses);
+
+                shell.ShowBudget.Execute(null);
+                var budget = (BudgetViewModel)shell.Page;
+                budget.SelectedWorkOption = budget.WorkOptions[0];
+                Equal("IVA por definir en 1 obra", budget.TaxSummary);
+                budget.SelectedWorkOption = budget.WorkOptions.First(o => o.WorkId == work.Id);
+                Equal("IVA " + ShellViewModel.Money(160) + " · Total " + ShellViewModel.Money(1160), budget.TaxSummary);
+                Equal("75 % de la obra", budget.Items.First(i => i.Code == "A").Share);
+                Equal("5 días", budget.Items[0].Duration);
+                budget.Search = "zzz";
+                Equal(true, budget.Empty && !budget.CanAddFirst);
+                Equal("No encontramos ese concepto.", budget.EmptyTitle);
+            });
+
             Check("Guardar el programa actualiza la misma pantalla y conserva el concepto elegido", () =>
             {
                 var store = new LocalStore(Path.Combine(folder, "performance-reload.db"));

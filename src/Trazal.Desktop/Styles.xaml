@@ -782,6 +782,25 @@
       </Setter.Value>
     </Setter>
   </Style>
+  <!-- Barra de proporción: se adapta al ancho disponible. -->
+  <Style x:Key="ShareBar" TargetType="ProgressBar">
+    <Setter Property="Minimum" Value="0" />
+    <Setter Property="Maximum" Value="100" />
+    <Setter Property="Height" Value="8" />
+    <Setter Property="Focusable" Value="False" />
+    <Setter Property="Foreground" Value="#6C8056" />
+    <Setter Property="Background" Value="{DynamicResource Line}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ProgressBar">
+          <Grid>
+            <Border x:Name="PART_Track" Background="{TemplateBinding Background}" CornerRadius="4" />
+            <Border x:Name="PART_Indicator" Background="{TemplateBinding Foreground}" CornerRadius="4" HorizontalAlignment="Left" />
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
   <Style x:Key="GridActionButton" TargetType="Button" BasedOn="{StaticResource Quiet}">
     <Setter Property="Padding" Value="10,4" />
     <Setter Property="MinHeight" Value="32" />

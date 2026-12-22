@@ -8,6 +8,28 @@ using Trazal.Data;
 
 namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
 {
+    /// <summary>Un renglón de «en qué se gastó» o «de dónde entró»: importe del periodo y su proporción.</summary>
+    public sealed class FlowShare
+    {
+        public string Name { get; }
+        public string Amount { get; }
+        public string Percent { get; }
+        public double Value { get; }
+        public string Accumulated { get; }
+        public bool IsPending { get; }
+
+        public FlowShare(string name, decimal amount, decimal total, decimal? accumulated, bool isPending = false)
+        {
+            Name = name;
+            Amount = Mx.Money(amount);
+            var share = total <= 0m ? 0m : amount / total * 100m;
+            Percent = Mx.Percent(share);
+            Value = (double)share;
+            Accumulated = accumulated.HasValue ? "Acumulado al corte: " + Mx.Money(accumulated.Value) : "";
+            IsPending = isPending;
+        }
+    }
+
     public sealed class FlujoViewModel : Observable, IWorkPage
     {
         private readonly ShellViewModel shell;
@@ -55,6 +77,8 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
         public ICommand EditIncome { get; }
         public ICommand AddExpense { get; }
         public ICommand EditExpense { get; }
+        public ICommand ShowExpensesTab { get; }
+        public ICommand ShowIncomeTab { get; }
         public ICommand UsePeriodCollectedSales { get; }
         public ICommand UseAccumulatedCollectedSales { get; }
         public ICommand UseEarnedValueSales { get; }
@@ -95,21 +119,23 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
 
         public bool HasStatement => Statement != null;
 
+        /// <summary>Qué falta para calcular el resultado; vacío cuando ya se calculó.</summary>
         public string ResultDisplay { get; private set; } = "";
+        public bool HasResultMessage => ResultDisplay.Length > 0;
 
         private void CalculateStatement()
         {
             Statement = null;
             decimal amount;
             if (string.IsNullOrWhiteSpace(Sales))
-                ResultDisplay = "Ingresa las ventas reconocidas sin IVA o elige una referencia rápida para calcular la cascada de resultados.";
+                ResultDisplay = "Escribe las ventas o elige una referencia para calcular la utilidad.";
             else if (!decimal.TryParse(Sales.Trim(), NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out amount))
                 ResultDisplay = "Usa punto decimal y omite separadores de miles.";
             else
                 try
                 {
                     Statement = Period.BuildStatement(amount);
-                    ResultDisplay = (Statement.OperatingResult < 0 ? "Pérdida de operación " : "Utilidad de operación ") + Mx.Money(Statement.OperatingResult);
+                    ResultDisplay = "";
                 }
                 catch (ArgumentException ex) { ResultDisplay = ex.Message; }
         }
@@ -120,7 +146,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
         public string StatementSalesDisplay => Statement == null ? "—" : Mx.Money(Statement.RecognizedSales);
         public string StatementDirectDisplay => Period == null ? Mx.Money(0m) : Mx.Money(Period.Direct);
         public string StatementGrossProfitDisplay => Statement == null ? "—" : Mx.Money(Statement.GrossProfit);
-        public string StatementGrossMarginDisplay => Statement == null ? "Pendiente de ventas" : FormatPercent(Statement.GrossMarginPercent);
+        public string StatementGrossMarginDisplay => Statement == null ? "" : FormatPercent(Statement.GrossMarginPercent);
         public bool IsGrossLoss => Statement != null && Statement.GrossProfit < 0m;
         public string StatementCentralDisplay => Period == null ? Mx.Money(0m) : Mx.Money(Period.Central);
         public string StatementFieldDisplay => Period == null ? Mx.Money(0m) : Mx.Money(Period.Field);
@@ -132,44 +158,58 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             ? "Incluye " + Mx.Money(Period.BondPenalties) + " por penalización / incumplimiento de fianza."
             : "";
         public string StatementOperatingResultDisplay => Statement == null ? "—" : Mx.Money(Statement.OperatingResult);
-        public string StatementOperatingMarginDisplay => Statement == null ? "Captura ventas reconocidas" : FormatPercent(Statement.OperatingMarginPercent);
+        public string StatementOperatingMarginDisplay => Statement == null ? "" : FormatPercent(Statement.OperatingMarginPercent);
+        public string GrossLabel => IsGrossLoss ? "Pérdida bruta" : "Utilidad bruta";
+        public string OperatingLabel => IsOperatingLoss ? "Pérdida de operación" : "Utilidad de operación";
         public bool IsOperatingLoss => Statement != null && Statement.OperatingResult < 0m;
 
         public CashFlow Period { get; private set; }
         public CashFlow Accumulated { get; private set; }
 
-        public string PeriodCollectedSubdetail => Period == null ? "" : "Base " + Mx.Money(Period.CollectedBase) + " · IVA " + Mx.Money(Period.CollectedTax);
-        public string PeriodPaidSubdetail => Period == null ? "" : "Base " + Mx.Money(Period.PaidBase) + " · IVA " + Mx.Money(Period.PaidTax);
-        public string PeriodNetSubdetail => Period == null ? "" : "Base " + Mx.Money(Period.NetBase) + " · IVA " + Mx.Money(Period.NetTax);
-        public string AccumulatedNetSubdetail => Accumulated == null ? "" : "Base " + Mx.Money(Accumulated.NetBase) + " · IVA " + Mx.Money(Accumulated.NetTax);
+        private static string TaxDetail(decimal subtotal, decimal tax) => tax == 0m ? "Sin IVA registrado" : "Base " + Mx.Money(subtotal) + " · IVA " + Mx.Money(tax);
+        public string PeriodCollectedSubdetail => TaxDetail(Period.CollectedBase, Period.CollectedTax);
+        public string PeriodPaidSubdetail => TaxDetail(Period.PaidBase, Period.PaidTax);
+        public string PeriodNetSubdetail => HasPeriodStart ? "Acumulado al corte: " + Mx.Money(Accumulated.Net) : TaxDetail(Period.NetBase, Period.NetTax);
+        public string NetDescription => "Base " + Mx.Money(Period.NetBase) + " · IVA " + Mx.Money(Period.NetTax) +
+            "\nAcumulado al corte: " + Mx.Money(Accumulated.Net) + " (base " + Mx.Money(Accumulated.NetBase) + " · IVA " + Mx.Money(Accumulated.NetTax) + ")";
+        public bool IsNetNegative => Period.Net < 0m;
+        public bool HasPeriodStart => from.HasValue;
+        public string RangeDisplay => HasPeriodStart ? "Del " + Mx.Day(from.Value) + " al " + Mx.Day(Cut) : "Todo lo registrado hasta el " + Mx.Day(Cut);
 
-        public string IncomeDetails => "Base " + Mx.Money(Receipts.Sum(i => i.Amount)) +
-            " · IVA " + Mx.Money(Receipts.Sum(i => i.Tax)) +
-            " · Total " + Mx.Money(Receipts.Sum(i => i.Total));
+        public List<FlowShare> CostShares { get; private set; } = new List<FlowShare>();
+        public List<FlowShare> IncomeShares { get; private set; } = new List<FlowShare>();
         public bool EmptyReceipts => Receipts.Count == 0;
-        public string Breakdown => Period == null ? "" : "Periodo sin IVA · Directos " + Mx.Money(Period.Direct) +
-            " · Indirectos central " + Mx.Money(Period.Central) + " · Indirectos campo " + Mx.Money(Period.Field) +
-            " · Por clasificar " + Mx.Money(Period.Pending);
-        public string AccumulatedBreakdown => Accumulated == null ? "" : "Acumulado al corte sin IVA · Directos " + Mx.Money(Accumulated.Direct) +
-            " · Indirectos central " + Mx.Money(Accumulated.Central) + " · Indirectos campo " + Mx.Money(Accumulated.Field) +
-            " · Por clasificar " + Mx.Money(Accumulated.Pending);
+
+        private bool incomeTab;
+        public bool IsIncomeTab => incomeTab;
+        public bool IsExpensesTab => !incomeTab;
+        public string ExpensesTabLabel => "Gastos (" + Items.Count + ")";
+        public string IncomeTabLabel => "Cobros (" + Receipts.Count + ")";
+        public bool ShowEmptyExpenses => IsExpensesTab && Empty;
+        public bool ShowEmptyIncome => IsIncomeTab && EmptyReceipts;
+
+        private void ShowTab(bool income)
+        {
+            if (!Set(ref incomeTab, income, nameof(IsIncomeTab))) return;
+            Notify(nameof(IsExpensesTab));
+            Notify(nameof(ShowEmptyExpenses));
+            Notify(nameof(ShowEmptyIncome));
+        }
+
+        private DateTime Cut => (cutDate ?? DateTime.Today).Date;
 
         public decimal SubtotalValue => Items.Sum(expense => expense.Amount);
         public string SubtotalDisplay => Mx.Money(SubtotalValue);
         public string TaxDisplay => Mx.Money(Items.Sum(expense => expense.Tax));
         public string TotalDisplay => Mx.Money(Items.Sum(expense => expense.Total));
-        public string CountDisplay => Items.Count + (Items.Count == 1 ? " gasto del periodo" : " gastos del periodo");
-        public bool IsOverBudget => selectedWorkBudget > 0 && SubtotalValue > selectedWorkBudget;
-        public string BudgetShareDisplay
-        {
-            get
-            {
-                if (selectedWork == null) return "Selecciona una obra";
-                if (selectedWorkBudget <= 0) return "Sin presupuesto base capturado";
-                var pct = Math.Round(SubtotalValue / selectedWorkBudget * 100m, 1);
-                return pct.ToString("0.#", Mx.Culture) + " % del presupuesto sin IVA (" + Mx.Money(selectedWorkBudget) + ")";
-            }
-        }
+        // El presupuesto es de toda la obra: se compara con lo gastado desde el inicio, no solo con el periodo consultado.
+        public bool IsOverBudget => selectedWorkBudget > 0 && Accumulated.PaidBase > selectedWorkBudget;
+        private decimal BudgetPercent => selectedWorkBudget <= 0 ? 0m : Accumulated.PaidBase / selectedWorkBudget * 100m;
+        public string BudgetPercentDisplay => selectedWorkBudget <= 0 ? "—" : Mx.Percent(BudgetPercent);
+        public double BudgetPercentValue => (double)Math.Min(100m, BudgetPercent);
+        public string BudgetShareDisplay => selectedWork == null ? "Selecciona una obra"
+            : selectedWorkBudget <= 0 ? "Sin conceptos en el presupuesto"
+            : "de " + Mx.Money(selectedWorkBudget) + " sin IVA";
         public bool Empty => Items.Count == 0;
         public bool HasMultipleWorks => works.Count > 1;
         public bool HasSingleWork => selectedWork != null && works.Count <= 1;
@@ -181,10 +221,12 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             this.shell = shell;
             this.store = store;
             selectedWork = initialWork;
-            AddIncome = new ActionCommand(_ => shell.EditIncome(selectedWork, null, Load, cutDate), _ => selectedWork != null);
+            AddIncome = new ActionCommand(_ => shell.EditIncome(selectedWork, null, () => { ShowTab(true); Load(); }, cutDate), _ => selectedWork != null);
             EditIncome = new ActionCommand(i => shell.EditIncome(selectedWork, (Income)i, Load, cutDate), i => selectedWork != null && i is Income);
-            AddExpense = new ActionCommand(_ => shell.EditExpense(selectedWork, null, Load, cutDate), _ => selectedWork != null);
+            AddExpense = new ActionCommand(_ => shell.EditExpense(selectedWork, null, () => { ShowTab(false); Load(); }, cutDate), _ => selectedWork != null);
             EditExpense = new ActionCommand(e => shell.EditExpense(selectedWork, (Expense)e, Load, cutDate), e => selectedWork != null && e is Expense);
+            ShowExpensesTab = new ActionCommand(_ => ShowTab(false));
+            ShowIncomeTab = new ActionCommand(_ => ShowTab(true));
             UsePeriodCollectedSales = new ActionCommand(_ => Sales = (Period?.CollectedBase ?? 0m).ToString("0.00", CultureInfo.InvariantCulture), _ => Period != null);
             UseAccumulatedCollectedSales = new ActionCommand(_ => Sales = (Accumulated?.CollectedBase ?? 0m).ToString("0.00", CultureInfo.InvariantCulture), _ => Accumulated != null);
             UseEarnedValueSales = new ActionCommand(_ => Sales = earnedValueAtCut.ToString("0.00", CultureInfo.InvariantCulture), _ => selectedWork != null);
@@ -219,7 +261,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
         // Cambiar fechas filtra lo ya leído, sin volver a consultar la base.
         private void ApplyRange()
         {
-            var cut = (cutDate ?? DateTime.Today).Date;
+            var cut = Cut;
             earnedValueAtCut = data.Concepts.Sum(c => Scheduling.ValueAt(c, Scheduling.ActualAt(progress[c.Id], cut)));
             var incomes = data.Incomes.Where(i => i.Date <= cut).ToList();
             var costs = data.Expenses.Where(e => e.Date <= cut).ToList();
@@ -229,29 +271,28 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
                 .OrderByDescending(expense => expense.Date).ThenBy(expense => expense.Id).ToList();
 
             Period = new CashFlow(Receipts, Items);
-            Notify(nameof(Items));
-            Notify(nameof(Receipts));
-            Notify(nameof(Period));
-            Notify(nameof(Accumulated));
-            Notify(nameof(HasInvalidRange));
-            Notify(nameof(RangeWarning));
-            Notify(nameof(PeriodCollectedSubdetail));
-            Notify(nameof(PeriodPaidSubdetail));
-            Notify(nameof(PeriodNetSubdetail));
-            Notify(nameof(AccumulatedNetSubdetail));
-            Notify(nameof(IncomeDetails));
-            Notify(nameof(EmptyReceipts));
-            Notify(nameof(Breakdown));
-            Notify(nameof(AccumulatedBreakdown));
-            Notify(nameof(SubtotalValue));
-            Notify(nameof(SubtotalDisplay));
-            Notify(nameof(TaxDisplay));
-            Notify(nameof(TotalDisplay));
-            Notify(nameof(CountDisplay));
-            Notify(nameof(IsOverBudget));
-            Notify(nameof(BudgetShareDisplay));
-            Notify(nameof(HasSingleWork));
-            Notify(nameof(Empty));
+            Func<decimal, decimal?> atCut = amount => HasPeriodStart ? amount : (decimal?)null;
+            CostShares = new List<FlowShare>
+            {
+                new FlowShare("Costo directo", Period.Direct, Period.PaidBase, atCut(Accumulated.Direct)),
+                new FlowShare("Oficina central", Period.Central, Period.PaidBase, atCut(Accumulated.Central)),
+                new FlowShare("Oficina de campo", Period.Field, Period.PaidBase, atCut(Accumulated.Field))
+            };
+            if (Period.Pending > 0m || Accumulated.Pending > 0m)
+                CostShares.Add(new FlowShare("Por clasificar", Period.Pending, Period.PaidBase, atCut(Accumulated.Pending), true));
+            IncomeShares = Income.Categories.Select(category => new FlowShare(category == "Estimación cobrada" ? "Estimaciones cobradas" : category + "s",
+                Receipts.Where(i => i.Category == category).Sum(i => i.Amount), Period.CollectedBase,
+                atCut(incomes.Where(i => i.Category == category).Sum(i => i.Amount)))).ToList();
+            foreach (var prop in new[]
+            {
+                nameof(Items), nameof(Receipts), nameof(Period), nameof(Accumulated), nameof(HasInvalidRange), nameof(RangeWarning),
+                nameof(HasPeriodStart), nameof(RangeDisplay), nameof(CostShares), nameof(IncomeShares),
+                nameof(PeriodCollectedSubdetail), nameof(PeriodPaidSubdetail), nameof(PeriodNetSubdetail), nameof(NetDescription), nameof(IsNetNegative),
+                nameof(ExpensesTabLabel), nameof(IncomeTabLabel), nameof(Empty), nameof(EmptyReceipts), nameof(ShowEmptyExpenses), nameof(ShowEmptyIncome),
+                nameof(SubtotalValue), nameof(SubtotalDisplay), nameof(TaxDisplay), nameof(TotalDisplay),
+                nameof(IsOverBudget), nameof(BudgetPercentDisplay), nameof(BudgetPercentValue), nameof(BudgetShareDisplay), nameof(HasSingleWork)
+            })
+                Notify(prop);
             NotifyStatement();
             CommandManager.InvalidateRequerySuggested();
         }
@@ -261,7 +302,7 @@ namespace Trazal.Desktop.Modules.FlujoEfectivo.Presentation
             CalculateStatement();
             foreach (var prop in new[]
             {
-                nameof(Statement), nameof(HasStatement), nameof(ResultDisplay),
+                nameof(Statement), nameof(HasStatement), nameof(ResultDisplay), nameof(HasResultMessage), nameof(GrossLabel), nameof(OperatingLabel),
                 nameof(StatementSalesDisplay), nameof(StatementDirectDisplay),
                 nameof(StatementGrossProfitDisplay), nameof(StatementGrossMarginDisplay), nameof(IsGrossLoss),
                 nameof(StatementCentralDisplay), nameof(StatementFieldDisplay), nameof(StatementOperatingExpensesDisplay),

@@ -46,14 +46,7 @@ namespace Trazal.Desktop
         public string QuantityDisplay => Mx.Quantity(Quantity) + " " + Unit;
         public string UnitPriceDisplay => "$" + Concept.UnitPrice.ToString("#,##0.00##", Mx.Culture);
         public string AmountDisplay => Mx.Money(Concept.Amount);
-        public string Duration
-        {
-            get
-            {
-                var days = (Concept.PlannedEndDate.Date - Concept.PlannedStartDate.Date).Days + 1;
-                return days == 1 ? "1 día" : Mx.Quantity(days) + " días";
-            }
-        }
+        public string Duration => Mx.Days(Concept.PlannedStartDate, Concept.PlannedEndDate);
         /// <summary>Primer día con algo programado; si no hay, el inicio del concepto.</summary>
         public DateTime FirstDay => PlanDays.Select(day => day.Date).Concat(EffectiveAmounts.Select(day => day.Date))
             .DefaultIfEmpty(Concept.PlannedStartDate).Min().Date;

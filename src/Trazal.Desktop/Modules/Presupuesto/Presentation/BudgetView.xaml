@@ -12,13 +12,14 @@
     <vm:AdaptiveBar MinimumPrimaryWidth="240" Gap="16" RowGap="10" Margin="0,0,0,14">
       <StackPanel>
         <TextBlock Text="Presupuesto" Style="{StaticResource Heading}" Margin="0,0,0,2" />
-        <TextBlock Text="Catálogo general de conceptos, precios unitarios e importes sin IVA por obra."
+        <TextBlock Text="Conceptos, precios unitarios e importes sin IVA de tus obras."
                    Foreground="{DynamicResource Muted}" FontSize="14" />
       </StackPanel>
       <WrapPanel VerticalAlignment="Center">
         <Button Command="{Binding Import}"
                 Margin="0,2,10,2"
-                ToolTip="Selecciona una obra en borrador en el filtro para importar conceptos desde Excel."
+                ToolTip="Elige una obra en el filtro para importar sus conceptos desde Excel."
+                ToolTipService.ShowOnDisabled="True"
                 AutomationProperties.Name="Importar Excel">
           <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
             <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,7,0" />
@@ -37,7 +38,7 @@
       </WrapPanel>
     </vm:AdaptiveBar>
 
-    <vm:SplitPanel Grid.Row="1" PrimaryRatio="0.66" Breakpoint="800" Gap="14" Margin="0,0,0,14">
+    <vm:SplitPanel Grid.Row="1" PrimaryRatio="0.66" Breakpoint="800" Gap="14" StretchHeight="True" Margin="0,0,0,14">
       <Border Style="{StaticResource Card}" Padding="16,12">
         <vm:ResponsivePanel ColumnsLimit="2" MinimumItemWidth="210" Gap="14">
           <StackPanel>
@@ -61,14 +62,14 @@
 
       <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,12">
         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="IMPORTE FILTRADO SIN IVA" Foreground="{DynamicResource Muted}" FontSize="14" FontWeight="SemiBold" />
+          <TextBlock Text="{Binding TotalTitle}" Foreground="{DynamicResource Muted}" FontSize="14" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
           <TextBlock Text="{Binding TotalImporte}"
-                     FontSize="25"
+                     FontSize="24"
                      FontWeight="SemiBold"
                      TextWrapping="NoWrap"
                      TextTrimming="CharacterEllipsis"
-                     Margin="0,4,0,2" />
-          <TextBlock Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontSize="15" />
+                     Margin="0,2,0,2" />
+          <TextBlock Text="{Binding TaxSummary}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding TaxSummary}" />
         </StackPanel>
       </Border>
     </vm:SplitPanel>
@@ -81,16 +82,17 @@
         </Grid.RowDefinitions>
         <Border Background="{DynamicResource Tint}" Padding="16,11">
           <vm:AdaptiveBar MinimumPrimaryWidth="200" Gap="12" RowGap="8">
-            <TextBlock Text="Catálogo de conceptos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <WrapPanel VerticalAlignment="Center">
-              <CheckBox IsChecked="{Binding ShowTimeline}" Content="Mostrar calendario diario de avances" FontSize="14" VerticalAlignment="Center" Margin="0,2,12,2"/>
+              <TextBlock Text="Catálogo de conceptos" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+              <TextBlock Text="{Binding Count}" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center"/>
+            </WrapPanel>
+            <WrapPanel VerticalAlignment="Center">
+              <CheckBox IsChecked="{Binding ShowTimeline}" Content="Mostrar calendario diario de avances" FontSize="14" VerticalAlignment="Center" Margin="0,2,16,2"/>
               <WrapPanel VerticalAlignment="Center" Visibility="{Binding ShowTimeline, Converter={StaticResource BoolVisibility}}">
-                <Border Background="#FFFFC107" CornerRadius="3" Padding="8,4" Margin="0,2,8,2">
-                  <TextBlock Text="Sin avance" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource InkOnYellow}" TextWrapping="NoWrap"/>
-                </Border>
-                <Border Background="#FFDC3545" CornerRadius="3" Padding="8,4" Margin="0,2,0,2">
-                  <TextBlock Text="Avance registrado" FontSize="14" FontWeight="SemiBold" Foreground="White" TextWrapping="NoWrap"/>
-                </Border>
+                <Border Background="#FFFFC107" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
+                <TextBlock Text="Sin avance" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap" Margin="0,0,16,0"/>
+                <Border Background="#FFDC3545" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
+                <TextBlock Text="Avance registrado" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap"/>
               </WrapPanel>
             </WrapPanel>
           </vm:AdaptiveBar>
@@ -121,31 +123,38 @@
                                   ElementStyle="{StaticResource GridTextEllipsis}" />
               <DataGridTextColumn Header="Concepto"
                                   Binding="{Binding Description}"
-                                  Width="*" MinWidth="175" CellStyle="{StaticResource FrozenEdgeCell}"
+                                  Width="*" MinWidth="240" CellStyle="{StaticResource FrozenEdgeCell}"
                                   ElementStyle="{StaticResource GridTextWrap}" />
               <DataGridTextColumn Header="Cantidad"
-                                  Binding="{Binding Quantity}"
-                                  Width="98" MinWidth="90"
+                                  Binding="{Binding QuantityDisplay, Mode=OneWay}" SortMemberPath="Concept.Quantity"
+                                  Width="124" MinWidth="124"
                                   HeaderStyle="{StaticResource RightColumnHeader}"
                                   ElementStyle="{StaticResource GridNumber}" />
-              <DataGridTextColumn Header="Unidad"
-                                  Binding="{Binding Unit}"
-                                  Width="84" MinWidth="78"
-                                  ElementStyle="{StaticResource GridTextEllipsis}" />
               <DataGridTextColumn Header="P. unitario"
-                                  Binding="{Binding UnitPrice}"
-                                  Width="118" MinWidth="110"
+                                  Binding="{Binding UnitPrice}" SortMemberPath="Concept.UnitPrice"
+                                  Width="124" MinWidth="124"
                                   HeaderStyle="{StaticResource RightColumnHeader}"
                                   ElementStyle="{StaticResource GridNumber}" />
-              <DataGridTextColumn Header="Importe"
-                                  Binding="{Binding Amount}"
-                                  Width="136" MinWidth="128"
-                                  HeaderStyle="{StaticResource RightColumnHeader}"
-                                  ElementStyle="{StaticResource GridNumberStrong}" />
-              <DataGridTextColumn Header="Período planeado"
-                                  Binding="{Binding PlannedPeriod, Mode=OneWay}"
-                                  Width="216" MinWidth="216"
-                                  ElementStyle="{StaticResource GridTextEllipsis}" />
+              <DataGridTemplateColumn Header="Importe sin IVA" SortMemberPath="Concept.Amount" Width="152" MinWidth="152" HeaderStyle="{StaticResource RightColumnHeader}">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding Amount}" TextAlignment="Right" HorizontalAlignment="Right" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Share}" TextAlignment="Right" HorizontalAlignment="Right" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
+              <DataGridTemplateColumn Header="Período planeado" SortMemberPath="Concept.PlannedStartDate" Width="216" MinWidth="216">
+                <DataGridTemplateColumn.CellTemplate>
+                  <DataTemplate>
+                    <StackPanel VerticalAlignment="Center">
+                      <TextBlock Text="{Binding PlannedPeriod}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Text="{Binding Duration}" Foreground="{DynamicResource Muted}" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </DataGridTemplateColumn.CellTemplate>
+              </DataGridTemplateColumn>
               <DataGridTemplateColumn Width="96" MinWidth="96">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
@@ -169,17 +178,18 @@
             <Border Style="{StaticResource EmptyIconBadge}">
               <Path Data="{StaticResource IconBudget}" Stroke="{DynamicResource Ink}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="26" Height="26" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
-            <TextBlock Text="Sin conceptos en el presupuesto."
+            <TextBlock Text="{Binding EmptyTitle}"
                        FontSize="22"
                        FontWeight="SemiBold"
                        TextAlignment="Center" />
-            <TextBlock Text="Agrega conceptos con cantidad, unidad y precio unitario."
+            <TextBlock Text="{Binding EmptyDescription}"
                        Foreground="{DynamicResource Muted}"
                        TextAlignment="Center"
                        Margin="0,12,0,24" />
             <Button Style="{StaticResource Primary}"
                     Command="{Binding Add}"
                     HorizontalAlignment="Center"
+                    Visibility="{Binding CanAddFirst, Converter={StaticResource BoolVisibility}}"
                     AutomationProperties.Name="Agregar primer concepto">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <TextBlock Text="Agregar primer concepto" VerticalAlignment="Center" />

@@ -395,7 +395,14 @@ namespace Trazal.Desktop
         public int ColumnsLimit { get; set; } = 2;
         public double MinimumItemWidth { get; set; } = 310;
         public double Gap { get; set; } = 22;
-        private int Columns(double width) => Math.Max(1, Math.Min(ColumnsLimit, (int)((width + Gap) / (MinimumItemWidth + Gap))));
+        /// <summary>Reparte los elementos sin dejar uno solo en el último renglón: cuatro tarjetas van en 4, 2+2 o una por renglón, nunca 3+1.</summary>
+        public bool AvoidOrphan { get; set; }
+        private int Columns(double width, int count)
+        {
+            var columns = Math.Max(1, Math.Min(ColumnsLimit, (int)((width + Gap) / (MinimumItemWidth + Gap))));
+            while (AvoidOrphan && columns > 2 && count > columns && count % columns == 1) columns--;
+            return columns;
+        }
 
         private List<UIElement> VisibleChildren()
         {
@@ -415,7 +422,7 @@ namespace Trazal.Desktop
             var visible = VisibleChildren();
             if (visible.Count == 0) return new Size(width, 0);
 
-            var columns = Columns(width);
+            var columns = Columns(width, visible.Count);
             var itemWidth = Math.Max(0, (width - Gap * (columns - 1)) / columns);
             double totalHeight = 0, rowHeight = 0;
             for (int i = 0; i < visible.Count; i++)
@@ -437,7 +444,7 @@ namespace Trazal.Desktop
             var visible = VisibleChildren();
             if (visible.Count == 0) return finalSize;
 
-            int columns = Columns(finalSize.Width);
+            int columns = Columns(finalSize.Width, visible.Count);
             var width = Math.Max(0, (finalSize.Width - Gap * (columns - 1)) / columns);
             double top = 0;
             for (int start = 0; start < visible.Count; start += columns)

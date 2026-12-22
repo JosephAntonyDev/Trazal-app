@@ -583,7 +583,7 @@
           <StackPanel>
             <TextBlock Text="TU ESPACIO DE TRABAJO" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="0,0,0,4" />
             <TextBlock Text="Cada obra, bajo control." Style="{StaticResource Heading}" Margin="0,0,0,2" />
-            <TextBlock Text="Tus proyectos, presupuestos, programas y costos en un solo lugar." Style="{StaticResource MutedText}" FontSize="14" />
+            <TextBlock Text="Tus proyectos, presupuestos, programas y costos en un solo lugar." Style="{StaticResource MutedText}" FontSize="14" TextWrapping="Wrap" />
           </StackPanel>
           <WrapPanel VerticalAlignment="Center">
             <Button Command="{Binding Import}" Margin="0,2,10,2" AutomationProperties.Name="Importar obra desde Excel" ToolTip="Arma una obra completa con tus archivos de Excel.">
@@ -638,8 +638,9 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <Button Command="{Binding Open}" Margin="0" Padding="22,20" HorizontalContentAlignment="Stretch">
+                <!-- Cada dato tiene su alto fijo: todas las tarjetas miden lo mismo y sus renglones coinciden, sin importar el texto. -->
                 <StackPanel>
-                  <DockPanel>
+                  <DockPanel Height="28">
                     <Border DockPanel.Dock="Right" CornerRadius="5" Padding="8,3" VerticalAlignment="Center" Margin="8,0,0,0">
                       <Border.Style>
                         <Style TargetType="Border">
@@ -669,19 +670,18 @@
                     </Border>
                     <TextBlock Text="{Binding Type}" Foreground="{DynamicResource Muted}" FontSize="15" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                   </DockPanel>
-                  <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Margin="0,14,0,6"
+                  <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Margin="0,12,0,6"
                              TextWrapping="Wrap" LineHeight="24" LineStackingStrategy="BlockLineHeight"
-                             MaxHeight="72" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
+                             Height="50" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
                   <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14"
-                             TextWrapping="Wrap" LineHeight="20" LineStackingStrategy="BlockLineHeight"
-                             MaxHeight="40" TextTrimming="CharacterEllipsis" ToolTip="{Binding Scope}" />
-                  <TextBlock Text="{Binding Period}" Foreground="{DynamicResource Muted}" FontSize="14" Margin="0,8,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                             TextWrapping="NoWrap" Height="22" TextTrimming="CharacterEllipsis" ToolTip="{Binding Scope}" />
+                  <TextBlock Text="{Binding Period}" Foreground="{DynamicResource Muted}" FontSize="14" Height="22" Margin="0,4,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                   <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="0,14,0,0" Margin="0,14,0,0">
                     <DockPanel>
                       <TextBlock DockPanel.Dock="Right" Text="↗" FontSize="22" VerticalAlignment="Center" Margin="8,0,0,0" />
                       <StackPanel>
-                        <TextBlock Text="{Binding Amount}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding Count}" FontSize="15" Foreground="{DynamicResource Muted}" Margin="0,3,0,0" />
+                        <TextBlock Text="{Binding Amount}" FontSize="22" Height="30" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding Count}" FontSize="14" Height="22" Foreground="{DynamicResource Muted}" Margin="0,2,0,0" />
                       </StackPanel>
                     </DockPanel>
                   </Border>
@@ -827,7 +827,7 @@
                 <TextBlock Text="{Binding BaselineBadge}" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap"/>
               </Border>
             </WrapPanel>
-            <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" Margin="0,2,0,4" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding Title}" Style="{StaticResource Heading}" FontSize="22" Margin="0,2,0,4" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Scope}" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="Wrap" />
           </StackPanel>
           <Button Command="{Binding Edit}" VerticalAlignment="Top" HorizontalAlignment="Left" AutomationProperties.Name="Editar obra">
@@ -894,11 +894,11 @@
                   </Style>
                 </DataGrid.Style>
                 <DataGrid.Columns>
-                  <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="115" MinWidth="110" ElementStyle="{StaticResource GridTextEllipsis}" />
+                  <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="128" MinWidth="128" ElementStyle="{StaticResource GridTextEllipsis}" />
                   <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="210" ElementStyle="{StaticResource GridTextWrap}" />
                   <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="88" MinWidth="82" ElementStyle="{StaticResource GridTextEllipsis}" />
                   <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="120" MinWidth="112" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}" />
-                  <DataGridTextColumn Header="P. unitario" Binding="{Binding UnitPrice,StringFormat={}{0:C2}}" Width="135" MinWidth="125" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}" />
+                  <DataGridTextColumn Header="P. unitario" Binding="{Binding UnitPrice,StringFormat={}{0:$#,##0.00##}}" Width="135" MinWidth="125" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}" />
                   <DataGridTextColumn Header="Importe sin IVA" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="150" MinWidth="140" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}" />
                   <DataGridTemplateColumn Width="94" MinWidth="90">
                     <DataGridTemplateColumn.CellTemplate>
@@ -920,22 +920,22 @@
           </Grid>
         </Border>
         <vm:ResponsivePanel Grid.Row="3" ColumnsLimit="3" MinimumItemWidth="215" Gap="14" Margin="0,14,0,0">
-          <Border Style="{StaticResource Card}" Padding="18,14">
+          <Border Style="{StaticResource Card}" Padding="18,10">
             <StackPanel>
               <TextBlock Text="Subtotal sin IVA" Foreground="{DynamicResource Muted}" FontSize="15" />
-              <TextBlock Text="{Binding Subtotal}" FontSize="22" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
+              <TextBlock Text="{Binding Subtotal}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Padding="18,14">
+          <Border Style="{StaticResource Card}" Padding="18,10">
             <StackPanel>
               <TextBlock Text="{Binding TaxLabel}" Foreground="{DynamicResource Muted}" FontSize="15" />
-              <TextBlock Text="{Binding Tax}" FontSize="22" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,6,0,0" />
+              <TextBlock Text="{Binding Tax}" FontSize="20" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
             </StackPanel>
           </Border>
-          <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,14">
+          <Border Style="{StaticResource Card}" Background="{DynamicResource AccentSoft}" Padding="18,10">
             <StackPanel>
               <TextBlock Text="Total de la obra (con IVA)" FontSize="15" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding Total}" FontSize="24" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,5,0,0" />
+              <TextBlock Text="{Binding Total}" FontSize="20" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" />
             </StackPanel>
           </Border>
         </vm:ResponsivePanel>
