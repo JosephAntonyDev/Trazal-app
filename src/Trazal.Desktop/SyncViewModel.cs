@@ -102,7 +102,7 @@ namespace Trazal.Desktop
             catch (OperationCanceledException) { SyncResultMessage = "La conexión tardó demasiado. Tus cambios siguen guardados; puedes volver a intentarlo."; }
             catch (HttpRequestException) { SyncResultMessage = "No se pudo conectar. Revisa tu conexión a internet y vuelve a intentarlo; tus obras siguen en este equipo."; }
             catch (Exception) { SyncResultMessage = "No se pudo completar la operación. Tus obras siguen guardadas en este equipo. Vuelve a intentarlo o contacta al equipo de soporte."; }
-            finally { Status = SyncResultMessage; busy = false; OpenSync(); }
+            finally { Status = SyncResultMessage; busy = false; Safe(OpenSync); }
         }
     }
 }

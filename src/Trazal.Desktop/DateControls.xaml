@@ -64,10 +64,7 @@
           <TextBlock Text="{Binding}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" FontSize="14" FontWeight="SemiBold"/>
         </DataTemplate>
       </ControlTemplate.Resources>
-      <Border x:Name="PART_Root" Width="332" Padding="16" Margin="4,0,8,10" CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
-        <Border.Effect>
-          <DropShadowEffect BlurRadius="14" ShadowDepth="4" Opacity="0.14" Color="#000000"/>
-        </Border.Effect>
+      <Border x:Name="PART_Root" Width="332" Padding="16" Margin="4,0,8,10" CornerRadius="12" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Effect="{DynamicResource PopupShadow}">
         <StackPanel>
           <Grid Margin="0,0,0,10">
             <Grid.ColumnDefinitions><ColumnDefinition Width="42"/><ColumnDefinition Width="*"/><ColumnDefinition Width="42"/></Grid.ColumnDefinitions>

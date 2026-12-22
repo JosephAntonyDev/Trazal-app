@@ -33,7 +33,15 @@ namespace Trazal.Desktop
             Set("SuccessSoft", dark ? "#243621" : "#E5F0DF");
             Set("Disabled", dark ? "#383D35" : "#E5E6E1");
         }
-        private static void Set(string key, string hex) => Application.Current.Resources[key] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+        private static void Set(string key, string hex)
+        {
+            var color = (Color)ColorConverter.ConvertFromString(hex);
+            // Cambiar un recurso obliga a revisar toda la ventana: se omite si el color es el mismo.
+            if ((Application.Current.Resources[key] as SolidColorBrush)?.Color == color) return;
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            Application.Current.Resources[key] = brush;
+        }
         private static void OnPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
         { if (preference == "Sistema") Application.Current?.Dispatcher.BeginInvoke(new Action(() => Apply(preference))); }
         public static void Detach() { if (attached) SystemEvents.UserPreferenceChanged -= OnPreferenceChanged; }

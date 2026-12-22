@@ -1,0 +1,227 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using Trazal.Core;
+using Trazal.Desktop.Modules.AvanceReal.Presentation;
+
+namespace Trazal.Desktop
+{
+    /// <summary>Un día de los calendarios de Programa, Avance real y Presupuesto.</summary>
+    public sealed class TimelineDay
+    {
+        public const int MaxDays = 3660;
+        public const string TooLong = "El calendario diario admite hasta 10 años por vista. Ajusta el rango de la obra para mostrar sus fechas.";
+        public DateTime Date { get; }
+        public TimelineDay(DateTime date) { Date = date; }
+
+        /// <summary>Lista vacía si el rango supera diez años.</summary>
+        public static List<TimelineDay> Range(DateTime start, DateTime end)
+        {
+            var count = (end.Date - start.Date).Days + 1;
+            return count > MaxDays || count < 1 ? new List<TimelineDay>()
+                : Enumerable.Range(0, count).Select(offset => new TimelineDay(start.Date.AddDays(offset))).ToList();
+        }
+
+        /// <summary>Periodo de la obra, ampliado para mostrar avances registrados antes o después.</summary>
+        public static List<TimelineDay> Range(Work work, IEnumerable<ProgressEntry> progress)
+        {
+            var start = work.StartDate.Date;
+            var end = work.EndDate.Date;
+            foreach (var entry in progress)
+            {
+                if (entry.Date.Date < start) start = entry.Date.Date;
+                if (entry.Date.Date > end) end = entry.Date.Date;
+            }
+            return Range(start, end);
+        }
+    }
+
+    /// <summary>Fila que sabe qué mostrar en cada día del calendario.</summary>
+    public interface ITimelineRow
+    {
+        TimelineCellState TimelineState(DateTime date);
+        string TimelineText(DateTime date);
+        string TimelineDescription(DateTime date);
+    }
+
+    /// <summary>
+    /// Conecta una vista con los avisos de su modelo y se desconecta al salir de pantalla.
+    /// No reconstruye nada por sí misma: <c>refresh</c> decide si algo cambió.
+    /// </summary>
+    internal static class ViewModelWatcher
+    {
+        public static void Watch<T>(FrameworkElement view, Action<T> refresh, params string[] properties) where T : class, INotifyPropertyChanged
+        {
+            T current = null;
+            PropertyChangedEventHandler changed = (sender, e) => { if (properties.Contains(e.PropertyName)) refresh((T)sender); };
+            Action<T> connect = next =>
+            {
+                if (ReferenceEquals(current, next)) return;
+                if (current != null) current.PropertyChanged -= changed;
+                current = next;
+                if (current == null) return;
+                current.PropertyChanged += changed;
+                refresh(current);
+            };
+            view.DataContextChanged += (_, e) => connect(e.NewValue as T);
+            view.Loaded += (_, __) => connect(view.DataContext as T);
+            view.Unloaded += (_, __) => connect(null);
+        }
+    }
+
+    /// <summary>Columnas por día de una tabla. Reutiliza las existentes: crear cientos es lo más lento de estas pantallas.</summary>
+    internal sealed class TimelineColumns
+    {
+        private const double WideScreen = 2000;
+        private readonly DataGrid grid;
+        private readonly int fixedColumns;
+        private readonly double width;
+        private readonly string headerFormat;
+        private readonly Dictionary<DataGridColumn, DataGridLength> originalWidths;
+        private readonly bool hasFlexibleColumn;
+        private bool compact;
+
+        public TimelineColumns(DataGrid grid, double width, string headerFormat)
+        {
+            this.grid = grid;
+            this.width = width;
+            this.headerFormat = headerFormat;
+            fixedColumns = grid.Columns.Count;
+            hasFlexibleColumn = grid.Columns.Any(column => column.Width.IsStar);
+            originalWidths = grid.Columns.ToDictionary(column => column, column => column.Width);
+        }
+
+        public void Show(List<TimelineDay> days)
+        {
+            // Con una columna de ancho «*», WPF crea las celdas de todos los días aunque no se vean.
+            // Si el calendario no cabe en pantalla, WPF reduce todas al mínimo de todos modos: se fijan ahí.
+            var overflows = hasFlexibleColumn && days.Count * width > WideScreen;
+            if (compact != overflows)
+            {
+                compact = overflows;
+                foreach (var column in originalWidths) column.Key.Width = overflows ? new DataGridLength(column.Key.MinWidth) : column.Value;
+            }
+            for (int i = grid.Columns.Count - 1; i >= fixedColumns + days.Count; i--) grid.Columns.RemoveAt(i);
+            for (int i = 0; i < days.Count; i++)
+            {
+                var existing = fixedColumns + i < grid.Columns.Count ? (TimelineColumn)grid.Columns[fixedColumns + i] : null;
+                if (existing != null) existing.SetDate(days[i].Date, headerFormat);
+                else grid.Columns.Add(new TimelineColumn(days[i].Date, headerFormat, width));
+            }
+        }
+    }
+
+    internal sealed class TimelineColumn : DataGridColumn
+    {
+        private DateTime date;
+
+        public TimelineColumn(DateTime date, string headerFormat, double width)
+        {
+            Width = new DataGridLength(width);
+            MinWidth = width;
+            CanUserSort = false;
+            CanUserReorder = false;
+            IsReadOnly = true;
+            HeaderStyle = Application.Current?.TryFindResource("TimelineColumnHeader") as Style;
+            SetDate(date, headerFormat);
+        }
+
+        public void SetDate(DateTime value, string headerFormat)
+        {
+            if (date == value) return;
+            date = value;
+            Header = value.ToString(headerFormat, Mx.Culture);
+            NotifyPropertyChanged(nameof(date));
+        }
+
+        protected override FrameworkElement GenerateElement(DataGridCell cell, object dataItem) => new TimelineCell { Date = date };
+        protected override FrameworkElement GenerateEditingElement(DataGridCell cell, object dataItem) => GenerateElement(cell, dataItem);
+        protected override void RefreshCellContent(FrameworkElement element, string propertyName)
+        {
+            if ((element as DataGridCell)?.Content is TimelineCell day) day.Date = date;
+        }
+    }
+
+    /// <summary>Dibuja un día directamente, sin controles ni enlaces por celda.</summary>
+    internal sealed class TimelineCell : FrameworkElement
+    {
+        private static readonly Brush Yellow = Frozen(255, 193, 7);
+        private static readonly Brush Red = Frozen(220, 53, 69);
+        private static readonly Brush Blue = Frozen(181, 224, 247);
+        private static readonly Brush TextBrush = Frozen(40, 40, 32);
+        private DateTime date;
+
+        public TimelineCell()
+        {
+            Height = 22;
+            Margin = new Thickness(2, 1, 2, 1);
+            ToolTip = "";
+            DataContextChanged += (_, __) => InvalidateVisual();
+        }
+
+        public DateTime Date
+        {
+            get => date;
+            set { if (date == value) return; date = value; InvalidateVisual(); }
+        }
+
+        private ITimelineRow Row => DataContext as ITimelineRow;
+        private string Description => Row?.TimelineDescription(date) ?? "";
+
+        // La descripción se arma solo al pasar el cursor por ese día.
+        protected override void OnMouseEnter(MouseEventArgs e)
+        {
+            ToolTip = Description;
+            base.OnMouseEnter(e);
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            var row = Row;
+            if (row == null) return;
+            dc.DrawRoundedRectangle(Fill(row.TimelineState(date)), null, new Rect(RenderSize), 3, 3);
+            var text = row.TimelineText(date);
+            if (string.IsNullOrEmpty(text) || ActualWidth < 6) return;
+            var face = new Typeface(System.Windows.Documents.TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+            var formatted = new FormattedText(text, Mx.Culture, FlowDirection.LeftToRight, face, 10.5, TextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            { MaxTextWidth = ActualWidth - 2, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
+            dc.DrawText(formatted, new Point(1, Math.Max(0, (ActualHeight - formatted.Height) / 2)));
+        }
+
+        protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+        private static Brush Fill(TimelineCellState state)
+        {
+            switch (state)
+            {
+                case TimelineCellState.NoProgress:
+                case TimelineCellState.PlannedQuantity: return Yellow;
+                case TimelineCellState.ProgressRecorded: return Red;
+                case TimelineCellState.PlannedAmount: return Blue;
+                default: return Brushes.Transparent;
+            }
+        }
+
+        private static Brush Frozen(byte red, byte green, byte blue)
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
+            brush.Freeze();
+            return brush;
+        }
+
+        // Lectores de pantalla: cada día anuncia su fecha y estado.
+        private sealed class Peer : FrameworkElementAutomationPeer
+        {
+            public Peer(TimelineCell owner) : base(owner) { }
+            protected override string GetClassNameCore() => nameof(TimelineCell);
+            protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Text;
+            protected override string GetNameCore() => ((TimelineCell)Owner).Description;
+        }
+    }
+}

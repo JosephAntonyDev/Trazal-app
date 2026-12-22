@@ -50,7 +50,7 @@ namespace Trazal.Desktop.Modules.Identity.Composition
                 cloud = new CloudClient(config.ApiOrigin, session.GetIdTokenAsync);
                 shell.ConfigureSync(cloud, identity.Uid);
             }
-            Theme.Apply(store.GetSetting("theme", "Sistema"));
+            Theme.Apply(shell.ThemeName);
             window.DataContext = shell;
             if (showAccount) shell.ShowAccount.Execute(null);
         }

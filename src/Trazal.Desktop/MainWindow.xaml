@@ -941,6 +941,19 @@
                 <TextBlock Text="Tu espacio en Trazal" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,6" />
                 <TextBlock Text="Tus datos personales se guardan en este equipo y se incluyen automáticamente al generar respaldos locales (.trazal)." Foreground="{DynamicResource Muted}" FontSize="15" />
               </StackPanel>
+              <StackPanel Margin="20,0,20,18" DataContext="{Binding DataContext,RelativeSource={RelativeSource AncestorType=Window}}">
+                <Border Height="1" Background="{DynamicResource Line}" Margin="0,0,0,16" />
+                <WrapPanel Margin="0,0,0,6">
+                  <TextBlock Text="Modo ligero" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                  <Button Style="{StaticResource Help}" Click="Help_Click" AutomationProperties.Name="Ayuda del modo ligero">
+                    <Button.ToolTip>
+                      <TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Para computadoras antiguas o con poca memoria. Quita las sombras y dibuja sin usar la tarjeta gráfica. En Automático, Trazal lo activa si tu equipo lo necesita. Tus datos y funciones no cambian." />
+                    </Button.ToolTip>
+                  </Button>
+                </WrapPanel>
+                <ComboBox ItemsSource="{Binding DisplayModes}" SelectedItem="{Binding DisplayModeName}" MinHeight="40" AutomationProperties.Name="Modo ligero" />
+                <TextBlock Text="{Binding DisplayModeNote}" Foreground="{DynamicResource Muted}" FontSize="15" Margin="0,8,0,0" TextWrapping="Wrap" />
+              </StackPanel>
             </StackPanel>
           </Border>
 

@@ -66,7 +66,7 @@ namespace Trazal.Desktop
         public DateTime? DateValue
         {
             get { DateTime date; return DateTime.TryParseExact(Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date) ? date : (DateTime?)null; }
-            set => Value = value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? "";
+            set => Value = value?.ToFieldDate() ?? "";
         }
         public string CounterText => IsMultiline && MaxLength > 0 && Value.Length > 0 ? Value.Length + " / " + MaxLength : "";
         public bool HasCounter => CounterText.Length > 0;
@@ -78,7 +78,7 @@ namespace Trazal.Desktop
                 if (EmptyIsZero && string.IsNullOrWhiteSpace(Value)) return "0";
                 if (InputMode == InputFilterMode.Decimal &&
                     (decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out numeric) ||
-                     decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.GetCultureInfo("es-MX"), out numeric)))
+                     decimal.TryParse(Value.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, Mx.Culture, out numeric)))
                     return numeric.ToString("G29", CultureInfo.InvariantCulture);
                 return Value.Trim();
             }
@@ -132,29 +132,27 @@ namespace Trazal.Desktop
         {
             var original = Fields.Select(f => f.IsVisible ? f.ComparableValue : "").ToArray();
             Func<bool> isUnchanged = () => editing && Fields.Select(f => f.IsVisible ? f.ComparableValue : "").SequenceEqual(original);
+            var canSave = false;
+            // Validar puede consultar la obra: se hace una vez por cambio y los botones solo leen el resultado.
             refreshValidation = () =>
             {
-                if (!string.IsNullOrEmpty(serverError)) { Error = serverError; return; }
-                try
-                {
-                    validate();
-                    Error = isUnchanged() ? "Modifica algún campo para habilitar «" + SaveLabel + "»." : "";
-                }
-                catch (Exception ex)
-                {
-                    Error = ex.Message;
-                }
+                var message = "";
+                try { validate(); }
+                catch (Exception ex) { message = ex.Message; }
+                var unchanged = message == "" && isUnchanged();
+                canSave = message == "" && !unchanged;
+                Error = !string.IsNullOrEmpty(serverError) ? serverError
+                    : unchanged ? "Modifica algún campo para habilitar «" + SaveLabel + "»." : message;
             };
-            Func<bool> valid = () => { try { validate(); return true; } catch (ArgumentException) { return false; } };
             Save = new ActionCommand(
                 _ => { try { validate(); save(); } catch (Exception ex) { SetServerError(ex.Message); } },
-                _ => valid() && !isUnchanged());
+                _ => canSave);
             Cancel = new ActionCommand(_ => cancel());
             foreach (var f in Fields)
             {
                 f.PropertyChanged += (_, args) =>
                 {
-                    if (args.PropertyName != nameof(Field.Value)) return;
+                    if (args.PropertyName != nameof(Field.Value) && args.PropertyName != nameof(Field.IsVisible)) return;
                     serverError = "";
                     refreshValidation();
                     CommandManager.InvalidateRequerySuggested();
@@ -195,9 +193,9 @@ namespace Trazal.Desktop
         public string Title => Work.Title;
         public string Type => Work.Type;
         public string Scope => string.IsNullOrWhiteSpace(Work.Scope) ? "Alcance por definir" : Work.Scope;
-        public string Period => Work.StartDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Work.EndDate.ToString("dd MMM yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public string Period => Work.StartDate.ToString("dd MMM yyyy", Mx.Culture) + " – " + Work.EndDate.ToString("dd MMM yyyy", Mx.Culture);
         public string StatusBadge => IsFrozen ? "Programa fijo" : "Borrador";
-        public string Amount => ShellViewModel.Money(Work.Subtotal);
+        public string Amount => Mx.Money(Work.Subtotal);
         public string Count => Work.ConceptCount + (Work.ConceptCount == 1 ? " concepto" : " conceptos");
         public ICommand Open { get; set; }
     }
@@ -205,9 +203,9 @@ namespace Trazal.Desktop
     {
         private readonly ShellViewModel shell;
         private readonly List<Work> works;
-        private readonly HashSet<string> frozenWorkIds;
+        private readonly List<WorkCard> cards;
         private string search = "", type = "Todos los tipos";
-        public ObservableCollection<WorkCard> Items { get; } = new ObservableCollection<WorkCard>();
+        public List<WorkCard> Items { get; private set; } = new List<WorkCard>();
         public string[] Types => new[] { "Todos los tipos" }.Concat(Work.Types).ToArray();
         public string Search { get => search; set { if (Set(ref search, value)) Filter(); } }
         public string Type { get => type; set { if (Set(ref type, value)) Filter(); } }
@@ -215,44 +213,44 @@ namespace Trazal.Desktop
         public bool Empty => Items.Count == 0;
         public string EmptyTitle => works.Count == 0 ? "Tu próxima obra empieza aquí." : "No encontramos esa obra.";
         public string EmptyDescription => works.Count == 0 ? "Crea una obra y construye su presupuesto, concepto por concepto." : "Prueba con otro nombre, alcance o tipo de obra.";
-        public string Total => ShellViewModel.Money(works.Sum(w => w.Subtotal));
-        public string FilteredTotal => ShellViewModel.Money(Items.Sum(i => i.Work.Subtotal));
+        public string Total => Mx.Money(works.Sum(w => w.Subtotal));
+        public string FilteredTotal => Mx.Money(Items.Sum(i => i.Work.Subtotal));
         public string PortfolioSummary => Items.Count + (Items.Count == 1 ? " obra · " : " obras · ") + FilteredTotal + " sin IVA";
         public ICommand Create => shell.CreateWork;
         public HomeViewModel(ShellViewModel shell, List<Work> works, HashSet<string> frozenWorkIds = null)
         {
             this.shell = shell;
             this.works = works;
-            this.frozenWorkIds = frozenWorkIds ?? new HashSet<string>();
+            cards = works.Select(w => new WorkCard
+            {
+                Work = w,
+                IsFrozen = frozenWorkIds != null && frozenWorkIds.Contains(w.Id),
+                Open = new ActionCommand(_ => shell.OpenWork(w))
+            }).ToList();
             Filter();
         }
         private void Filter()
         {
-            Items.Clear();
-            var compare = CultureInfo.GetCultureInfo("es-MX").CompareInfo;
-            foreach (var w in works.Where(w => (type == "Todos los tipos" || w.Type == type) && compare.IndexOf(w.Title + " " + w.Type + " " + w.Scope, search ?? "", CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0))
-                Items.Add(new WorkCard
-                {
-                    Work = w,
-                    IsFrozen = frozenWorkIds.Contains(w.Id),
-                    Open = new ActionCommand(_ => shell.OpenWork(w))
-                });
+            Items = cards.Where(c => (type == "Todos los tipos" || c.Type == type) && Mx.Contains(c.Work.Title + " " + c.Work.Type + " " + c.Work.Scope, search)).ToList();
+            Notify(nameof(Items));
             Notify(nameof(Empty)); Notify(nameof(Count)); Notify(nameof(FilteredTotal)); Notify(nameof(PortfolioSummary)); Notify(nameof(EmptyTitle)); Notify(nameof(EmptyDescription));
         }
     }
-    public sealed class WorkViewModel
+    public sealed class WorkViewModel : IWorkPage
     {
+        public Work CurrentWork => Work;
+        public DateTime? CurrentCut => null;
         public Work Work { get; }
         public string Title => Work.Title;
         public string Type => Work.Type;
         public string Scope => string.IsNullOrWhiteSpace(Work.Scope) ? "Alcance por definir" : Work.Scope;
         public List<Concept> Concepts { get; }
         public BudgetTotal Totals { get; }
-        public string Subtotal => ShellViewModel.Money(Totals.Subtotal);
-        public string Tax => Totals.Tax.HasValue ? ShellViewModel.Money(Totals.Tax.Value) : "Por definir";
-        public string Total => Totals.Total.HasValue ? ShellViewModel.Money(Totals.Total.Value) : "IVA pendiente";
+        public string Subtotal => Mx.Money(Totals.Subtotal);
+        public string Tax => Totals.Tax.HasValue ? Mx.Money(Totals.Tax.Value) : "Por definir";
+        public string Total => Totals.Total.HasValue ? Mx.Money(Totals.Total.Value) : "IVA pendiente";
         public string TaxLabel => Work.Vat.HasValue ? "IVA · " + Work.Vat.Value.ToString("0.##") + " %" : "IVA";
-        public string PeriodDisplay => Work.StartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Work.EndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
+        public string PeriodDisplay => Mx.Period(Work.StartDate, Work.EndDate);
         public string BaselineBadge => Frozen ? "🔒 Programa fijado · editar pide confirmación" : "Borrador · catálogo editable";
         public string ConceptCountDisplay => Concepts.Count + (Concepts.Count == 1 ? " concepto registrado" : " conceptos registrados");
         public bool Empty => Concepts.Count == 0;
@@ -328,16 +326,31 @@ namespace Trazal.Desktop
         public string Status { get => status; private set => Set(ref status, value); }
         public string[] Themes => new[] { "Sistema", "Claro", "Oscuro" };
         public string ThemeName { get => theme; set { if (!Themes.Contains(value)) return; if (Set(ref theme, value)) { Theme.Apply(value); Safe(() => store.SaveSetting("theme", value)); } } }
+        public string[] DisplayModes => DisplayMode.Options;
+        public string DisplayModeName
+        {
+            get => DisplayMode.Current;
+            set
+            {
+                if (!DisplayMode.Options.Contains(value) || DisplayMode.Current == value) return;
+                Safe(() => DisplayMode.Change(value));
+                Notify(nameof(DisplayModeName));
+                Notify(nameof(DisplayModeNote));
+            }
+        }
+        public string DisplayModeNote => DisplayMode.IsLight
+            ? "En uso: ligero. Gasta menos memoria y no depende de la tarjeta gráfica."
+            : "En uso: completo, con aceleración gráfica y sombras.";
         public ICommand Home { get; }
         public ICommand ShowProfile { get; }
         public ICommand CreateWork { get; }
         public ICommand Backup { get; }
-        public static string Money(decimal value) => value.ToString("C2", CultureInfo.GetCultureInfo("es-MX"));
+        public static string Money(decimal value) => Mx.Money(value);
         public ShellViewModel(LocalStore store)
         {
             this.store = store; profile = store.GetProfile(); theme = store.GetSetting("theme", "Sistema");
             Home = new ActionCommand(_ => Safe(OpenHome));
-            ShowProfile = new ActionCommand(_ => OpenProfile());
+            ShowProfile = new ActionCommand(_ => Safe(OpenProfile));
             ShowSync = new ActionCommand(_ => Safe(OpenSync));
             ShowAccount = new ActionCommand(_ => Safe(OpenAccount), _ => !busy && !DialogOpen);
             CreateWork = new ActionCommand(_ => EditWork(null));
@@ -355,11 +368,15 @@ namespace Trazal.Desktop
         public void OpenHome()
         {
             var works = store.GetWorks();
-            var frozenIds = new HashSet<string>(works.Where(w => store.IsFrozen(w.Id)).Select(w => w.Id));
-            Page = new HomeViewModel(this, works, frozenIds);
+            Page = new HomeViewModel(this, works, store.GetFrozenWorkIds());
             Location = "Mis obras";
         }
-        public void OpenWork(Work w) { Safe(() => { Page = new WorkViewModel(this, w, store.GetConcepts(w.Id), store.IsFrozen(w.Id)); Location = "Mi obra / Presupuesto"; }); }
+        public void OpenWork(Work w) { Safe(() =>
+        {
+            var data = store.ReadWorkData(w.Id, WorkParts.Concepts);
+            Page = new WorkViewModel(this, data.Work ?? w, data.Concepts, data.Frozen);
+            Location = "Mi obra / Presupuesto";
+        }); }
         internal bool CanDeleteWork(string workId) => store.CanDeleteWork(workId);
         public void DeleteWork(Work work)
         {
@@ -410,7 +427,9 @@ namespace Trazal.Desktop
                 throw new ArgumentException("Revisa " + label + ": escribe un número válido con punto decimal.");
             return result;
         }
-        public void EditWork(Work existing, Action<Work> afterSave = null)
+        public void EditWork(Work existing, Action<Work> afterSave = null) => Safe(() => OpenWorkEditor(existing, afterSave));
+
+        private void OpenWorkEditor(Work existing, Action<Work> afterSave)
         {
             var existingConcepts = existing == null ? new List<Concept>() : store.GetConcepts(existing.Id);
             DateTime? minConceptStart = existingConcepts.Count > 0 ? (DateTime?)existingConcepts.Min(c => c.PlannedStartDate.Date) : null;
@@ -424,8 +443,8 @@ namespace Trazal.Desktop
             };
             e.Add("title", "Título de la obra *", existing?.Title ?? "", max: 180, placeholder: "Ej. Rehabilitación de pavimentación sector norte");
             e.Add("type", "Tipo de obra *", existing?.Type ?? "", choices: Work.Types, placeholder: "Selecciona un tipo de obra");
-            e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToFieldDate());
+            e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToFieldDate(),
                 help: minConceptStart.HasValue ? "Conceptos actuales: " + minConceptStart.Value.ToString("dd/MM/yyyy") + " – " + maxConceptEnd.Value.ToString("dd/MM/yyyy") + "." : "");
             e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 450 m² de concreto hidráulico y guarniciones", isMultiline: true);
             e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
@@ -535,13 +554,8 @@ namespace Trazal.Desktop
                 return;
             }
 
-            var duplicateTitles = new HashSet<string>(
-                works.GroupBy(w => w.Title).Where(g => g.Count() > 1).Select(g => g.Key),
-                StringComparer.Ordinal);
-            Func<Work, string> formatWorkLabel = w => duplicateTitles.Contains(w.Title)
-                ? w.Title + " (" + w.StartDate.ToString("dd/MM/yyyy") + " · " + w.Id.Substring(0, 6) + ")"
-                : w.Title;
-            var workByLabel = works.ToDictionary(formatWorkLabel, w => w, StringComparer.Ordinal);
+            var labels = WorkLabels.For(works);
+            var workByLabel = works.ToDictionary(w => labels[w.Id], StringComparer.Ordinal);
 
             var e = new Editor
             {
@@ -552,7 +566,7 @@ namespace Trazal.Desktop
 
             Field obraField = null;
             if (existing == null && allowWorkSwitch && works.Count > 1)
-                obraField = e.Add("obra", "Obra *", formatWorkLabel(targetWork), choices: workByLabel.Keys.ToArray(), placeholder: "Selecciona una obra");
+                obraField = e.Add("obra", "Obra *", labels[targetWork.Id], choices: workByLabel.Keys.ToArray(), placeholder: "Selecciona una obra");
 
             e.Add("code", "Clave *", existing?.Code ?? "", help: "Única dentro de esta obra.", max: 40, placeholder: "Ej. PRE-001");
             e.Add("description", "Trabajo a realizar / descripción *", existing?.Description ?? "", max: 500, placeholder: "Describe el trabajo, materiales y alcances...", isMultiline: true);
@@ -563,8 +577,8 @@ namespace Trazal.Desktop
                 max: 20,
                 placeholder: "Ej. 250.00",
                 detailHelp: "Captura el precio unitario antes de IVA usando punto decimal (hasta 4 decimales). El importe del concepto (Cantidad × Precio) se redondea a centavos.");
-            var startField = e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? targetWork.StartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            var endField = e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? targetWork.EndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            var startField = e.Add("start", "Inicio planeado *", (existing?.PlannedStartDate ?? targetWork.StartDate).ToFieldDate());
+            var endField = e.Add("end", "Término planeado *", (existing?.PlannedEndDate ?? targetWork.EndDate).ToFieldDate(),
                 help: "Periodo de la obra: " + targetWork.StartDate.ToString("dd/MM/yyyy") + " – " + targetWork.EndDate.ToString("dd/MM/yyyy") + ".");
 
             Action<Work> applyWorkBounds = w =>
@@ -591,8 +605,8 @@ namespace Trazal.Desktop
                     if (args.PropertyName != nameof(Field.Value)) return;
                     var w = getWork();
                     applyWorkBounds(w);
-                    startField.Value = w.StartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-                    endField.Value = w.EndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                    startField.Value = w.StartDate.ToFieldDate();
+                    endField.Value = w.EndDate.ToFieldDate();
                 };
             }
 
@@ -609,16 +623,31 @@ namespace Trazal.Desktop
             priceField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateCalculatedAmount(); };
             updateCalculatedAmount();
 
+            // Claves y avance de la obra elegida: se leen al abrir y al cambiar de obra, no en cada tecla. Guardar vuelve a comprobarlos en la base.
+            string loadedWorkId = null;
+            var conceptCount = 0;
+            HashSet<string> usedCodes = null;
+            decimal? maxProgress = null;
+            Action<Work> loadRules = w =>
+            {
+                if (loadedWorkId == w.Id) return;
+                var data = store.ReadWorkData(w.Id, WorkParts.Concepts | (existing == null ? WorkParts.None : WorkParts.Progress));
+                conceptCount = data.Concepts.Count;
+                usedCodes = new HashSet<string>(data.Concepts.Where(item => item.Id != existing?.Id).Select(item => item.Code.Trim()), StringComparer.OrdinalIgnoreCase);
+                maxProgress = data.Progress.Where(p => p.ConceptId == existing?.Id).Max(p => (decimal?)p.Quantity);
+                loadedWorkId = w.Id;
+            };
+
             Func<Concept> read = () =>
             {
                 var w = getWork();
-                var currentConcepts = store.GetConcepts(w.Id);
-                if (existing == null && currentConcepts.Count >= 2000)
+                loadRules(w);
+                if (existing == null && conceptCount >= 2000)
                     throw new ArgumentException("No se pueden registrar más de 2,000 conceptos en esta obra.");
 
                 var code = e.Value("code").Trim();
                 if (string.IsNullOrWhiteSpace(code)) throw new ArgumentException("Escribe la clave del concepto para continuar.");
-                if (currentConcepts.Any(item => (existing == null || item.Id != existing.Id) && string.Equals(item.Code.Trim(), code, StringComparison.OrdinalIgnoreCase)))
+                if (usedCodes.Contains(code))
                     throw new ArgumentException("La clave «" + code + "» ya existe en esta obra.");
                 if (string.IsNullOrWhiteSpace(e.Value("description"))) throw new ArgumentException("Escribe la descripción del concepto para continuar.");
                 if (string.IsNullOrWhiteSpace(e.Value("unit"))) throw new ArgumentException("Indica la unidad de medida (ej. m², ml, pza).");
@@ -637,8 +666,7 @@ namespace Trazal.Desktop
                 };
                 c.Validate();
                 Rules.ValidateConceptRange(w, c);
-                if (existing != null)
-                    store.ValidateConceptProgressCompatibility(c);
+                Scheduling.ValidateAgainstProgress(c, maxProgress);
                 return c;
             };
             e.Configure(() => read(), () =>
@@ -664,8 +692,8 @@ namespace Trazal.Desktop
         }
         public void OpenExpenses(Work work) => Safe(() =>
         {
-            var budgetSubtotal = Budget.Calculate(store.GetConcepts(work.Id), work.Vat).Subtotal;
-            Page = new ExpensesViewModel(this, work, store.GetExpenses(work.Id), budgetSubtotal);
+            var data = store.ReadWorkData(work.Id, WorkParts.Concepts | WorkParts.Expenses);
+            Page = new ExpensesViewModel(this, data.Work ?? work, data.Expenses, data.Concepts.Sum(c => c.Amount));
             Location = "Mi obra / Gastos";
         });
         public void EditExpense(Work work, Expense existing) => EditExpense(work, existing, () => OpenExpenses(work));
@@ -685,7 +713,7 @@ namespace Trazal.Desktop
                 Title = income ? (existing == null ? "Registrar ingreso" : "Editar ingreso") : existing == null ? "Registrar gasto" : "Editar gasto",
                 Help = income ? "Indica el cobro recibido sin IVA. En estimaciones descuenta el anticipo amortizado. No se modifica el avance." : "Gastos independientes del presupuesto. Captura el importe sin IVA y su tasa por separado; 0 si no corresponde. Estos registros no modifican los conceptos ni el avance."
             };
-            e.Add("date", "Fecha *", (existing?.Date ?? defaultDate ?? DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), max: 10);
+            e.Add("date", "Fecha *", (existing?.Date ?? defaultDate ?? DateTime.Today).ToFieldDate(), max: 10);
             Func<string> selectedCategory;
             if (income)
             {

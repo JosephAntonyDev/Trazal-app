@@ -272,10 +272,7 @@
                   CornerRadius="10"
                   Padding="6"
                   Margin="6,2,10,12"
-                  MinWidth="240">
-            <Border.Effect>
-              <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.14" Color="#000000" />
-            </Border.Effect>
+                  MinWidth="240" Effect="{DynamicResource PopupShadow}">
             <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
           </Border>
         </ControlTemplate>
@@ -699,6 +696,8 @@
     <Setter Property="MinHeight" Value="46" />
     <Setter Property="FontSize" Value="16" />
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+    <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+    <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></Setter.Value></Setter>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ComboBox">
@@ -750,11 +749,8 @@
               </ContentPresenter.Resources>
             </ContentPresenter>
             <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" HorizontalOffset="-4" VerticalOffset="4" AllowsTransparency="True" Focusable="False">
-              <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="0,4" Margin="4,0,8,10" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="560" MaxHeight="320">
-                <Border.Effect>
-                  <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.12" Color="#000000" />
-                </Border.Effect>
-                <ScrollViewer>
+              <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="0,4" Margin="4,0,8,10" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxWidth="560" MaxHeight="320" Effect="{DynamicResource PopupShadow}">
+                <ScrollViewer CanContentScroll="True">
                   <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained" />
                 </ScrollViewer>
               </Border>
@@ -765,6 +761,23 @@
               <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             </Trigger>
           </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <!-- Lista larga: solo crea las filas visibles y desplaza por píxeles. -->
+  <Style x:Key="VirtualList" TargetType="ItemsControl">
+    <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+    <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+    <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+    <Setter Property="ItemsPanel"><Setter.Value><ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate></Setter.Value></Setter>
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ItemsControl">
+          <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="{TemplateBinding Padding}">
+            <ItemsPresenter />
+          </ScrollViewer>
         </ControlTemplate>
       </Setter.Value>
     </Setter>
@@ -808,6 +821,7 @@
   <Style TargetType="DataGrid">
     <Setter Property="MaxHeight" Value="480" />
     <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
+    <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
     <Setter Property="ScrollViewer.PanningMode" Value="Both" />
     <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
     <Setter Property="Background" Value="{DynamicResource Surface}" />

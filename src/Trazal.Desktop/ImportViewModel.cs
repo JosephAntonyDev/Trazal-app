@@ -40,7 +40,7 @@ namespace Trazal.Desktop
         public bool BlocksImport => Include && Error.Length > 0;
         public int Priority => !Include ? 3 : BlocksImport ? 0 : Warning.Length > 0 ? 1 : 2;
         public string Review => !Include ? "Omitida" : BlocksImport ? Error : Warning;
-        public string Amount => Concept == null ? "" : ShellViewModel.Money(Concept.Amount);
+        public string Amount => Concept == null ? "" : Mx.Money(Concept.Amount);
 
         private void NotifyReview()
         {
@@ -58,7 +58,16 @@ namespace Trazal.Desktop
         private int index=-1;
         public int Index {get=>index;set=>Set(ref index,value);}
     }
-    public sealed class ImportViewModel : Observable
+    internal sealed class ReviewOrder : System.Collections.IComparer
+    {
+        public int Compare(object x, object y)
+        {
+            var a = (ImportRow)x; var b = (ImportRow)y;
+            var priority = a.Priority.CompareTo(b.Priority);
+            return priority != 0 ? priority : a.Row.CompareTo(b.Row);
+        }
+    }
+    public sealed class ImportViewModel : Observable, IWorkPage
     {
         private readonly ShellViewModel shell;
         private readonly LocalStore store;
@@ -68,6 +77,8 @@ namespace Trazal.Desktop
         private string fileName="Selecciona un archivo .xlsx o .xls",error="",header="1",first="2",last="",rowInputWarning="";
         private bool nextRow,priceIsTotal,busy,reviewed;
         public string Title=>work.Title;
+        public Work CurrentWork => work;
+        public DateTime? CurrentCut => null;
         public string FileName{get=>fileName;private set=>Set(ref fileName,value);}
         public string Error{get=>error;private set{if(Set(ref error,value)){Notify(nameof(HasError));NotifyBlocking();}}}
         public bool HasError=>!string.IsNullOrEmpty(Error);
@@ -78,7 +89,7 @@ namespace Trazal.Desktop
         public string SheetRangeHelp=>Sheet==null?"":"Hoja con "+Sheet.Rows.Count+(Sheet.Rows.Count==1?" fila disponible.":" filas disponibles.");
         public bool HasSheetRangeHelp=>!string.IsNullOrEmpty(SheetRangeHelp);
         public ObservableCollection<ImportColumn> Columns{get;}=new ObservableCollection<ImportColumn>();
-        public ObservableCollection<ImportRow> Rows{get;}=new ObservableCollection<ImportRow>();
+        public BulkCollection<ImportRow> Rows{get;}=new BulkCollection<ImportRow>();
         public ListCollectionView PreviewRows { get; }
         public string Header{get=>header;set{if(Set(ref header,value)){SetColumns();InvalidatePreview();}}}
         public string First{get=>first;set{if(Set(ref first,value))InvalidatePreview();}}
@@ -99,7 +110,7 @@ namespace Trazal.Desktop
         {
             get
             {
-                var rows = Rows.Where(r => r.Include && r.Error == "" && r.Warning != "").Select(r => r.Row).ToList();
+                var rows = roundedRows;
                 if (rows.Count == 0) return "";
                 return "El redondeo del precio unitario cambia el importe de " +
                     (rows.Count == 1 ? "la fila " : "las filas ") + string.Join(", ", rows.Take(5)) +
@@ -123,11 +134,29 @@ namespace Trazal.Desktop
         public bool SettingsClosed => !SettingsOpen;
         public bool HasPreview => Rows.Count > 0;
         public string PreviewSource => SettingsOpen || Sheet == null ? SheetRangeHelp : $"{Sheet.Name}  ·  Filas {First}–{Last}";
-        public string ValidSubtotal => ShellViewModel.Money(Rows.Where(r => r.Include && r.Error == "").Sum(r => r.Concept.Amount));
+        public string ValidSubtotal => Mx.Money(validSubtotal);
         public string Summary => !HasPreview ? "Prepara la vista previa para revisar las filas." :
-            $"{Rows.Count(r => r.Include)} seleccionadas  ·  {Rows.Count(r => !r.Include)} omitidas  ·  {Rows.Count(r => r.BlocksImport)} con errores";
+            $"{includedCount} seleccionadas  ·  {Rows.Count - includedCount} omitidas  ·  {errorCount} con errores";
+        // Un catálogo puede traer miles de filas: se cuentan una vez por cambio, no cada vez que la pantalla pregunta.
+        private int includedCount, errorCount;
+        private decimal validSubtotal;
+        private List<int> roundedRows = new List<int>();
+        private void CountRows()
+        {
+            includedCount = errorCount = 0;
+            validSubtotal = 0m;
+            roundedRows = new List<int>();
+            foreach (var row in Rows)
+            {
+                if (!row.Include) continue;
+                includedCount++;
+                if (row.Error != "") { errorCount++; continue; }
+                validSubtotal += row.Concept.Amount;
+                if (row.Warning != "") roundedRows.Add(row.Row);
+            }
+        }
         private bool clearingErrors;
-        public bool HasSelectedErrors => Rows.Any(r => r.BlocksImport);
+        public bool HasSelectedErrors => errorCount > 0;
         public ICommand DeselectErrors { get; }
         public ICommand ToggleSettings { get; }
         public string PreviewBlockingReason=>busy?"":PreviewValidationError();
@@ -139,11 +168,9 @@ namespace Trazal.Desktop
             {
                 if(busy||HasError)return "";
                 if(Rows.Count==0)return Sheet!=null&&!HasPreviewBlockingReason?"Pulsa «Preparar vista previa» para revisar las filas antes de importar.":"";
-                var selectedCount=Rows.Count(r=>r.Include);
-                if(selectedCount==0)return "Marca al menos una fila en la columna «Incluir» para habilitar «Importar selección».";
-                if(existingConceptCount + selectedCount > 2000)return "La selección supera el límite máximo de 2,000 conceptos por obra.";
-                var invalidCount=Rows.Count(r=>r.Include&&!string.IsNullOrEmpty(r.Error));
-                if(invalidCount>0)return "Revisa las filas resaltadas al inicio de la tabla antes de importar.";
+                if(includedCount==0)return "Marca al menos una fila en la columna «Incluir» para habilitar «Importar selección».";
+                if(existingConceptCount + includedCount > 2000)return "La selección supera el límite máximo de 2,000 conceptos por obra.";
+                if(errorCount>0)return "Revisa las filas resaltadas al inicio de la tabla antes de importar.";
                 return Reviewed?"":"Marca la casilla de confirmación para habilitar «Importar selección».";
             }
         }
@@ -157,13 +184,12 @@ namespace Trazal.Desktop
             this.shell=shell;this.store=store;this.work=work;
             // Keep the source order for saving. Only the preview groups rows by review priority.
             PreviewRows = new ListCollectionView(Rows);
-            PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Priority), ListSortDirection.Ascending));
-            PreviewRows.SortDescriptions.Add(new SortDescription(nameof(ImportRow.Row), ListSortDirection.Ascending));
+            PreviewRows.CustomSort = new ReviewOrder();
             DeselectErrors = new ActionCommand(_ => DeselectInvalidRows(), _ => Ready && HasSelectedErrors);
             ToggleSettings = new ActionCommand(_ => SettingsOpen = !SettingsOpen, _ => HasPreview && Ready);
             Choose=new ActionCommand(async _=>await ChooseFile(),_=>!busy);
             Preview=new ActionCommand(_=>BuildPreview(),_=>!busy&&string.IsNullOrEmpty(PreviewValidationError()));
-            Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&Rows.Any(r=>r.Include)&&existingConceptCount+Rows.Count(r=>r.Include)<=2000&&Rows.All(r=>!r.Include||r.Error==""));
+            Import=new ActionCommand(_=>Save(),_=>!busy&&Reviewed&&includedCount>0&&errorCount==0&&existingConceptCount+includedCount<=2000);
             Back=new ActionCommand(_=>shell.OpenWork(work),_=>!busy);
         }
         private string PreviewValidationError()
@@ -203,7 +229,18 @@ namespace Trazal.Desktop
         private void Detect()
         {
             if(Sheet==null)return;
-            int row=Sheet.Rows.FindIndex(r=>r.Any(v=>ExcelCatalog.Normalize(v)=="CODIGO"||ExcelCatalog.Normalize(v)=="CLAVE")&&r.Any(v=>ExcelCatalog.Normalize(v).Contains("CANTIDAD")));
+            int row=Sheet.Rows.FindIndex(r=>
+            {
+                bool code=false,quantity=false;
+                foreach(var value in r)
+                {
+                    if(string.IsNullOrWhiteSpace(value))continue;
+                    var name=ExcelCatalog.Normalize(value);
+                    code|=name=="CODIGO"||name=="CLAVE";
+                    quantity|=name.Contains("CANTIDAD");
+                }
+                return code&&quantity;
+            });
             Header=(Math.Max(0,row)+1).ToString();First=(Math.Max(0,row)+2).ToString();Last=Sheet.Rows.Count.ToString();
             SetColumns();
             InvalidatePreview();
@@ -241,7 +278,7 @@ namespace Trazal.Desktop
         private static string Letter(int i){var s="";for(i++;i>0;i=(i-1)/26)s=(char)('A'+(i-1)%26)+s;return s;}
         private void InvalidatePreview()
         {
-            Rows.Clear();
+            Rows.Replace(new ImportRow[0]);
             Reviewed = false;
             Error = "";
             SettingsOpen = true;
@@ -250,6 +287,7 @@ namespace Trazal.Desktop
 
         private void NotifyPreview()
         {
+            CountRows();
             Notify(nameof(HasPreview));
             Notify(nameof(PreviewSource));
             Notify(nameof(Summary));
@@ -270,6 +308,7 @@ namespace Trazal.Desktop
                 var existingList=store.GetConcepts(work.Id);
                 existingConceptCount=existingList.Count;
                 var existing=new HashSet<string>(existingList.Select(c=>c.Code.Trim()),StringComparer.OrdinalIgnoreCase);
+                var next=new List<ImportRow>();
                 for(int i=from-1;i<to;i++)
                 {
                     if(Sheet.Rows[i].All(string.IsNullOrWhiteSpace))continue;
@@ -283,9 +322,9 @@ namespace Trazal.Desktop
                         if (PriceIsTotal)
                         {
                             var original = Budget.Round(ExcelCatalog.Number(row.Price));
-                            row.Price = row.Concept.UnitPrice.ToString("#,##0.00##", CultureInfo.GetCultureInfo("es-MX"));
+                            row.Price = row.Concept.UnitPrice.ToString("#,##0.00##", Mx.Culture);
                             if (original != row.Concept.Amount)
-                                row.Warning = "Redondeo de " + ShellViewModel.Money(original) + " a " + row.Amount + ".";
+                                row.Warning = "Redondeo de " + Mx.Money(original) + " a " + row.Amount + ".";
                         }
                         if (existing.Contains(row.Code.Trim())) row.BaseError = "La clave ya existe en esta obra.";
                     }
@@ -300,9 +339,10 @@ namespace Trazal.Desktop
                         if (args.PropertyName == nameof(ImportRow.Include) && !clearingErrors)
                             SelectionChanged();
                     };
-                    Rows.Add(row);
+                    next.Add(row);
                 }
-                RefreshDuplicateErrors();
+                MarkDuplicates(next);
+                Rows.Replace(next);
                 SettingsOpen = !HasPreview;
                 NotifyPreview();
             }
@@ -332,19 +372,20 @@ namespace Trazal.Desktop
         private void SelectionChanged()
         {
             Reviewed = false;
-            RefreshDuplicateErrors();
+            MarkDuplicates(Rows);
+            PreviewRows.Refresh();
             NotifyPreview();
         }
 
-        private void RefreshDuplicateErrors()
+        private static void MarkDuplicates(IEnumerable<ImportRow> rows)
         {
-            var duplicates = Rows.Where(r => r.Include && !string.IsNullOrWhiteSpace(r.Code))
+            var duplicates = rows.Where(r => r.Include && !string.IsNullOrWhiteSpace(r.Code))
                 .GroupBy(r => r.Code.Trim(), StringComparer.OrdinalIgnoreCase)
                 .Where(g => g.Count() > 1)
                 .ToDictionary(g => g.Key, g => "Clave repetida en filas " +
                     string.Join(", ", g.Take(5).Select(r => r.Row)) + (g.Count() > 5 ? "…" : "") +
                     ".", StringComparer.OrdinalIgnoreCase);
-            foreach (var row in Rows)
+            foreach (var row in rows)
             {
                 var error = row.BaseError;
                 if (error == "" && row.Include && !string.IsNullOrWhiteSpace(row.Code)
@@ -352,7 +393,6 @@ namespace Trazal.Desktop
                     error = duplicate;
                 row.Error = error;
             }
-            PreviewRows.Refresh();
         }
         private void Save()
         {
@@ -368,7 +408,8 @@ namespace Trazal.Desktop
                 }
                 catch (Exception ex) { Error = ex.Message; }
             };
-            if (store.IsFrozen(work.Id)) shell.ConfirmProgramEdit(work, commit); else commit(null);
+            // Solo pregunta si el programa está fijado.
+            shell.ConfirmProgramEdit(work, commit);
         }
     }
 }

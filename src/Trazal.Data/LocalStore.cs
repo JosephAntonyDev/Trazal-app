@@ -11,11 +11,13 @@ namespace Trazal.Data
     public sealed partial class LocalStore
     {
         public string FilePath { get; }
+        private readonly string connectionString;
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
         public LocalStore(string path) : this(path, true) { }
         internal LocalStore(string path, bool migrationBackup)
         {
             FilePath = Path.GetFullPath(path);
+            connectionString = new SQLiteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, Pooling = false, DefaultTimeout = 5 }.ToString();
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
             using (var db = Open())
             {
@@ -40,7 +42,8 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                     Execute(db, SyncSchema, tx);
                     Execute(db, ProgramHistorySchema, tx);
                     MigrateV5(db, tx, version);
-                    Execute(db, "PRAGMA user_version=7;", tx);
+                    // Al abrir una base ya actualizada no se escribe nada en el disco.
+                    if (version != 7) Execute(db, "PRAGMA user_version=7;", tx);
                     tx.Commit();
                 }
             }
@@ -132,9 +135,9 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             => (value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc)).ToString("o", Inv);
         private SQLiteConnection Open()
         {
-            var db = new SQLiteConnection(new SQLiteConnectionStringBuilder { DataSource = FilePath, ForeignKeys = true, Pooling = false, DefaultTimeout = 5 }.ToString());
-            db.Open();
-            return db;
+            var db = new SQLiteConnection(connectionString);
+            try { db.Open(); return db; }
+            catch { db.Dispose(); throw; }
         }
         private static SQLiteCommand Command(SQLiteConnection db, string sql, SQLiteTransaction tx = null, params object[] values)
         {
@@ -147,41 +150,22 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
         { using (var cmd = Command(db, sql, tx, values)) return cmd.ExecuteScalar(); }
         private static int Execute(SQLiteConnection db, string sql, SQLiteTransaction tx = null, params object[] values)
         { using (var cmd = Command(db, sql, tx, values)) return cmd.ExecuteNonQuery(); }
-        private static Work ReadWork(SQLiteConnection db, SQLiteTransaction tx, string workId)
-        {
-            using (var cmd = Command(db, "SELECT id,title,type,scope,vat,created,start_date,end_date FROM works WHERE id=@p0", tx, workId))
-            using (var r = cmd.ExecuteReader())
-                return r.Read() ? MapWork(r) : null;
-        }
-        private static Work MapWork(SQLiteDataReader r) => new Work
-        {
-            Id = r.GetString(0),
-            Title = r.GetString(1),
-            Type = r.GetString(2),
-            Scope = r.GetString(3),
-            Vat = r.IsDBNull(4) ? (decimal?)null : decimal.Parse(r.GetString(4), Inv),
-            CreatedAt = DateTime.Parse(r.GetString(5), Inv, DateTimeStyles.RoundtripKind),
-            StartDate = ParseDay(r.GetString(6)),
-            EndDate = ParseDay(r.GetString(7))
-        };
         public List<Work> GetWorks()
         {
-            var items = new List<Work>();
-            using (var db = Open())
+            using (var db = Open()) using (var tx = BeginRead(db))
             {
-                using (var cmd = Command(db, "SELECT id,title,type,scope,vat,created,start_date,end_date FROM works ORDER BY created DESC"))
-                using (var r = cmd.ExecuteReader()) while (r.Read()) items.Add(MapWork(r));
+                var items = ReadWorks(db, tx);
                 // Aggregate from decimal text in C#, never SQLite floating point SUM for money.
                 var map = items.ToDictionary(w => w.Id);
-                using (var cmd = Command(db, "SELECT work_id,quantity,price FROM concepts"))
+                using (var cmd = Command(db, "SELECT work_id,quantity,price FROM concepts", tx))
                 using (var r = cmd.ExecuteReader()) while (r.Read())
                 {
                     var w = map[r.GetString(0)];
                     w.ConceptCount++;
                     w.Subtotal += Budget.Round(decimal.Parse(r.GetString(1), Inv) * decimal.Parse(r.GetString(2), Inv));
                 }
+                return items;
             }
-            return items;
         }
         public void SaveWork(Work w, ProgramEdit edit = null)
         {
@@ -190,8 +174,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             {
                 var before = ReadWork(db, tx, w.Id);
                 var adjusted = new List<string>();
-                Execute(db, "INSERT OR IGNORE INTO works(id,title,type,scope,vat,created,start_date,end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), UtcText(w.CreatedAt), DayText(w.StartDate), DayText(w.EndDate));
-                Execute(db, "UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4,start_date=@p5,end_date=@p6 WHERE id=@p0", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), DayText(w.StartDate), DayText(w.EndDate));
+                WriteWork(db, tx, w, w.Title.Trim(), (w.Scope ?? "").Trim());
                 foreach (var c in ReadCatalog(db, tx, w.Id))
                 {
                     var oldStart = c.PlannedStartDate.Date;
@@ -234,7 +217,8 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                     throw new InvalidOperationException("La obra ya no está disponible.");
                 if (HasCloudRecord(db, tx, workId))
                     throw new InvalidOperationException("No se puede eliminar una obra sincronizada o pendiente de sincronización. La API actual no permite borrar su copia remota.");
-                Execute(db, "DELETE FROM planned_amounts WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM incomes WHERE work_id=@p0;DELETE FROM financial_works WHERE work_id=@p0;DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM program_changes WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM works WHERE id=@p0;", tx, workId);
+                DeleteWorkContent(db, tx, workId);
+                Execute(db, "DELETE FROM works WHERE id=@p0", tx, workId);
                 tx.Commit();
             }
         }
@@ -242,33 +226,29 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             => Convert.ToInt32(Scalar(db, "SELECT CASE WHEN EXISTS(SELECT 1 FROM cloud_state WHERE work_id=@p0) OR EXISTS(SELECT 1 FROM cloud_outbox WHERE work_id=@p0) THEN 1 ELSE 0 END", tx, workId)) != 0;
         public List<Concept> GetConcepts(string workId)
         {
-            var list = new List<Concept>();
-            using (var db = Open()) using (var cmd = Command(db, "SELECT id,code,description,unit,quantity,price,planned_start_date,planned_end_date FROM concepts WHERE work_id=@p0 ORDER BY rowid", null, workId))
-            using (var r = cmd.ExecuteReader()) while (r.Read())
-                list.Add(new Concept { Id = r.GetString(0), WorkId = workId, Code = r.GetString(1), Description = r.GetString(2), Unit = r.GetString(3), Quantity = decimal.Parse(r.GetString(4), Inv), UnitPrice = decimal.Parse(r.GetString(5), Inv), PlannedStartDate = ParseDay(r.GetString(6)), PlannedEndDate = ParseDay(r.GetString(7)) });
-            return list;
+            using (var db = Open()) return ReadCatalog(db, null, workId);
         }
         public void ValidateConceptDraftCompatibility(Concept c)
             => ValidateConceptProgressCompatibility(c);
 
         public void ValidateConceptProgressCompatibility(Concept c)
         {
-            using (var db = Open())
-            using (var tx = db.BeginTransaction())
-            {
-                ValidateConceptProgressCompatibility(db, tx, c);
-            }
+            using (var db = Open()) ValidateConceptProgressCompatibility(db, null, c);
         }
 
         private static void ValidateConceptProgressCompatibility(SQLiteConnection db, SQLiteTransaction tx, Concept c)
         {
-            var maxProgress = ReadProgress(db, tx, c.WorkId)
-                .Where(p => p.ConceptId == c.Id)
-                .Select(p => (decimal?)p.Quantity)
-                .Max();
-            if (maxProgress.HasValue && c.Quantity < maxProgress.Value)
-                throw new ArgumentException("La nueva cantidad (" + c.Quantity.ToString("0.####") + " " + c.Unit
-                    + ") no puede ser menor al avance real ya registrado (" + maxProgress.Value.ToString("0.####") + " " + c.Unit + ").");
+            var maxProgress = ReadConceptProgress(db, tx, c.Id).Max(p => (decimal?)p.Quantity);
+            Scheduling.ValidateAgainstProgress(c, maxProgress);
+        }
+
+        private static Concept Trimmed(Concept c)
+        {
+            var clean = CloneConcept(c);
+            clean.Code = c.Code.Trim();
+            clean.Description = c.Description.Trim();
+            clean.Unit = c.Unit.Trim();
+            return clean;
         }
 
         private static Concept CloneConcept(Concept c) => new Concept
@@ -286,7 +266,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
 
         private static void ReconcileConceptSchedule(SQLiteConnection db, SQLiteTransaction tx, Concept updated, Concept previous)
         {
-            var existingDays = ReadPlan(db, tx, updated.WorkId).Where(d => d.ConceptId == updated.Id).ToList();
+            var existingDays = ReadConceptPlan(db, tx, updated.Id);
             if (existingDays.Count > 0)
             {
                 var datesChangedOutOfRange = existingDays.Any(d => d.Date.Date < updated.PlannedStartDate.Date || d.Date.Date > updated.PlannedEndDate.Date);
@@ -301,14 +281,12 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                     {
                         var proxy = CloneConcept(updated);
                         proxy.Quantity = targetQty;
-                        var redistributed = Scheduling.Distribute(proxy, updated.PlannedStartDate, updated.PlannedEndDate);
-                        foreach (var d in redistributed)
-                            Execute(db, "INSERT INTO planned_days(concept_id,date,quantity) VALUES(@p0,@p1,@p2)", tx, updated.Id, d.Date.ToString("yyyy-MM-dd", Inv), Number(d.Quantity));
+                        InsertDays(db, tx, Scheduling.Distribute(proxy, updated.PlannedStartDate, updated.PlannedEndDate));
                     }
                 }
             }
 
-            var existingAmounts = ReadAmounts(db, tx, updated.WorkId).Where(a => a.ConceptId == updated.Id).ToList();
+            var existingAmounts = ReadConceptAmounts(db, tx, updated.Id);
             if (existingAmounts.Count > 0)
             {
                 if (updated.Amount <= 0)
@@ -329,8 +307,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                         var proxy = CloneConcept(updated);
                         proxy.Quantity = 1m;
                         proxy.UnitPrice = targetAmt;
-                        var redistributed = Scheduling.DistributeMoney(proxy, updated.PlannedStartDate, updated.PlannedEndDate);
-                        InsertAmounts(db, tx, redistributed);
+                        InsertAmounts(db, tx, Scheduling.DistributeMoney(proxy, updated.PlannedStartDate, updated.PlannedEndDate));
                     }
                 }
             }
@@ -346,14 +323,16 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 Rules.ValidateConceptRange(work, c);
                 var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, c.Id);
                 if (owner != null && Convert.ToString(owner) != c.WorkId) throw new InvalidOperationException("No se puede mover un concepto a otra obra.");
-                if (owner == null && Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM concepts WHERE work_id=@p0", tx, c.WorkId)) >= 2000)
+                if (owner == null && CountConcepts(db, tx, c.WorkId) >= 2000)
                     throw new ArgumentException("No se pueden registrar más de 2,000 conceptos en esta obra.");
-                var oldConcept = owner == null ? null : ReadCatalog(db, tx, c.WorkId).SingleOrDefault(x => x.Id == c.Id);
+                var oldConcept = owner == null ? null : ReadConcept(db, tx, c.WorkId, c.Id);
                 ValidateConceptProgressCompatibility(db, tx, c);
                 try
                 {
-                    var rows = Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6,planned_start_date=@p7,planned_end_date=@p8 WHERE id=@p0 AND work_id=@p1", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
-                    if (rows == 0) Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
+                    var clean = Trimmed(c);
+                    if (owner == null) InsertConcepts(db, tx, c.WorkId, new[] { clean });
+                    else Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6,planned_start_date=@p7,planned_end_date=@p8 WHERE id=@p0 AND work_id=@p1", tx,
+                        clean.Id, clean.WorkId, clean.Code, clean.Description, clean.Unit, Number(clean.Quantity), Number(clean.UnitPrice), DayText(clean.PlannedStartDate), DayText(clean.PlannedEndDate));
                     if (oldConcept == null)
                         RecordProgramChange(db, tx, c.WorkId, edit, "Concepto agregado", DescribeConcept(c));
                     else
@@ -373,48 +352,43 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
         {
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
-                var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, conceptId);
-                if (owner == null || Convert.ToString(owner) != workId)
+                var concept = ReadConcept(db, tx, workId, conceptId);
+                if (concept == null)
                     throw new ArgumentException("El concepto no está disponible en esta obra.");
-                var catalog = ReadCatalog(db, tx, workId);
-                if (catalog.Count == 1 && IsFrozen(db, tx, workId))
+                if (CountConcepts(db, tx, workId) == 1 && IsFrozen(db, tx, workId))
                     throw new ArgumentException("Un programa fijado necesita al menos un concepto. Agrega otro antes de eliminar este.");
-                var cuts = ReadProgress(db, tx, workId).Count(p => p.ConceptId == conceptId);
-                RecordProgramChange(db, tx, workId, edit, "Concepto eliminado", DescribeConcept(catalog.Single(c => c.Id == conceptId))
+                var cuts = ReadConceptProgress(db, tx, conceptId).Count;
+                RecordProgramChange(db, tx, workId, edit, "Concepto eliminado", DescribeConcept(concept)
                     + (cuts == 0 ? "" : ". Se eliminaron también " + cuts + (cuts == 1 ? " avance real registrado" : " avances reales registrados")));
-                Execute(db, "DELETE FROM planned_amounts WHERE concept_id=@p0;DELETE FROM planned_days WHERE concept_id=@p0;DELETE FROM progress WHERE concept_id=@p0;DELETE FROM concepts WHERE id=@p0 AND work_id=@p1;", tx, conceptId, workId);
+                DeleteConceptContent(db, tx, conceptId);
+                Execute(db, "DELETE FROM concepts WHERE id=@p0 AND work_id=@p1", tx, conceptId, workId);
                 tx.Commit();
             }
         }
-        public List<Expense> GetExpenses(string workId) => ReadMovements<Expense>(workId);
-        public List<Income> GetIncomes(string workId) => ReadMovements<Income>(workId);
+        private static int CountConcepts(SQLiteConnection db, SQLiteTransaction tx, string workId)
+            => Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM concepts WHERE work_id=@p0", tx, workId));
 
-        private List<T> ReadMovements<T>(string workId) where T : Movement, new()
-        {
-            var table = typeof(T) == typeof(Income) ? "incomes" : "expenses";
-            var list = new List<T>();
-            using (var db = Open()) using (var cmd = Command(db, "SELECT id,date,category,description,amount,vat FROM " + table + " WHERE work_id=@p0 ORDER BY date DESC,rowid DESC", null, workId))
-            using (var r = cmd.ExecuteReader()) while (r.Read())
-                list.Add(new T { Id=r.GetString(0), WorkId=workId, Date=DateTime.ParseExact(r.GetString(1), "yyyy-MM-dd", Inv), Category=r.GetString(2), Description=r.GetString(3), Amount=decimal.Parse(r.GetString(4),Inv), Vat=decimal.Parse(r.GetString(5),Inv) });
-            return list;
-        }
+        public List<Expense> GetExpenses(string workId) { using (var db = Open()) return ReadMovements<Expense>(db, null, workId); }
+        public List<Income> GetIncomes(string workId) { using (var db = Open()) return ReadMovements<Income>(db, null, workId); }
         public void SaveExpense(Expense e) => SaveMovement(e);
         public void SaveIncome(Income income) => SaveMovement(income);
 
         private static void MarkFinancial(SQLiteConnection db, SQLiteTransaction tx, string workId)
             => Execute(db, "INSERT OR IGNORE INTO financial_works(work_id) VALUES(@p0)", tx, workId);
 
-        private void SaveMovement(Movement e)
+        private void SaveMovement<T>(T e) where T : Movement
         {
-            var table = e is Income ? "incomes" : "expenses";
+            var table = MovementTable(typeof(T));
             e.Validate();
-            using (var db=Open()) using (var tx=db.BeginTransaction())
+            using (var db = Open()) using (var tx = db.BeginTransaction())
             {
-                var owner=Scalar(db,"SELECT work_id FROM " + table + " WHERE id=@p0",tx,e.Id);
-                if(owner!=null && Convert.ToString(owner)!=e.WorkId) throw new InvalidOperationException("El movimiento pertenece a otra obra.");
+                var owner = Scalar(db, "SELECT work_id FROM " + table + " WHERE id=@p0", tx, e.Id);
+                if (owner != null && Convert.ToString(owner) != e.WorkId) throw new InvalidOperationException("El movimiento pertenece a otra obra.");
                 if (e is Income || !Expense.IsLegacy(e.Category)) MarkFinancial(db, tx, e.WorkId);
-                var rows=Execute(db,"UPDATE " + table + " SET date=@p2,category=@p3,description=@p4,amount=@p5,vat=@p6 WHERE id=@p0 AND work_id=@p1",tx,e.Id,e.WorkId,e.Date.ToString("yyyy-MM-dd",Inv),e.Category,e.Description.Trim(),Number(e.Amount),Number(e.Vat));
-                if(rows==0) Execute(db,"INSERT INTO " + table + "(id,work_id,date,category,description,amount,vat) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6)",tx,e.Id,e.WorkId,e.Date.ToString("yyyy-MM-dd",Inv),e.Category,e.Description.Trim(),Number(e.Amount),Number(e.Vat));
+                e.Description = e.Description.Trim();
+                if (owner == null) InsertMovements(db, tx, e.WorkId, new[] { e });
+                else Execute(db, "UPDATE " + table + " SET date=@p2,category=@p3,description=@p4,amount=@p5,vat=@p6 WHERE id=@p0 AND work_id=@p1", tx,
+                    e.Id, e.WorkId, DayText(e.Date), e.Category, e.Description, Number(e.Amount), Number(e.Vat));
                 tx.Commit();
             }
         }
@@ -426,7 +400,14 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
         {
             using (var db = Open()) Execute(db, "INSERT OR REPLACE INTO settings(key,value) VALUES(@p0,@p1)", null, key, value ?? "");
         }
-        public Profile GetProfile() => new Profile { FirstName = GetSetting("firstName"), LastName = GetSetting("lastName"), Email = GetSetting("email"), Phone = GetSetting("phone"), Company = GetSetting("company") };
+        public Profile GetProfile()
+        {
+            Dictionary<string, string> saved;
+            using (var db = Open())
+                saved = Query(db, null, r => new KeyValuePair<string, string>(r.GetString(0), r.GetString(1)), "SELECT key,value FROM settings").ToDictionary(s => s.Key, s => s.Value);
+            Func<string, string> value = key => saved.TryGetValue(key, out var text) ? text : "";
+            return new Profile { FirstName = value("firstName"), LastName = value("lastName"), Email = value("email"), Phone = value("phone"), Company = value("company") };
+        }
         public void SaveProfile(Profile p)
         {
             p.Validate();

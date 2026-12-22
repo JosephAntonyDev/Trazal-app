@@ -28,7 +28,7 @@ namespace Trazal.Desktop
             Loaded += (_, __) => UpdateAdaptiveLayout(ActualWidth);
             DataContextChanged += (_, e) => { if (e.OldValue is ShellViewModel old) { old.PropertyChanged -= OnChanged; old.Dispose(); } if (e.NewValue is ShellViewModel next) next.PropertyChanged += OnChanged; };
             Closed += (_, __) => (DataContext as ShellViewModel)?.Dispose();
-            Closing += (_, e) => { if (DataContext is ShellViewModel shell && shell.IsBusy) e.Cancel = true; };
+            Closing += (_, e) => { if (DataContext is ShellViewModel shell && shell.IsBusy) { e.Cancel = true; shell.SetStatus("Espera a que termine la operación en curso para cerrar Trazal sin perder datos."); } };
             PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape && DataContext is ShellViewModel s && s.Dialog != null) { s.Dialog.Cancel.Execute(null); e.Handled = true; } };
         }
         private void UpdateAdaptiveLayout(double width)

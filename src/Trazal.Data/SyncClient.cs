@@ -121,7 +121,7 @@ namespace Trazal.Data
                     bool hadDownloadError=false;
                     foreach(var change in feed.Changes)
                     {
-                        var state=store.GetSyncStates().SingleOrDefault(s=>s.WorkId==change.Id);
+                        var state=store.GetSyncState(change.Id);
                         if(state!=null&&(state.Conflict!=""||state.Revision==change.Revision))continue;
                         var local=store.CaptureSyncDocument(change.Id);var hash=local==null?null:SyncJson.Hash(local.ToJson());
                         if(local!=null&&(state==null||hash!=state.Hash)){store.MarkSyncConflict(change.Id,"La obra tiene cambios locales y remotos. Se conservaron ambas versiones.");continue;}

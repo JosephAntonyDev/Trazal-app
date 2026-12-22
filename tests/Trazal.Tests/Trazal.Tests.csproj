@@ -34,6 +34,7 @@
     <Compile Include="IdentityTests.cs"/>
     <Compile Include="LocalWorkCopyTests.cs"/>
     <Compile Include="ScrollChainingTests.cs"/>
+    <Compile Include="PerformanceTests.cs"/>
     <Reference Include="System.Net.Http"/>
     <Compile Include="WorkflowTests.cs" /><Compile Include="ReportingTests.cs" /><Compile Include="SyncTests.cs" />
     <Content Include="..\..\build\packages\sqlite\build\net46\x64\SQLite.Interop.dll">

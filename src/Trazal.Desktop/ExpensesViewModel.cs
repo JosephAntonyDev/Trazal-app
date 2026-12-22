@@ -16,16 +16,19 @@ namespace Trazal.Desktop
         public ICommand Select { get; set; }
     }
 
-    public sealed class ExpensesViewModel : Observable
+    public sealed class ExpensesViewModel : Observable, IWorkPage
     {
         private readonly List<Expense> all;
         private readonly decimal workBudget;
-        private string category = "Todas las categorías";
+        private string category = AllCategories;
         private string search = "";
 
         public Work Work { get; }
         public string Title { get; }
+        public Work CurrentWork => Work;
+        public DateTime? CurrentCut => null;
         private const string AllGroups = "Todas las clasificaciones";
+        private const string AllCategories = "Todas las categorías";
         private string classification = AllGroups;
         public string[] Classifications => new[] { AllGroups }.Concat(Expense.Classifications).ToArray();
         public string Classification
@@ -34,14 +37,14 @@ namespace Trazal.Desktop
             set
             {
                 if (value == null || !Set(ref classification, value)) return;
-                category = "Todas las categorías";
+                category = AllCategories;
                 Notify(nameof(Categories));
                 Notify(nameof(Category));
-                NotifyAll();
+                Refresh(true);
             }
         }
         private IEnumerable<Expense> Classified => all.Where(e => Classification == AllGroups || e.Group == Classification);
-        public string[] Categories => new[] { "Todas las categorías" }.Concat(
+        public string[] Categories => new[] { AllCategories }.Concat(
             Classification == AllGroups ? Expense.Categories : Expense.CategoriesFor(Classification)).ToArray();
         public string Category
         {
@@ -49,7 +52,7 @@ namespace Trazal.Desktop
             set
             {
                 if (value != null && Set(ref category, value))
-                    NotifyAll();
+                    Refresh(true);
             }
         }
         public string Search
@@ -58,32 +61,32 @@ namespace Trazal.Desktop
             set
             {
                 if (Set(ref search, value ?? ""))
-                    NotifyAll();
+                    Refresh(false);
             }
         }
 
-        public List<Expense> Items
+        public List<Expense> Items { get; private set; }
+
+        // Filtra y suma una sola vez por cambio; las propiedades solo muestran el resultado.
+        private void Calculate()
         {
-            get
-            {
-                var compare = CultureInfo.GetCultureInfo("es-MX").CompareInfo;
-                return Classified
-                    .Where(e => (Category == "Todas las categorías" || e.Category == Category) &&
-                                (string.IsNullOrWhiteSpace(search) ||
-                                 compare.IndexOf(e.Description + " " + e.Category, search.Trim(), CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace) >= 0))
-                    .OrderByDescending(e => e.Date)
-                    .ThenBy(e => e.Id)
-                    .ToList();
-            }
+            Items = Classified
+                .Where(e => (Category == AllCategories || e.Category == Category) && Mx.Contains(e.Description + " " + e.Category, search.Trim()))
+                .OrderByDescending(e => e.Date)
+                .ThenBy(e => e.Id)
+                .ToList();
+            SubtotalValue = Items.Sum(e => e.Amount);
+            Tax = Mx.Money(Items.Sum(e => e.Tax));
+            Total = Mx.Money(Items.Sum(e => e.Total));
         }
 
         public bool Empty => Items.Count == 0;
         public bool HasAnyExpenses => all.Count > 0;
-        public decimal SubtotalValue => Items.Sum(e => e.Amount);
-        public string Subtotal => ShellViewModel.Money(SubtotalValue);
-        public string Tax => ShellViewModel.Money(Items.Sum(e => e.Tax));
-        public string Total => ShellViewModel.Money(Items.Sum(e => e.Total));
-        public string SubtotalTitle => Classification == AllGroups && Category == "Todas las categorías" && string.IsNullOrWhiteSpace(search)
+        public decimal SubtotalValue { get; private set; }
+        public string Subtotal => Mx.Money(SubtotalValue);
+        public string Tax { get; private set; }
+        public string Total { get; private set; }
+        public string SubtotalTitle => Classification == AllGroups && Category == AllCategories && string.IsNullOrWhiteSpace(search)
             ? "Gasto acumulado sin IVA"
             : "Gasto filtrado sin IVA";
         public string CountSummary => Items.Count + (Items.Count == 1 ? " registro mostrado" : " registros mostrados");
@@ -94,7 +97,7 @@ namespace Trazal.Desktop
             {
                 if (workBudget <= 0) return "Sin presupuesto base capturado para comparar";
                 var pct = Math.Round(SubtotalValue / workBudget * 100m, 1);
-                return pct.ToString("0.#", CultureInfo.GetCultureInfo("es-MX")) + " % del presupuesto sin IVA (" + ShellViewModel.Money(workBudget) + ")";
+                return pct.ToString("0.#", Mx.Culture) + " % del presupuesto sin IVA (" + Mx.Money(workBudget) + ")";
             }
         }
 
@@ -104,7 +107,7 @@ namespace Trazal.Desktop
             .Select(g => new ExpenseGroup
             {
                 Category = g.Key,
-                Subtotal = ShellViewModel.Money(g.Sum(e => e.Amount))
+                Subtotal = Mx.Money(g.Sum(e => e.Amount))
             })
             .ToList();
 
@@ -118,26 +121,26 @@ namespace Trazal.Desktop
                 var grandTotal = entries.Sum(e => e.Amount);
                 list.Add(new ExpenseGroup
                 {
-                    Category = "Todas las categorías",
-                    Subtotal = ShellViewModel.Money(grandTotal),
+                    Category = AllCategories,
+                    Subtotal = Mx.Money(grandTotal),
                     PillLabel = "Todas (" + entries.Count + ")",
-                    IsSelected = Category == "Todas las categorías",
-                    Select = new ActionCommand(_ => Category = "Todas las categorías")
+                    IsSelected = Category == AllCategories,
+                    Select = new ActionCommand(_ => Category = AllCategories)
                 });
                 foreach (var group in entries.GroupBy(e => e.Category).OrderByDescending(g => g.Sum(e => e.Amount)))
                 {
                     var cat = group.Key;
                     var sum = group.Sum(e => e.Amount);
-                    var esMx = CultureInfo.GetCultureInfo("es-MX");
+                    var esMx = Mx.Culture;
                     var moneyText = sum == Math.Truncate(sum) ? sum.ToString("C0", esMx) : sum.ToString("C2", esMx);
                     var pct = grandTotal > 0 ? Math.Round(sum / grandTotal * 100m, 0).ToString("0", esMx) + " %" : "0 %";
                     list.Add(new ExpenseGroup
                     {
                         Category = cat,
-                        Subtotal = ShellViewModel.Money(sum),
+                        Subtotal = Mx.Money(sum),
                         PillLabel = cat + " · " + moneyText + " (" + pct + ")",
                         IsSelected = Category == cat,
-                        Select = new ActionCommand(_ => Category = Category == cat ? "Todas las categorías" : cat)
+                        Select = new ActionCommand(_ => Category = Category == cat ? AllCategories : cat)
                     });
                 }
                 return list;
@@ -159,17 +162,20 @@ namespace Trazal.Desktop
             CashFlow = new ActionCommand(_ => shell.OpenFlujo(work));
             Add = new ActionCommand(_ => shell.EditExpense(work, null));
             Edit = new ActionCommand(e => shell.EditExpense(work, (Expense)e));
+            Calculate();
         }
 
-        private void NotifyAll()
+        private void Refresh(bool groupsChanged)
         {
+            Calculate();
             foreach (var name in new[]
             {
                 nameof(Items), nameof(SubtotalValue), nameof(Subtotal), nameof(Tax), nameof(Total),
                 nameof(SubtotalTitle), nameof(CountSummary), nameof(IsOverBudget), nameof(BudgetReference),
-                nameof(Empty), nameof(Groups), nameof(CategoryPills)
+                nameof(Empty), nameof(Groups)
             })
                 Notify(name);
+            if (groupsChanged) Notify(nameof(CategoryPills));
         }
     }
 }

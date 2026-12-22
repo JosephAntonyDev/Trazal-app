@@ -39,22 +39,39 @@ namespace Trazal.Desktop
             busy=true;CommandManager.InvalidateRequerySuggested();Status="Preparando reporte…";
             try
             {
-                // Snapshot captured before yielding to the UI; exports cannot mix edits made while writing.
-                var report=WorkReport.Read(store,work.Id,cut);
-                await Task.Run(()=>{if(pdf)PdfReport.Write(report,picker.FileName);else ExcelReport.Write(report,picker.FileName);});
+                // La lectura es una sola instantánea de la obra: el reporte no puede mezclar cambios hechos mientras se escribe.
+                await Task.Run(()=>{var report=WorkReport.Read(store,work.Id,cut);if(pdf)PdfReport.Write(report,picker.FileName);else ExcelReport.Write(report,picker.FileName);});
                 Status="Reporte guardado: "+picker.FileName;
             }
             catch(Exception ex){Status="No se pudo exportar el reporte: "+ex.Message;}
             finally{busy=false;CommandManager.InvalidateRequerySuggested();}
         }
+        private async void RunRestore()
+        {
+            var prepared=pendingRestore;pendingRestore=null;
+            busy=true;Status="Restaurando respaldo… No cierres Trazal.";
+            try
+            {
+                var saved=await Task.Run(()=>store.Restore(prepared));
+                profile=store.GetProfile();Notify(nameof(Welcome));Notify(nameof(Initials));
+                theme=store.GetSetting("theme","Sistema");Theme.Apply(theme);Notify(nameof(ThemeName));
+                OpenHome();Status="Restauración completa. Copia anterior: "+saved;
+            }
+            catch(Exception ex){Status="No se pudo restaurar el respaldo: "+ex.Message;}
+            finally{prepared.Dispose();busy=false;}
+        }
         private async Task ChooseRestore()
         {
             var picker=new OpenFileDialog{Title="Seleccionar respaldo de Trazal",Filter="Respaldo Trazal (*.trazal)|*.trazal",CheckFileExists=true};
-            if(picker.ShowDialog()!=true)return;
-            busy=true;CommandManager.InvalidateRequerySuggested();Status="Verificando respaldo…";
+            if(picker.ShowDialog()==true)await ReviewRestore(picker.FileName);
+        }
+        public async Task ReviewRestore(string path)
+        {
+            if(busy)return;
+            busy=true;Status="Verificando respaldo…";
             try
             {
-                pendingRestore?.Dispose();pendingRestore=await Task.Run(()=>store.PrepareRestore(picker.FileName));
+                pendingRestore?.Dispose();pendingRestore=await Task.Run(()=>store.PrepareRestore(path));
                 var e = new Editor
                 {
                     Section = "TRAZAL / RESTAURAR RESPALDO",
@@ -65,8 +82,8 @@ namespace Trazal.Desktop
                 };
                 e.Add("confirm", "Confirmación *", choices: new[] { "Reemplazar los datos actuales con este respaldo" }, placeholder: "Revisa el resumen y confirma el reemplazo");
                 e.Configure(() => { if (string.IsNullOrEmpty(e.Value("confirm"))) throw new ArgumentException("Selecciona la confirmación para restaurar este respaldo."); }, () => {
-                    var saved=store.Restore(pendingRestore);pendingRestore.Dispose();pendingRestore=null;
-                    profile=store.GetProfile();Notify(nameof(Welcome));Notify(nameof(Initials));theme=store.GetSetting("theme","Sistema");Theme.Apply(theme);Notify(nameof(ThemeName));Dialog=null;OpenHome();Status="Restauración completa. Copia anterior: "+saved;
+                    Dialog=null;
+                    RunRestore();
                 },()=>{pendingRestore?.Dispose();pendingRestore=null;Dialog=null;Status="Restauración cancelada. Tus datos siguen intactos.";},false);
                 Dialog=e;Status="Respaldo verificado. Revisa los datos antes de restaurar.";
             }

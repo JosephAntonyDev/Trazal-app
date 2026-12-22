@@ -23,7 +23,7 @@ namespace Trazal.Desktop
 
         private sealed class Writer : IDisposable
         {
-            private static readonly CultureInfo EsMx = CultureInfo.GetCultureInfo("es-MX");
+            private static readonly CultureInfo EsMx = Mx.Culture;
 
             // Paleta alineada con Styles.xaml (tema claro de impresión)
             private static readonly XColor ColorCanvas = XColor.FromArgb(250, 250, 246);

@@ -19,7 +19,13 @@ namespace Trazal.Data
         public string Owner { get; internal set; }
         public string Summary => WorkCount + " obras · " + ConceptCount + " conceptos · " + ExpenseCount + " gastos · " + IncomeCount + " ingresos · " + ProgressCount + " avances";
         internal PreparedRestore(string folder) { Folder = folder; }
-        public void Dispose() { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); }
+        // Un antivirus o el indexador pueden retener la copia temporal: no debe interrumpir ni cerrar la aplicación.
+        public void Dispose()
+        {
+            try { if (Directory.Exists(Folder)) Directory.Delete(Folder, true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
     }
     public sealed partial class LocalStore
     {
@@ -108,31 +114,31 @@ namespace Trazal.Data
                 || !string.IsNullOrWhiteSpace(profile.Company))
                 profile.Validate();
             result.Owner = profile.FullName;
-            var works = GetWorks(); result.WorkCount = works.Count; result.ConceptCount = 0; result.ExpenseCount = 0; result.IncomeCount = 0; result.ProgressCount = 0;
-            foreach (var work in works)
+            result.WorkCount = result.ConceptCount = result.ExpenseCount = result.IncomeCount = result.ProgressCount = 0;
+            var maxAllowed = DateTime.UtcNow.Date > DateTime.Today ? DateTime.UtcNow.Date : DateTime.Today;
+            foreach (var data in ReadAllWorkData(WorkParts.All))
             {
-                var amounts = GetAmounts(work.Id).ToLookup(a => a.ConceptId);
-                var incomes = GetIncomes(work.Id);
-                foreach (var income in incomes) income.Validate();
-                var changes = GetProgramChanges(work.Id);
-                foreach (var change in changes) change.Validate();
+                var work = data.Work;
+                var amounts = data.Amounts.ToLookup(a => a.ConceptId);
+                var days = data.Plan.ToLookup(p => p.ConceptId);
+                var history = data.Progress.ToLookup(p => p.ConceptId);
+                foreach (var income in data.Incomes) income.Validate();
+                foreach (var change in data.Changes) change.Validate();
                 // Un programa fijado y editado puede respaldarse con la redistribución a medias; sin ediciones debe estar completo.
-                var complete = IsFrozen(work.Id) && changes.Count == 0;
-                result.IncomeCount += incomes.Count;
-                work.Validate(); var concepts = GetConcepts(work.Id); var days = GetPlan(work.Id); var history = GetProgress(work.Id);
-                if (concepts.GroupBy(c => c.Code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new ArgumentException("Claves duplicadas en el respaldo.");
-                foreach (var c in concepts)
+                var complete = data.Frozen && data.Changes.Count == 0;
+                work.Validate();
+                if (data.Concepts.GroupBy(c => c.Code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new ArgumentException("Claves duplicadas en el respaldo.");
+                foreach (var c in data.Concepts)
                 {
                     c.Validate();
                     Rules.ValidateConceptRange(work, c);
                     Scheduling.ValidateAmounts(c, amounts[c.Id].ToList(), complete);
-                    Scheduling.ValidateDays(c, days.Where(p => p.ConceptId == c.Id).ToList(), complete);
-                    var entries = history.Where(p => p.ConceptId == c.Id).OrderBy(p => p.Date).ToList();
-                    if (entries.Count > 0 && !IsFrozen(work.Id)) throw new ArgumentException("Hay avances sin programa fijado.");
+                    Scheduling.ValidateDays(c, days[c.Id].ToList(), complete);
+                    var entries = history[c.Id].OrderBy(p => p.Date).ToList();
+                    if (entries.Count > 0 && !data.Frozen) throw new ArgumentException("Hay avances sin programa fijado.");
                     ProgressEntry previous=null;
                     foreach (var entry in entries)
                     {
-                        var maxAllowed = DateTime.UtcNow.Date > DateTime.Today ? DateTime.UtcNow.Date : DateTime.Today;
                         Scheduling.ValidateProgress(c, entry, new ProgressEntry[0], maxAllowed);
                         // Older cuts may equal their next neighbour after a retroactive insertion.
                         if(previous!=null && (entry.Date.Date==previous.Date.Date || entry.Quantity<previous.Quantity))
@@ -140,8 +146,10 @@ namespace Trazal.Data
                         previous=entry;
                     }
                 }
-                var expenses = GetExpenses(work.Id); foreach (var expense in expenses) expense.Validate();
-                result.ConceptCount += concepts.Count; result.ExpenseCount += expenses.Count; result.ProgressCount += history.Count;
+                foreach (var expense in data.Expenses) expense.Validate();
+                result.WorkCount++;
+                result.ConceptCount += data.Concepts.Count; result.ExpenseCount += data.Expenses.Count;
+                result.IncomeCount += data.Incomes.Count; result.ProgressCount += data.Progress.Count;
             }
         }
         public string Restore(PreparedRestore prepared)

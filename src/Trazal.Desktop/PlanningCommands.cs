@@ -17,7 +17,13 @@ namespace Trazal.Desktop
             return date;
         }
         private void ReloadProgram(ProgramViewModel view,string message,DateTime? cut=null)
-        {Dialog=null;OpenProgram(view.Work,view.IsProgress,view.Selected?.Concept.Id,cut??view.Cut);Status=message;}
+        {
+            Dialog = null;
+            // Se actualiza la misma pantalla: conserva el desplazamiento y no vuelve a crear el calendario.
+            if (ReferenceEquals(Page, view)) view.Reload(cut ?? view.Cut);
+            else OpenProgram(view.Work, view.IsProgress, view.Selected?.Concept.Id, cut ?? view.Cut);
+            Status = message;
+        }
         public void DistributePlan(ProgramViewModel view) => ConfirmProgramEdit(view.Work, edit => DistributePlan(view, edit));
         private void DistributePlan(ProgramViewModel view, ProgramEdit edit)
         {
@@ -29,8 +35,8 @@ namespace Trazal.Desktop
                 SummaryText = c.Code + " · " + c.Quantity.ToString("0.####") + " " + c.Unit + " contratados",
                 Help = "Reparte la cantidad contratada en días naturales, incluidos fines de semana. Reemplaza la distribución actual de este concepto. Después puedes ajustar cantidades por día. Si elegiste importes independientes, se conservarán."
             };
-            e.Add("start", "Inicio *", (view.Days.FirstOrDefault()?.Date ?? c.PlannedStartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            e.Add("end", "Término *", (view.Days.LastOrDefault()?.Date ?? c.PlannedEndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            e.Add("start", "Inicio *", (view.Days.FirstOrDefault()?.Date ?? c.PlannedStartDate).ToFieldDate());
+            e.Add("end", "Término *", (view.Days.LastOrDefault()?.Date ?? c.PlannedEndDate).ToFieldDate(),
                 help: "Rango del concepto: " + c.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + c.PlannedEndDate.ToString("dd/MM/yyyy") + ".");
             foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
             Func<System.Collections.Generic.List<PlannedDay>> read = () => Scheduling.Distribute(c, ReadDate(e, "start"), ReadDate(e, "end"));
@@ -59,8 +65,8 @@ namespace Trazal.Desktop
                     ? "Concentra el pago/importe completo del concepto en una sola fecha. Puedes concentrar también la cantidad física en ese mismo día o conservar un calendario físico distinto."
                     : "Al guardar se reemplaza el reparto monetario del concepto. Las cantidades, los avances y los cobros se conservan."
             };
-            var start = e.Add("start", single ? "Fecha *" : "Inicio *", c.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
-            if (!single) e.Add("end", "Término *", c.PlannedEndDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var start = e.Add("start", single ? "Fecha *" : "Inicio *", c.PlannedStartDate.ToFieldDate());
+            if (!single) e.Add("end", "Término *", c.PlannedEndDate.ToFieldDate());
             foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
             Field syncPhysicalField = null;
             if (single)
@@ -109,7 +115,7 @@ namespace Trazal.Desktop
                 Help = view.Independent.Count == 0 ? "Esta primera asignación inicia un reparto independiente desde cero. Completa el saldo antes de fijar."
                     : "El importe sustituye el del día indicado. Usa cero para quitarlo. Sin asignaciones se vuelve al cálculo por cantidad."
             };
-            var date = e.Add("date", "Fecha *", c.PlannedStartDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var date = e.Add("date", "Fecha *", c.PlannedStartDate.ToFieldDate());
             date.DateMinimum = c.PlannedStartDate;
             date.DateMaximum = c.PlannedEndDate;
             var field = e.Add("amount", "Importe sin IVA *", max: 22);
@@ -151,7 +157,7 @@ namespace Trazal.Desktop
                 Help = "Cantidad prevista para este día, no acumulada. Usa 0 al editar para quitar ese día. El programa debe completar la cantidad contratada antes de fijarse."
             };
             var defaultDate = existing?.Date ?? (DateTime.Today < c.PlannedStartDate ? c.PlannedStartDate : DateTime.Today > c.PlannedEndDate ? c.PlannedEndDate : DateTime.Today);
-            var dateField = e.Add("date", "Fecha *", defaultDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            var dateField = e.Add("date", "Fecha *", defaultDate.ToFieldDate(),
                 help: "Rango del concepto: " + c.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + c.PlannedEndDate.ToString("dd/MM/yyyy") + ".");
             dateField.DateMinimum = c.PlannedStartDate;
             dateField.DateMaximum = c.PlannedEndDate;

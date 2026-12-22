@@ -1,5 +1,5 @@
 using System;
-using System.Collections.ObjectModel;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
@@ -8,14 +8,16 @@ using Trazal.Data;
 
 namespace Trazal.Desktop
 {
-    public sealed class PerformanceViewModel : Observable
+    public sealed class PerformanceViewModel : Observable, IWorkPage
     {
         private readonly ShellViewModel shell;
         private readonly LocalStore store;
         private Work selectedWork;
         private DateTime? cut = DateTime.Today;
 
-        public ObservableCollection<Work> Works { get; } = new ObservableCollection<Work>();
+        public List<Work> Works { get; private set; } = new List<Work>();
+        public Work CurrentWork => SelectedWork;
+        public DateTime? CurrentCut => Cut;
         public Work Work => SelectedWork;
         public Work SelectedWork
         {
@@ -26,22 +28,21 @@ namespace Trazal.Desktop
                 if (Set(ref selectedWork, value))
                 {
                     Notify(nameof(Work));
-                    Notify(nameof(Frozen));
-                    Notify(nameof(Baseline));
                     Notify(nameof(HasWork));
-                    Refresh();
+                    Load();
                 }
             }
         }
         public bool HasWork => SelectedWork != null;
-        public bool Frozen => HasWork && store.IsFrozen(SelectedWork.Id);
+        private WorkData data = new WorkData();
+        public bool Frozen => HasWork && data.Frozen;
         public string Baseline => !HasWork ? "Selecciona una obra para ver sus datos." :
             Frozen ? "Línea base fijada · MXN sin IVA" : "Programa en borrador · fija la línea base para comparar";
 
         public DateTime? Cut
         {
             get => cut;
-            set { if (Set(ref cut, value)) Refresh(); }
+            set { if (Set(ref cut, value)) Calculate(); }
         }
         public PerformanceSnapshot Snapshot { get; private set; }
         public bool HasProgram => Frozen && Snapshot != null && Snapshot.HasProgram;
@@ -50,14 +51,14 @@ namespace Trazal.Desktop
         public bool HasEarnedComparison => HasProgram && HasProgress;
         public bool HasCostComparison => HasEarnedComparison && HasExpenses;
 
-        public string Planned => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Planned);
-        public string Earned => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Earned);
-        public string Spent => Snapshot == null ? "—" : ShellViewModel.Money(Snapshot.Spent);
+        public string Planned => Snapshot == null ? "—" : Mx.Money(Snapshot.Planned);
+        public string Earned => Snapshot == null ? "—" : Mx.Money(Snapshot.Earned);
+        public string Spent => Snapshot == null ? "—" : Mx.Money(Snapshot.Spent);
         public string PlannedDisplay => HasProgram ? Planned : "Sin línea base";
         public string PlannedNote => HasProgram ? "Planeado al corte" : "Fija el programa";
         public string EarnedDisplay => HasEarnedComparison ? Earned : "Sin avances";
         public string EarnedNote => HasEarnedComparison ? Percent : "Registra avances";
-        public string SpentDisplay => HasExpenses ? Spent : ShellViewModel.Money(0m);
+        public string SpentDisplay => HasExpenses ? Spent : Mx.Money(0m);
         public string SpentNote => HasExpenses ? "Gastos sin IVA" : "Sin gastos al corte";
         public string Spi => !Frozen ? "Sin línea base" : HasEarnedComparison ? Ratio(Snapshot.Spi) : "No disponible";
         public string Cpi => !Frozen ? "Sin línea base" : HasCostComparison ? Ratio(Snapshot.Cpi) : "No disponible";
@@ -75,12 +76,12 @@ namespace Trazal.Desktop
             : "Conforme a costo";
         public bool CpiAlert => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value < 0.995m;
         public bool CpiPositive => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value >= 0.995m;
-        public string ScheduleVariance => HasEarnedComparison ? ShellViewModel.Money(Snapshot.Earned - Snapshot.Planned) : "No disponible";
-        public string CostVariance => HasCostComparison ? ShellViewModel.Money(Snapshot.Earned - Snapshot.Spent) : "No disponible";
-        public string EstimateAtCompletion => EstimateAtCompletionValue.HasValue ? ShellViewModel.Money(EstimateAtCompletionValue.Value) : "No disponible";
-        public string EstimateToComplete => EstimateToCompleteValue.HasValue ? ShellViewModel.Money(EstimateToCompleteValue.Value) : "No disponible";
+        public string ScheduleVariance => HasEarnedComparison ? Mx.Money(Snapshot.Earned - Snapshot.Planned) : "No disponible";
+        public string CostVariance => HasCostComparison ? Mx.Money(Snapshot.Earned - Snapshot.Spent) : "No disponible";
+        public string EstimateAtCompletion => EstimateAtCompletionValue.HasValue ? Mx.Money(EstimateAtCompletionValue.Value) : "No disponible";
+        public string EstimateToComplete => EstimateToCompleteValue.HasValue ? Mx.Money(EstimateToCompleteValue.Value) : "No disponible";
         public string EstimatedFinish => EstimatedFinishDate.HasValue
-            ? EstimatedFinishDate.Value.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"))
+            ? EstimatedFinishDate.Value.ToString("dd/MM/yyyy", Mx.Culture)
             : "No disponible";
         public string Reading
         {
@@ -99,7 +100,7 @@ namespace Trazal.Desktop
         {
             get
             {
-                var missing = new System.Collections.Generic.List<string>();
+                var missing = new List<string>();
                 if (!HasProgram) missing.Add("PV: fija el programa completo.");
                 if (!HasProgress) missing.Add("EV: registra un avance al corte.");
                 if (!HasExpenses) missing.Add("AC: registra gastos hasta el corte.");
@@ -107,10 +108,10 @@ namespace Trazal.Desktop
             }
         }
         public string Percent => HasProgress && Snapshot.Percent.HasValue
-            ? Snapshot.Percent.Value.ToString("0.##", CultureInfo.GetCultureInfo("es-MX")) + " % del presupuesto ejecutado"
+            ? Snapshot.Percent.Value.ToString("0.##", Mx.Culture) + " % del presupuesto ejecutado"
             : "Avance ponderado no disponible";
         public static string Ratio(decimal? value) => value.HasValue
-            ? value.Value.ToString("0.00", CultureInfo.GetCultureInfo("es-MX"))
+            ? value.Value.ToString("0.00", Mx.Culture)
             : "No disponible";
 
         private decimal? EstimateAtCompletionValue => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value > 0
@@ -152,8 +153,6 @@ namespace Trazal.Desktop
             this.shell = shell;
             this.store = store;
             if (cutDate.HasValue) cut = cutDate.Value.Date;
-            foreach (var item in store.GetWorks().OrderBy(item => item.Title).ThenBy(item => item.Id))
-                Works.Add(item);
 
             Back = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenWork(SelectedWork); }, _ => SelectedWork != null);
             Program = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenProgram(SelectedWork); }, _ => SelectedWork != null);
@@ -162,19 +161,35 @@ namespace Trazal.Desktop
             Expenses = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenExpenses(SelectedWork); }, _ => SelectedWork != null);
             Pdf = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, true), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
             Excel = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, false), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
-            SelectedWork = work == null ? Works.FirstOrDefault() : Works.FirstOrDefault(item => item.Id == work.Id);
-            Refresh();
+            selectedWork = work;
+            Reload();
         }
 
-        private void Refresh()
+        public void Reload()
+        {
+            Works = store.GetWorks().OrderBy(item => item.Title).ThenBy(item => item.Id).ToList();
+            selectedWork = selectedWork == null ? Works.FirstOrDefault() : Works.FirstOrDefault(item => item.Id == selectedWork.Id);
+            Notify(nameof(Works));
+            Notify(nameof(SelectedWork));
+            Notify(nameof(Work));
+            Notify(nameof(HasWork));
+            Load();
+        }
+
+        private void Load()
+        {
+            data = HasWork ? store.ReadWorkData(Work.Id, WorkParts.All & ~(WorkParts.Incomes | WorkParts.Changes)) : new WorkData();
+            Notify(nameof(Frozen));
+            Notify(nameof(Baseline));
+            Calculate();
+        }
+
+        private void Calculate()
         {
             if (HasWork && Cut.HasValue)
             {
-                var concepts = store.GetConcepts(Work.Id);
-                var progress = store.GetProgress(Work.Id);
-                var progressUpToCut = progress.Where(p => p.Date.Date <= Cut.Value.Date).ToList();
-                actualCompletionDate = Scheduling.WorkActualDatesFor(concepts, progressUpToCut).EndDate;
-                Snapshot = Performance.Calculate(concepts, store.GetPlan(Work.Id), progress, store.GetExpenses(Work.Id), Cut.Value, Work.StartDate, Work.EndDate, store.GetAmounts(Work.Id));
+                actualCompletionDate = Scheduling.WorkActualDatesFor(data.Concepts, data.Progress.Where(p => p.Date.Date <= Cut.Value.Date).ToList()).EndDate;
+                Snapshot = Performance.Calculate(data.Concepts, data.Plan, data.Progress, data.Expenses, Cut.Value, Work.StartDate, Work.EndDate, data.Amounts);
             }
             else
             {
@@ -206,12 +221,7 @@ namespace Trazal.Desktop
 
         private void OpenPerformance()
         {
-            var selected = (Page as WorkViewModel)?.Work
-                ?? (Page as ProgramViewModel)?.Work
-                ?? (Page as Modules.AvanceReal.Presentation.AvanceRealViewModel)?.SelectedWork
-                ?? (Page as Modules.FlujoEfectivo.Presentation.FlujoViewModel)?.SelectedWork
-                ?? (Page as Modules.Presupuesto.Presentation.BudgetViewModel)?.SelectedWork;
-            Page = new PerformanceViewModel(this, store, selected);
+            Page = new PerformanceViewModel(this, store, CurrentWork);
             Location = "Curva S";
         }
     }

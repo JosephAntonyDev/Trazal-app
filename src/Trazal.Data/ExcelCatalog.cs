@@ -39,9 +39,9 @@ namespace Trazal.Data
                         for(int col=0;col<row.Length;col++)
                         {
                             var value=reader.GetValue(col);
-                            var mask=reader.GetNumberFormatString(col)??"";
                             // Preserve numeric identifiers whose display explicitly pads leading zeros.
-                            row[col]=value is double && Regex.IsMatch(mask,"^0{2,40}$") ? ((double)value).ToString(mask,CultureInfo.InvariantCulture) : Convert.ToString(value,CultureInfo.InvariantCulture).Trim();
+                            var mask=value is double ? reader.GetNumberFormatString(col)??"" : "";
+                            row[col]=mask.Length>=2 && mask.Length<=40 && mask.All(c=>c=='0') ? ((double)value).ToString(mask,CultureInfo.InvariantCulture) : Convert.ToString(value,CultureInfo.InvariantCulture).Trim();
                         }
                         sheet.Rows.Add(row);
                     }
@@ -52,8 +52,11 @@ namespace Trazal.Data
         }
         public static string Normalize(string value)
         {
-            var s=new string((value ?? "").Normalize(NormalizationForm.FormD).Where(c=>CharUnicodeInfo.GetUnicodeCategory(c)!=UnicodeCategory.NonSpacingMark).ToArray()).ToUpperInvariant();
-            return Regex.Replace(s,"[^A-Z0-9]","");
+            if(string.IsNullOrEmpty(value)) return "";
+            var result=new StringBuilder(value.Length);
+            foreach(var c in value.Normalize(NormalizationForm.FormD).ToUpperInvariant())
+                if((c>='A'&&c<='Z')||(c>='0'&&c<='9')) result.Append(c);
+            return result.ToString();
         }
         public static decimal Number(string value)
         {

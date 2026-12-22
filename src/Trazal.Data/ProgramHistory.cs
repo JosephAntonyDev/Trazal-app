@@ -38,22 +38,7 @@ CREATE INDEX IF NOT EXISTS ix_program_changes_work ON program_changes(work_id,at
         /// <summary>Cambios al programa fijado, del más reciente al más antiguo.</summary>
         public List<ProgramChange> GetProgramChanges(string workId)
         {
-            var items = new List<ProgramChange>();
-            using (var db = Open())
-            using (var cmd = Command(db, "SELECT id,at,author,action,detail,reason FROM program_changes WHERE work_id=@p0 ORDER BY at DESC,rowid DESC", null, workId))
-            using (var r = cmd.ExecuteReader())
-                while (r.Read())
-                    items.Add(new ProgramChange
-                    {
-                        Id = r.GetString(0),
-                        WorkId = workId,
-                        At = SyncDocument.UtcTimestamp(r.GetString(1)),
-                        Author = r.GetString(2),
-                        Action = r.GetString(3),
-                        Detail = r.GetString(4),
-                        Reason = r.GetString(5)
-                    });
-            return items;
+            using (var db = Open()) return ReadChanges(db, null, workId);
         }
 
         private static string ShortDay(DateTime value) => value.ToString("dd/MM/yyyy", Inv);

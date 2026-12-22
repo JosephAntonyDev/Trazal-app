@@ -4,9 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Windows.Input;
 using Trazal.Core;
+using Trazal.Data;
 using Trazal.Desktop.Modules.AvanceReal.Presentation;
-using Trazal.Desktop.Modules.FlujoEfectivo.Presentation;
-using Trazal.Desktop.Modules.Presupuesto.Presentation;
 
 namespace Trazal.Desktop
 {
@@ -22,23 +21,13 @@ namespace Trazal.Desktop
 
         public void OpenAvanceReal(Work work = null, DateTime? cut = null)
         {
-            var selected = work
-                ?? (Page as ProgramViewModel)?.Work
-                ?? (Page as WorkViewModel)?.Work
-                ?? (Page as PerformanceViewModel)?.SelectedWork
-                ?? (Page as FlujoViewModel)?.SelectedWork
-                ?? (Page as BudgetViewModel)?.SelectedWork
-                ?? (Page as AvanceRealViewModel)?.SelectedWork;
-            var effectiveCut = cut
-                ?? (Page as ProgramViewModel)?.Cut
-                ?? (Page as PerformanceViewModel)?.Cut
-                ?? (Page as AvanceRealViewModel)?.CutDate;
+            var selected = work ?? CurrentWork;
+            var effectiveCut = cut ?? (Page as IWorkPage)?.CurrentCut;
             Page = new AvanceRealViewModel(this, store, selected, effectiveCut);
             Location = "Avance real";
         }
 
-        public void CaptureAvance(AvanceRealViewModel vm, Concept specificConcept = null)
-        {
+        public void CaptureAvance(AvanceRealViewModel vm, Concept specificConcept = null) => Safe(() =>
             OpenProgressCaptureModal(
                 vm.SelectedWork,
                 specificConcept,
@@ -51,8 +40,7 @@ namespace Trazal.Desktop
                     Status = entry.Quantity == concept.Quantity
                         ? "Concepto completado al 100 %."
                         : "Avance acumulado registrado correctamente.";
-                });
-        }
+                }));
 
         internal void OpenProgressCaptureModal(Work work, Concept specificConcept, DateTime? preferredCut, bool lockConcept, Action<ProgressEntry, Concept> onSaved)
         {
@@ -62,21 +50,23 @@ namespace Trazal.Desktop
                 return;
             }
 
-            var concepts = store.GetConcepts(work.Id);
+            var data = store.ReadWorkData(work.Id, WorkParts.Concepts | WorkParts.Progress);
+            var concepts = data.Concepts;
             if (concepts.Count == 0)
             {
                 Status = "La obra no tiene conceptos registrados en el presupuesto.";
                 return;
             }
 
-            if (!store.IsFrozen(work.Id))
+            if (!data.Frozen)
             {
                 Status = "Primero fija el programa de obra (línea base) antes de registrar avances reales.";
                 return;
             }
 
-            var history = store.GetProgress(work.Id);
-            if (history.Count >= 5000)
+            // De la medición más reciente a la más antigua.
+            var history = data.Progress.OrderByDescending(entry => entry.Date).ToLookup(entry => entry.ConceptId);
+            if (data.Progress.Count >= 5000)
             {
                 Status = "Se ha alcanzado el límite máximo de 5,000 cortes para esta obra.";
                 return;
@@ -84,7 +74,7 @@ namespace Trazal.Desktop
 
             var availableConcepts = concepts.Where(concept =>
             {
-                var latest = history.Where(entry => entry.ConceptId == concept.Id).OrderByDescending(entry => entry.Date).FirstOrDefault();
+                var latest = history[concept.Id].FirstOrDefault();
                 return latest == null || latest.Quantity < concept.Quantity;
             }).ToList();
 
@@ -145,7 +135,7 @@ namespace Trazal.Desktop
             try
             {
                 suggestedDate = suggestDate(
-                    history.Where(entry => entry.ConceptId == getSelectedConcept().Id).ToList(),
+                    history[getSelectedConcept().Id].ToList(),
                     preferredCut ?? today);
             }
             catch (InvalidOperationException)
@@ -154,7 +144,7 @@ namespace Trazal.Desktop
                 return;
             }
 
-            var dateField = e.Add("date", "Fecha de corte *", suggestedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            var dateField = e.Add("date", "Fecha de corte *", suggestedDate.ToFieldDate());
             dateField.DateMaximum = today;
             dateField.Help = "Plazo planeado de la obra: " + work.StartDate.ToString("dd/MM/yyyy") + " – " + work.EndDate.ToString("dd/MM/yyyy")
                 + " · Máximo permitido: " + today.ToString("dd/MM/yyyy") + ".";
@@ -171,12 +161,12 @@ namespace Trazal.Desktop
                     if (!DateTime.TryParseExact(dateField.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out currentDate))
                         currentDate = preferredCut ?? today;
                     var selectedConcept = getSelectedConcept();
-                    var conceptHistory = history.Where(entry => entry.ConceptId == selectedConcept.Id).ToList();
+                    var conceptHistory = history[selectedConcept.Id].ToList();
                     if (conceptHistory.Any(entry => entry.Date.Date == currentDate.Date) || currentDate.Date > today)
                     {
                         try
                         {
-                            dateField.Value = suggestDate(conceptHistory, currentDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                            dateField.Value = suggestDate(conceptHistory, currentDate).ToFieldDate();
                         }
                         catch (InvalidOperationException)
                         {
@@ -201,9 +191,8 @@ namespace Trazal.Desktop
                 DateTime selectedDate;
                 if (!DateTime.TryParseExact(dateField.Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out selectedDate))
                     selectedDate = suggestedDate;
-                var conceptHistory = history.Where(entry => entry.ConceptId == c.Id).ToList();
-                var prev = conceptHistory.Where(entry => entry.Date.Date < selectedDate.Date).OrderByDescending(entry => entry.Date).FirstOrDefault();
-                var next = conceptHistory.Where(entry => entry.Date.Date > selectedDate.Date).OrderBy(entry => entry.Date).FirstOrDefault();
+                var prev = history[c.Id].FirstOrDefault(entry => entry.Date.Date < selectedDate.Date);
+                var next = history[c.Id].LastOrDefault(entry => entry.Date.Date > selectedDate.Date);
                 var prevQty = prev?.Quantity ?? 0m;
                 var maxQty = next?.Quantity ?? c.Quantity;
 
@@ -253,8 +242,7 @@ namespace Trazal.Desktop
                     value = Parse(rawQty, "el porcentaje adicional");
                     if (value <= 0 || value > 100 || decimal.Round(value, 4) != value)
                         throw new ArgumentException("El porcentaje adicional debe ser mayor a 0 y máximo 100 %, con hasta 4 decimales.");
-                    var previous = history.Where(entry => entry.ConceptId == c.Id && entry.Date.Date < date.Date)
-                        .OrderByDescending(entry => entry.Date).FirstOrDefault();
+                    var previous = history[c.Id].FirstOrDefault(entry => entry.Date.Date < date.Date);
                     value = (previous?.Quantity ?? 0m) + c.Quantity * value / 100m;
                 }
                 else
@@ -278,7 +266,7 @@ namespace Trazal.Desktop
                     Note = e.Value("note")?.Trim() ?? ""
                 };
 
-                Scheduling.ValidateProgress(c, p, history.Where(x => x.ConceptId == c.Id));
+                Scheduling.ValidateProgress(c, p, history[c.Id]);
                 return p;
             };
 

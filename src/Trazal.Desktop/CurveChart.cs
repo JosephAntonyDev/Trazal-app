@@ -22,13 +22,14 @@ namespace Trazal.Desktop
         public bool ShowEarned { get => (bool)GetValue(ShowEarnedProperty); set => SetValue(ShowEarnedProperty, value); }
         public static readonly DependencyProperty ShowSpentProperty = DependencyProperty.Register(nameof(ShowSpent), typeof(bool), typeof(CurveChart), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsRender));
         public bool ShowSpent { get => (bool)GetValue(ShowSpentProperty); set => SetValue(ShowSpentProperty, value); }
+        private static readonly Typeface LabelFace = new Typeface("Segoe UI");
         private double WidthPlot => Math.Max(1, ActualWidth - 142);
         private double HeightPlot => Math.Max(1, ActualHeight - 82);
         private double X(DateTime date) => 100 + (date - Snapshot.Points[0].Date).TotalDays / Math.Max(1, (Snapshot.Points.Last().Date - Snapshot.Points[0].Date).TotalDays) * WidthPlot;
         private decimal Max = 1m;
         private double Y(decimal value) => 34 + HeightPlot * (1 - (double)(value / Max));
         private void Label(DrawingContext dc, string value, double x, double y, double size = 15)
-        { dc.DrawText(new FormattedText(value, CultureInfo.GetCultureInfo("es-MX"), FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, Ink, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(x, y)); }
+        { dc.DrawText(new FormattedText(value, Mx.Culture, FlowDirection.LeftToRight, LabelFace, size, Ink, VisualTreeHelper.GetDpi(this).PixelsPerDip), new Point(x, y)); }
         protected override void OnRender(DrawingContext dc)
         {
             base.OnRender(dc); dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
@@ -46,10 +47,11 @@ namespace Trazal.Desktop
             Max = Math.Max(1m, Snapshot.Points.Max(p => Math.Max(
                 ShowPlanned ? p.Planned : 0,
                 Math.Max(ShowEarned ? p.Earned ?? 0 : 0, ShowSpent ? p.Spent ?? 0 : 0))) * 1.1m);
+            var gridPen = new Pen(Ink, 0.3); gridPen.Freeze();
             for (int i = 0; i <= 4; i++)
             {
                 var value = Max * i / 4; var y = Y(value);
-                dc.DrawLine(new Pen(Ink, 0.3), new Point(100, y), new Point(100 + WidthPlot, y));
+                dc.DrawLine(gridPen, new Point(100, y), new Point(100 + WidthPlot, y));
                 Label(dc, value >= 1000000 ? (value / 1000000).ToString("0.##") + " M" : value >= 1000 ? (value / 1000).ToString("0.#") + " mil" : value.ToString("0.##"), 8, y - 10);
             }
             Label(dc, "MXN sin IVA", 8, 0);
@@ -200,9 +202,9 @@ namespace Trazal.Desktop
             if (low > 0 && target - points[low - 1].Date <= points[low].Date - target) low--;
             var p = points[low];
             var details = new System.Collections.Generic.List<string> { p.Date.ToString("dd MMM yyyy") };
-            if (ShowPlanned) details.Add("Programa: " + ShellViewModel.Money(p.Planned));
-            if (ShowEarned) details.Add("Ejecutado: " + (p.Earned.HasValue ? ShellViewModel.Money(p.Earned.Value) : "Después del corte"));
-            if (ShowSpent) details.Add("Gastos: " + (p.Spent.HasValue ? ShellViewModel.Money(p.Spent.Value) : "Después del corte"));
+            if (ShowPlanned) details.Add("Programa: " + Mx.Money(p.Planned));
+            if (ShowEarned) details.Add("Ejecutado: " + (p.Earned.HasValue ? Mx.Money(p.Earned.Value) : "Después del corte"));
+            if (ShowSpent) details.Add("Gastos: " + (p.Spent.HasValue ? Mx.Money(p.Spent.Value) : "Después del corte"));
             ToolTip = string.Join("\n", details);
         }
     }

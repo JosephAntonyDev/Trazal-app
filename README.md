@@ -85,7 +85,15 @@ Los precios/cantidades se persisten como texto decimal invariante para evitar p�
 
 **Decisión provisional de esta base:** una base SQLite del espacio local, con obras separadas por ID y claves foráneas. El plan anterior proponía una base por obra; antes de estabilizar el formato evaluaremos exportación individual/migración. El respaldo `.trazal` actual copia el espacio completo, incluido el perfil, no tiene cifrado y no es el JSON del mockup. No editar directamente la base activa con aplicaciones de sincronización.
 
-Las tablas virtualizan filas/columnas. Los listados iniciales aún consultan todas las obras y agregan cantidades/precios para sus totales; **paginación y agregados persistidos quedan pendientes** antes de validar volúmenes grandes. No se han demostrado todavía los objetivos de memoria o arranque en 4 GB.
+Las tablas virtualizan filas/columnas. Los listados iniciales aún consultan todas las obras y agregan cantidades/precios para sus totales; **paginación y agregados persistidos quedan pendientes**. No se han demostrado todavía los objetivos de memoria o arranque en 4 GB.
+
+### Rendimiento y estabilidad
+
+- **Una lectura por pantalla:** `LocalStore.ReadWorkData` entrega en una sola instantánea lo que la vista necesita. No agregar consultas por fila ni por tecla.
+- **Calendarios por día:** usar `TimelineColumns`. Reutiliza las columnas y dibuja cada día sin controles. Con muchas columnas, evitar anchos `*`: obligan a WPF a crear todas las celdas aunque no se vean.
+- **Formularios:** `Editor` valida una vez por cambio; `CanExecute` solo consulta el resultado.
+- **Modo ligero** (Mi perfil): dibuja con el procesador y quita sombras. En Automático se activa con 4 GB de RAM o menos, aceleración gráfica limitada o escritorio remoto. Se guarda por equipo en `pantalla.txt`, fuera de la base y de los respaldos.
+- **Errores no previstos:** `AppErrors` evita el cierre, avisa en pantalla y guarda el detalle en `errores.log`, dentro de la carpeta de datos. No se envía a ningún servidor. Si se repiten sin parar, Trazal avisa y se cierra.
 
 ## Curva S, reportes y restauración (0.4.0)
 

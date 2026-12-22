@@ -23,12 +23,15 @@ namespace Trazal.Data
         public string Caption => Work.Title + " | Corte: " + Performance.Cut.ToString("dd/MM/yyyy") + " | " + (Frozen ? "Programa fijado" : "BORRADOR") + " | MXN";
         public static WorkReport Read(LocalStore store, string workId, DateTime cut)
         {
-            var report = new WorkReport { Work = store.GetWorks().Single(w => w.Id == workId), Frozen = store.IsFrozen(workId) };
-            var concepts = store.GetConcepts(workId); var plan = store.GetPlan(workId); var money = store.GetAmounts(workId);
-            var progress = store.GetProgress(workId).Where(entry => entry.Date <= cut.Date).ToList();
-            var expenses = store.GetExpenses(workId).Where(e => e.Date <= cut.Date).OrderBy(e => e.Date).ToList();
+            var data = store.ReadWorkData(workId, WorkParts.All & ~WorkParts.Changes);
+            if (data.Work == null) throw new InvalidOperationException("La obra ya no está disponible.");
+            var report = new WorkReport { Work = data.Work, Frozen = data.Frozen };
+            var concepts = data.Concepts; var plan = data.Plan;
+            var progress = data.Progress.Where(entry => entry.Date <= cut.Date).ToList();
+            var expenses = data.Expenses.Where(e => e.Date <= cut.Date).OrderBy(e => e.Date).ToList();
+            var effective = Scheduling.EffectiveAmounts(concepts, plan, data.Amounts);
             var map = concepts.ToDictionary(c => c.Id);
-            report.Performance = Trazal.Core.Performance.Calculate(concepts, plan, progress, expenses, cut, report.Work.StartDate, report.Work.EndDate, money);
+            report.Performance = Trazal.Core.Performance.Calculate(concepts, plan, progress, expenses, cut, report.Work.StartDate, report.Work.EndDate, effective);
             var p = report.Performance; var budget = Budget.Calculate(concepts, report.Work.Vat);
             var summary = report.Add("Resumen", new[] { "Indicador", "Valor" }, new double[] { 36, 92 });
             summary.Rows.AddRange(new[] {
@@ -42,7 +45,7 @@ namespace Trazal.Data
             });
             var b = report.Add("Presupuesto",new[]{"Clave","Trabajo / descripción","Unidad","Cantidad","P. unitario sin IVA","Importe sin IVA"},new double[]{16,58,12,18,22,22});
             foreach(var c in concepts) b.Rows.Add(new object[]{c.Code,c.Description,c.Unit,c.Quantity,c.UnitPrice,c.Amount});
-            var effectiveByConcept = Scheduling.EffectiveAmounts(concepts, plan, money).ToLookup(d => d.ConceptId);
+            var effectiveByConcept = effective.ToLookup(d => d.ConceptId);
             var s = report.Add("Programa",new[]{"Clave","Trabajo / descripción","Inicio","Término","Cantidad programada","Unidad","Importe programado"},new double[]{16,50,18,18,22,12,22});
             var planByConcept=plan.ToLookup(d=>d.ConceptId);
             foreach(var c in concepts) { var ds=planByConcept[c.Id].OrderBy(d=>d.Date).ToList(); s.Rows.Add(new object[]{c.Code,c.Description,(object)ds.FirstOrDefault()?.Date??"Pendiente",(object)ds.LastOrDefault()?.Date??"Pendiente",ds.Sum(d=>d.Quantity),c.Unit,effectiveByConcept[c.Id].Sum(amt=>amt.Amount)}); }
@@ -57,7 +60,7 @@ namespace Trazal.Data
             foreach(var point in p.Points) curve.Rows.Add(new object[]{point.Date,point.Planned,point.Earned,point.Spent});
             var daily=report.Add("Programa diario",new[]{"Fecha","Clave","Descripción","Cantidad del día","Unidad","Importe (PV)"},new double[]{18,16,58,24,12,22});
             var quantities = plan.ToDictionary(d => new { d.ConceptId, d.Date }, d => d.Quantity);
-            var values = Scheduling.EffectiveAmounts(concepts, plan, money).ToDictionary(d => new { d.ConceptId, d.Date }, d => d.Amount);
+            var values = effective.ToDictionary(d => new { d.ConceptId, d.Date }, d => d.Amount);
             foreach (var key in quantities.Keys.Union(values.Keys).OrderBy(k => k.Date).ThenBy(k => map[k.ConceptId].Code))
             {
                 var c = map[key.ConceptId];
@@ -65,7 +68,7 @@ namespace Trazal.Data
                 values.TryGetValue(key, out var amount);
                 daily.Rows.Add(new object[] { key.Date, c.Code, c.Description, quantity, c.Unit, amount });
             }
-            var incomes = store.GetIncomes(workId).Where(i => i.Date <= cut.Date).OrderBy(i => i.Date).ToList();
+            var incomes = data.Incomes.Where(i => i.Date <= cut.Date).OrderBy(i => i.Date).ToList();
             var flow = new CashFlow(incomes, expenses);
             summary.Rows.Add(new object[] { "Costo directo sin IVA", flow.Direct });
             summary.Rows.Add(new object[] { "Indirectos de oficina central sin IVA", flow.Central });

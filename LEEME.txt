@@ -11,7 +11,7 @@ FLUJO DE PRUEBA
 1. Entra a una obra y elige Importar Excel. Selecciona hoja, filas y columnas. Si el precio está debajo del concepto, activa Precio en la fila siguiente.
 2. Prepara la vista previa, revisa filas, cantidades, precios y subtotal. Confirma la selección e importa. Las filas sin clave empiezan desmarcadas.
 3. En Programa de obra, selecciona cada concepto y distribuye fechas o captura cantidades por día. El reparto entre fechas incluye fines de semana; ajústalo según el programa real.
-4. Cuando todos completen la cantidad contratada, fija el programa. Esto protege presupuesto y distribución; no se puede reabrir en esta versión.
+4. Cuando todos completen la cantidad contratada, fija el programa. Después se puede editar solo si lo confirmas, y cada cambio queda en el historial.
 5. En Avance real, registra cantidad o porcentaje acumulado a una fecha. No admite más de 100 %, fechas futuras ni dos cortes del mismo concepto y fecha.
 6. Consulta otras fechas de corte para comparar programa y ejecución.
 
@@ -64,5 +64,9 @@ Google requiere un cliente OAuth Desktop del proyecto Firebase correcto; habilit
 
 NOVEDADES 0.6.4
 Menú completo en ventanas estrechas, filtros adaptables, tablas con anchos legibles y modales limitadas al área de ventana. Google ya está configurado en este paquete local. Prueba Mi cuenta > Continuar con Google; el inicio real aún no está verificado.
+
+RENDIMIENTO
+Mi perfil > Modo ligero: para computadoras antiguas o con poca memoria. En Automático, Trazal lo activa si tu equipo lo necesita. No cambia tus datos ni funciones.
+Si ocurre un error inesperado, el detalle queda en %LOCALAPPDATA%\Trazal\Preview\errores.log. No se envía a ningún lado; compártelo con el equipo si necesitas ayuda.
 
 0.6.5: Mi cuenta / Sincronización → Copiar obras locales. Selecciona y confirma tu cuenta; conserva originales y crea respaldo. No sube a la nube automáticamente.

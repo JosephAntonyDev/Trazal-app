@@ -163,7 +163,20 @@ namespace Trazal.Core
         }
 
         public static decimal ActualAt(IEnumerable<ProgressEntry> entries, DateTime cut)
-            => entries.Where(p => p.Date.Date <= cut.Date).OrderByDescending(p => p.Date).FirstOrDefault()?.Quantity ?? 0;
+        {
+            ProgressEntry latest = null;
+            foreach (var entry in entries)
+                if (entry.Date.Date <= cut.Date && (latest == null || entry.Date > latest.Date)) latest = entry;
+            return latest?.Quantity ?? 0;
+        }
+
+        /// <summary>La cantidad contratada no puede quedar por debajo de lo ya ejecutado.</summary>
+        public static void ValidateAgainstProgress(Concept c, decimal? maxProgress)
+        {
+            if (maxProgress.HasValue && c.Quantity < maxProgress.Value)
+                throw new ArgumentException("La nueva cantidad (" + c.Quantity.ToString("0.####") + " " + c.Unit
+                    + ") no puede ser menor al avance real ya registrado (" + maxProgress.Value.ToString("0.####") + " " + c.Unit + ").");
+        }
 
         public static ActualDates ActualDatesFor(Concept concept, IEnumerable<ProgressEntry> entries)
         {
@@ -181,7 +194,8 @@ namespace Trazal.Core
         {
             if (concepts == null || concepts.Count == 0)
                 return new ActualDates();
-            var perConcept = concepts.Select(c => ActualDatesFor(c, entries)).ToList();
+            var byConcept = entries.ToLookup(p => p.ConceptId);
+            var perConcept = concepts.Select(c => ActualDatesFor(c, byConcept[c.Id])).ToList();
             var starts = perConcept.Where(a => a.StartDate.HasValue).Select(a => a.StartDate.Value).ToList();
             return new ActualDates
             {
