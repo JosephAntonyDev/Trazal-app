@@ -13,6 +13,9 @@
   <SolidColorBrush x:Key="SuccessSoft" Color="#E5F0DF" />
   <SolidColorBrush x:Key="Disabled" Color="#E5E6E1" />
   <SolidColorBrush x:Key="Yellow" Color="#F4D843" />
+  <SolidColorBrush x:Key="SeriesPlanned" Color="#2A78D6" />
+  <SolidColorBrush x:Key="SeriesEarned" Color="#19A974" />
+  <SolidColorBrush x:Key="SeriesSpent" Color="#D2430C" />
   <SolidColorBrush x:Key="InkOnYellow" Color="#282820" />
   <BooleanToVisibilityConverter x:Key="BoolVisibility" />
   <Geometry x:Key="IconBuilding">M 3,21 L 21,21 M 5,21 L 5,7 L 13,3 L 13,21 M 13,10 L 19,10 L 19,21 M 8,10 L 10,10 M 8,14 L 10,14 M 15.5,14 L 16.5,14</Geometry>

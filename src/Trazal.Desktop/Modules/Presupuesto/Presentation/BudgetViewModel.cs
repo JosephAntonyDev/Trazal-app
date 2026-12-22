@@ -127,6 +127,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
         public string TotalImporte => Mx.Money(Items.Sum(c => c.Concept.Amount));
         public ICommand Add { get; }
         public ICommand Import { get; }
+        public ICommand Export { get; }
 
         public BudgetViewModel(ShellViewModel shell, LocalStore store)
         {
@@ -134,6 +135,7 @@ namespace Trazal.Desktop.Modules.Presupuesto.Presentation
             this.store = store;
             Add = new ActionCommand(_ => shell.BudgetAddConcept(this));
             Import = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenImport(SelectedWork); }, _ => CanImport);
+            Export = new ActionCommand(async _ => await shell.Export(ExportKind.Budget, SelectedWork), _ => allItems.Count > 0 && !shell.IsBusy);
             Reload();
         }
 

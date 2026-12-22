@@ -131,9 +131,9 @@ Las tablas virtualizan filas/columnas. Los listados iniciales aún consultan tod
 - **Modo ligero** (Mi perfil): dibuja con el procesador y quita sombras. En Automático se activa con 4 GB de RAM o menos, aceleración gráfica limitada o escritorio remoto. Se guarda por equipo en `pantalla.txt`, fuera de la base y de los respaldos.
 - **Errores no previstos:** `AppErrors` evita el cierre, avisa en pantalla y guarda el detalle en `errores.log`, dentro de la carpeta de datos. No se envía a ningún servidor. Si se repiten sin parar, Trazal avisa y se cierra.
 
-## Curva S, reportes y restauración (0.4.0)
+## Curva S, reportes y restauración (0.9.0)
 
-En una obra abre **Curva S y reportes**. Selecciona el corte con el calendario. La gráfica y **Detalle diario por fecha** muestran los acumulados de programa, avance real y gastos para cada día del periodo de la obra. El programa azul conserva toda la distribución, incluso las fechas posteriores al corte; ejecutado gris y gastos rojos se muestran hasta el corte. Las series son acumuladas sin IVA y pasar el puntero muestra valores diarios.
+En una obra abre **Curva S y reportes**. Selecciona el corte con el calendario. La gráfica y **Valores acumulados por día** muestran los acumulados de programa, avance real y gastos para cada día del periodo de la obra. El programa azul conserva toda la distribución, incluso las fechas posteriores al corte; lo ejecutado (verde) y lo gastado (rojo) se muestran hasta el corte. Las series son acumuladas sin IVA. Al pasar el puntero, o con las flechas del teclado, una ficha muestra los tres valores de ese día. Arriba, una frase resume cómo va la obra; abajo están los índices, el costo final y el término estimados.
 
 - PV: suma del importe de cada concepto multiplicado por su cantidad programada acumulada / cantidad contratada.
 - EV: mismo cálculo con la última cantidad ejecutada acumulada; nunca se suman mediciones acumuladas. El porcentaje global se pondera por importe, no es el promedio simple de porcentajes.
@@ -141,7 +141,15 @@ En una obra abre **Curva S y reportes**. Selecciona el corte con el calendario. 
 - SPI = EV/PV; CPI = EV/AC. Sin denominador se muestra **No disponible**; sin línea base fijada no se presentan índices. CPI es orientativo: precios con utilidad y compras anticipadas no son una base de costo devengado. No representa utilidad contable. [Referencia de las fórmulas](https://www.pmi.org/learning/library/practical-calculation-schedule-variance-7028).
 - Se redondea el acumulado por concepto a dos decimales, como en la vista de programa, para conservar el total del presupuesto.
 
-**Exportar PDF** crea un documento paginado con gráfica, resumen, presupuesto, período programado por concepto, historial de avances al corte, gastos y totales por categoría. **Exportar Excel** agrega el detalle de los puntos de la curva y el programa diario completo en ocho hojas, con fechas e importes tipados, claves de texto, filtros y encabezados congelados. Son instantáneas de consulta; editar el archivo no modifica Trazal. El PDF incluye la gráfica; la hoja Curva S de Excel contiene los valores, sin gráfico incrustado. No requieren Office ni internet para exportar. El archivo anterior se reemplaza únicamente tras completar la escritura.
+**Exportar PDF** crea un documento paginado con gráfica, resumen, presupuesto, período programado por concepto, historial de avances al corte, gastos y totales por categoría. Hay tres exportaciones a Excel, con fechas e importes tipados, encabezados fijos y formato listo para imprimir:
+
+| Botón | Dónde está | Qué contiene |
+|---|---|---|
+| **Exportar obra completa** | Presupuesto de la obra y Curva S | Resumen, presupuesto, programa, avance real, registros de avance, Curva S, avance por concepto, cobros, gastos, flujo por mes e historial de cambios (si hay) |
+| **Exportar Excel** en Curva S | Curva S | Gráfica nativa de Excel con sus indicadores y valores por día, y avance por concepto |
+| **Exportar Excel** en Presupuesto | Presupuesto general y de cada obra | Conceptos con cantidad, precio, importe, peso en la obra, fechas, IVA y total |
+
+La obra completa se puede volver a importar en **Mis obras → Importar desde Excel**. Los programas de más de 420 días se agrupan por semana. Son copias de consulta; editar el archivo no modifica Trazal. No requieren Office ni internet para exportar. El archivo anterior se reemplaza únicamente tras completar la escritura.
 
 **Restaurar respaldo** está en el menú lateral. En ventanas compactas, pulsa **Respaldos → Restaurar un respaldo**. Selecciona un `.trazal`, revisa obras, conceptos, gastos, avances y perfil, y confirma el reemplazo. Se reemplaza todo el espacio local, no se combinan obras. Se verifica integridad, esquema, referencias y cantidades antes de aplicar. Los respaldos v1/v2 migran en una copia temporal; el original no se modifica. Antes del cambio se conserva `Antes-de-restaurar-<fecha>-<id>.trazal` junto a la base activa; la ruta aparece en la barra de estado. Cancelar no altera los datos. Mantén copias también fuera del disco del equipo.
 

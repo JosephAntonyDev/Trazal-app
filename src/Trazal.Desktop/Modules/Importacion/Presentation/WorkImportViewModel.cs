@@ -262,6 +262,7 @@ namespace Trazal.Desktop
                     if (value != "" && field.Value.Trim() == "") field.Value = value;
                 };
                 fill("title", hints.Title); fill("type", hints.Type); fill("scope", hints.Scope);
+                if (hints.Vat.HasValue) fill("vat", hints.Vat.Value.ToString("0.##########", System.Globalization.CultureInfo.InvariantCulture));
                 var dates = excel.CashParts.SelectMany(p => p.Cash.Movements).Select(m => m.Date).ToList();
                 var start = hints.Start ?? (dates.Count > 0 ? dates.Min() : (DateTime?)null);
                 var end = hints.End ?? (dates.Count > 0 ? dates.Max() : (DateTime?)null);
@@ -461,7 +462,7 @@ namespace Trazal.Desktop
             if (invalid > 0) next.Add(Count(invalid, "concepto no se puede importar", "conceptos no se pueden importar") + "; la tabla explica por qué.");
             next.AddRange(progressNotes);
             next.AddRange(cashNotes);
-            if (Expenses.HasRows || Incomes.HasRows) next.Add("Los cobros y gastos se importan con el importe del Excel y sin IVA agregado. Si alguno lo incluye, edítalo después en Flujo de efectivo.");
+            if (Expenses.Rows.Concat(Incomes.Rows).Any(r => r.Source is DetectedMovement movement && !movement.HasVat)) next.Add("Los cobros y gastos se importan con el importe del Excel y sin IVA agregado. Si alguno lo incluye, edítalo después en Flujo de efectivo.");
             Notices = next;
         }
 

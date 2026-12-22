@@ -169,7 +169,7 @@
                                 Width="118" MinWidth="118" ElementStyle="{StaticResource GridTextEllipsis}"/>
             <DataGridTextColumn Header="Descripción / factura" Binding="{Binding Description}"
                                 Width="*" MinWidth="220" ElementStyle="{StaticResource GridTextWrap}"/>
-            <DataGridTemplateColumn Header="Rubro" SortMemberPath="Rubric" Width="236" MinWidth="220">
+            <DataGridTemplateColumn Header="Rubro" SortMemberPath="Rubric" Width="276" MinWidth="276">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <StackPanel VerticalAlignment="Center" ToolTip="{Binding Rubric}">

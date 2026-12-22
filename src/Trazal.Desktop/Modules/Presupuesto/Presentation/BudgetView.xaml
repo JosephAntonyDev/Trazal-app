@@ -26,6 +26,15 @@
             <TextBlock Text="Importar Excel" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
+        <Button Command="{Binding Export}"
+                Margin="0,2,10,2"
+                ToolTip="Exporta el presupuesto de la obra elegida o, sin filtro, el de todas tus obras."
+                AutomationProperties.Name="Exportar presupuesto a Excel">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Path Style="{StaticResource IconPath}" Data="{StaticResource IconExcel}" Width="15" Height="15" Margin="0,0,7,0" />
+            <TextBlock Text="Exportar Excel" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
         <Button Style="{StaticResource Primary}"
                 Command="{Binding Add}"
                 Margin="0,2,0,2"

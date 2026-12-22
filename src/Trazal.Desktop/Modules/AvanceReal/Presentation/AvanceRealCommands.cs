@@ -35,7 +35,8 @@ namespace Trazal.Desktop
                 lockConcept: false,
                 onSaved: (entry, concept) =>
                 {
-                    vm.CutDate = entry.Date;
+                    // Solo avanza: con un registro de fecha anterior, retroceder el corte ocultaría los avances más nuevos.
+                    if (!(vm.CutDate >= entry.Date)) vm.CutDate = entry.Date;
                     vm.Reload();
                     Status = entry.Quantity == concept.Quantity
                         ? "Concepto completado al 100 %."

@@ -40,9 +40,9 @@ namespace Trazal.Desktop
             private static readonly XColor ColorSuccessSoft = XColor.FromArgb(229, 240, 223);
             private static readonly XColor ColorDanger = XColor.FromArgb(162, 59, 41);
             private static readonly XColor ColorDangerSoft = XColor.FromArgb(250, 234, 230);
-            private static readonly XColor ColorPlanned = XColor.FromArgb(65, 151, 201);
-            private static readonly XColor ColorEarned = XColor.FromArgb(116, 128, 118);
-            private static readonly XColor ColorSpent = XColor.FromArgb(222, 99, 84);
+            private static readonly XColor ColorPlanned = XColor.FromArgb(42, 120, 214);
+            private static readonly XColor ColorEarned = XColor.FromArgb(25, 169, 116);
+            private static readonly XColor ColorSpent = XColor.FromArgb(210, 67, 12);
 
             public PdfDocument Document { get; } = new PdfDocument();
 
@@ -103,7 +103,7 @@ namespace Trazal.Desktop
             public void Create()
             {
                 DrawDashboardPage();
-                foreach (var table in report.Tables.Where(t => t.Name != "Curva S" && t.Name != "Programa diario"))
+                foreach (var table in report.Tables)
                     DrawTablePage(table);
 
                 StampPageNumbers();
@@ -266,8 +266,8 @@ namespace Trazal.Desktop
                 DrawText(spiText, fontBold, brushInk, x + 80, top + 26, 52, 14, XStringFormats.CenterLeft);
                 if (report.Frozen && p.Spi.HasValue)
                 {
-                    bool alert = p.Spi.Value < 1m;
-                    bool positive = p.Spi.Value > 1m;
+                    bool alert = PerformanceSnapshot.IsLow(p.Spi);
+                    bool positive = p.Spi.Value > 1.005m;
                     string badge = alert ? "Atrasado" : positive ? "Adelantado" : "En plazo";
                     var bg = alert ? brushDangerSoft : positive ? brushSuccessSoft : brushSurface;
                     var fg = alert ? brushDanger : positive ? brushSuccess : brushMuted;
@@ -279,8 +279,8 @@ namespace Trazal.Desktop
                 DrawText(cpiText, fontBold, brushInk, x + 80, top + 44, 52, 14, XStringFormats.CenterLeft);
                 if (report.Frozen && p.Cpi.HasValue)
                 {
-                    bool alert = p.Cpi.Value < 1m;
-                    bool positive = p.Cpi.Value > 1m;
+                    bool alert = PerformanceSnapshot.IsLow(p.Cpi);
+                    bool positive = p.Cpi.Value > 1.005m;
                     string badge = alert ? "Sobrecosto" : positive ? "Favorable" : "En costo";
                     var bg = alert ? brushDangerSoft : positive ? brushSuccessSoft : brushSurface;
                     var fg = alert ? brushDanger : positive ? brushSuccess : brushMuted;
@@ -334,28 +334,32 @@ namespace Trazal.Desktop
                 double plotHeight = h - 66;
                 double baselineY = plotTop + plotHeight;
 
-                var first = p.Points[0].Date;
-                var last = p.Points[p.Points.Count - 1].Date;
+                var points = p.RelevantPoints(report.Work.EndDate);
+                // Si el corte es muy posterior al término, su línea va al borde y la curva conserva su tamaño.
+                if (points.Count > 2 && (points[points.Count - 1].Date - points[points.Count - 2].Date).Days > 1) points = points.Take(points.Count - 1).ToList();
+                var first = points[0].Date;
+                var last = points[points.Count - 1].Date;
                 double span = Math.Max(1.0, (last - first).TotalDays);
 
                 bool showPlanned = report.Frozen && p.HasProgram;
                 bool showEarned = report.Frozen && p.HasProgress;
                 bool showSpent = p.HasExpenses;
 
-                decimal maxVal = Math.Max(1m, p.Points.Max(v => Math.Max(
+                var ticks = ChartScale.Money(points.Max(v => Math.Max(
                     showPlanned ? v.Planned : 0m,
-                    Math.Max(showEarned ? (v.Earned ?? 0m) : 0m, showSpent ? (v.Spent ?? 0m) : 0m))) * 1.12m);
+                    Math.Max(showEarned ? (v.Earned ?? 0m) : 0m, showSpent ? (v.Spent ?? 0m) : 0m))));
+                decimal maxVal = ticks[ticks.Length - 1];
 
                 Func<DateTime, double> mapX = d => plotLeft + (d - first).TotalDays / span * plotWidth;
                 Func<decimal, double> mapY = v => plotTop + plotHeight * (1.0 - (double)(v / maxVal));
 
                 // Rejilla horizontal y etiquetas Y alineadas a la derecha
-                for (int i = 0; i <= 4; i++)
+                for (int i = 0; i < ticks.Length; i++)
                 {
-                    decimal tickValue = maxVal * i / 4m;
+                    decimal tickValue = ticks[i];
                     double ty = mapY(tickValue);
                     g.DrawLine(i == 0 ? penLine : penGridLine, plotLeft, ty, plotLeft + plotWidth, ty);
-                    DrawText(CompactMoney(tickValue), fontMicro, brushMuted, left + 8, ty - 6, plotLeft - left - 16, 12, XStringFormats.CenterRight);
+                    DrawText(ChartScale.Label(tickValue, maxVal), fontMicro, brushMuted, left + 8, ty - 6, plotLeft - left - 16, 12, XStringFormats.CenterRight);
                 }
 
                 // Etiquetas de fecha en eje X centradas
@@ -371,9 +375,9 @@ namespace Trazal.Desktop
                 }
 
                 // Series suaves con interpolación cúbica monótona (igual a CurveChart.cs)
-                if (showPlanned) DrawSmoothSeries(p.Points, v => v.Planned, mapX, mapY, baselineY, ColorPlanned, XDashStyle.Solid, fillArea: true);
-                if (showEarned) DrawSmoothSeries(p.Points, v => v.Earned, mapX, mapY, baselineY, ColorEarned, XDashStyle.Dash, fillArea: false);
-                if (showSpent) DrawSmoothSeries(p.Points, v => v.Spent, mapX, mapY, baselineY, ColorSpent, XDashStyle.Dot, fillArea: false);
+                if (showPlanned) DrawSmoothSeries(points, v => v.Planned, mapX, mapY, baselineY, ColorPlanned, XDashStyle.Solid, fillArea: true);
+                if (showEarned) DrawSmoothSeries(points, v => v.Earned, mapX, mapY, baselineY, ColorEarned, XDashStyle.Dash, fillArea: false);
+                if (showSpent) DrawSmoothSeries(points, v => v.Spent, mapX, mapY, baselineY, ColorSpent, XDashStyle.Dot, fillArea: false);
 
                 // Línea vertical de fecha de corte + etiqueta
                 double cutX = Math.Max(plotLeft, Math.Min(plotLeft + plotWidth, mapX(p.Cut)));
@@ -814,11 +818,6 @@ namespace Trazal.Desktop
 
             private static string SignedMoney(decimal value)
                 => (value > 0 ? "+" : value < 0 ? "−" : "") + Math.Abs(value).ToString("C2", EsMx);
-
-            private static string CompactMoney(decimal value)
-                => value >= 1000000m ? "$" + (value / 1000000m).ToString("0.##", EsMx) + " M"
-                 : value >= 1000m ? "$" + (value / 1000m).ToString("0.#", EsMx) + " mil"
-                 : "$" + value.ToString("0.##", EsMx);
 
             public void Dispose()
             {

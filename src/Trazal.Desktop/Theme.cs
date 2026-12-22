@@ -32,6 +32,10 @@ namespace Trazal.Desktop
             Set("Success", dark ? "#A6D48F" : "#3B6929");
             Set("SuccessSoft", dark ? "#243621" : "#E5F0DF");
             Set("Disabled", dark ? "#383D35" : "#E5E6E1");
+            // Curvas: se distinguen entre sí en ambos temas, también con daltonismo.
+            Set("SeriesPlanned", dark ? "#4A90E2" : "#2A78D6");
+            Set("SeriesEarned", dark ? "#25B583" : "#19A974");
+            Set("SeriesSpent", dark ? "#DD5220" : "#D2430C");
         }
         private static void Set(string key, string hex)
         {

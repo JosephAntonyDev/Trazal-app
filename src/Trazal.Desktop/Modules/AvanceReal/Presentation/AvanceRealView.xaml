@@ -247,9 +247,9 @@
               <DataGridTemplateColumn Header="Concepto" Width="280" MinWidth="220" CellStyle="{StaticResource FrozenEdgeCell}">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
-                    <StackPanel Margin="0,3">
+                    <StackPanel ToolTip="{Binding Description}">
                       <TextBlock Text="{Binding Code}" FontSize="14" Foreground="{DynamicResource Muted}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                      <TextBlock Text="{Binding Description}" FontWeight="SemiBold" Style="{StaticResource GridTextWrap}" Margin="0,2,0,0"/>
+                      <TextBlock Text="{Binding Description}" FontWeight="SemiBold" Style="{StaticResource GridTextWrap}"/>
                     </StackPanel>
                   </DataTemplate>
                 </DataGridTemplateColumn.CellTemplate>

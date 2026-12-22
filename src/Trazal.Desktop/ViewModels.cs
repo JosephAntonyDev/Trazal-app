@@ -316,6 +316,8 @@ namespace Trazal.Desktop
         public ICommand Add { get; }
         public ICommand Edit { get; }
         public ICommand EditConcept { get; }
+        public ICommand ExportBudget { get; }
+        public ICommand ExportWork { get; }
         public WorkViewModel(ShellViewModel shell, Work work, List<Concept> concepts, bool frozen = false)
         {
             Frozen = frozen;
@@ -328,6 +330,8 @@ namespace Trazal.Desktop
             Performance = new ActionCommand(_ => shell.OpenPerformance(work));
             Add = new ActionCommand(_ => shell.EditConcept(work, null));
             Edit = new ActionCommand(_ => shell.EditWork(work));
+            ExportBudget = new ActionCommand(async _ => await shell.Export(ExportKind.Budget, work), _ => !Empty && !shell.IsBusy);
+            ExportWork = new ActionCommand(async _ => await shell.Export(ExportKind.Work, work), _ => !shell.IsBusy);
             EditConcept = new ActionCommand(c => shell.EditConcept(work, (Concept)c));
         }
     }
@@ -489,7 +493,7 @@ namespace Trazal.Desktop
             e.Add("start", "Inicio de la obra *", (existing?.StartDate ?? DateTime.Today).ToFieldDate());
             e.Add("end", "Término de la obra *", (existing?.EndDate ?? DateTime.Today).ToFieldDate());
             e.Add("scope", "Dimensiones / alcance (opcional)", existing?.Scope ?? "", max: 240, placeholder: "Ej. 450 m² de concreto hidráulico y guarniciones", isMultiline: true);
-            e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.####", CultureInfo.InvariantCulture) ?? "",
+            e.Add("vat", "IVA de la obra (%) · opcional", existing?.Vat?.ToString("0.##########", CultureInfo.InvariantCulture) ?? "",
                 help: "0 a 100 % · Vacío: IVA pendiente.",
                 max: 8,
                 placeholder: "Ej. 16 (vacío = por definir)",

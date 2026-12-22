@@ -62,58 +62,66 @@ namespace Trazal.Desktop
         public string Earned => Snapshot == null ? "—" : Mx.Money(Snapshot.Earned);
         public string Spent => Snapshot == null ? "—" : Mx.Money(Snapshot.Spent);
         public string PlannedDisplay => HasProgram ? Planned : "Sin línea base";
-        public string PlannedNote => HasProgram ? "Planeado al corte" : "Fija el programa";
+        public string PlannedNote => HasProgram ? PartOfBudget(Snapshot.Planned) : "Fija el programa";
         public string EarnedDisplay => HasEarnedComparison ? Earned : "Sin avances";
-        public string EarnedNote => HasEarnedComparison ? Percent : "Registra avances";
+        public string EarnedNote => HasEarnedComparison ? PartOfBudget(Snapshot.Earned) : "Registra avances";
         public string SpentDisplay => HasExpenses ? Spent : Mx.Money(0m);
-        public string SpentNote => HasExpenses ? "Gastos sin IVA" : "Sin gastos al corte";
+        public string SpentNote => HasExpenses ? PartOfBudget(Snapshot.Spent) : "Sin gastos al corte";
+        private string PartOfBudget(decimal value) => Snapshot.Budget == 0 ? "Sin IVA" : Mx.Percent(value / Snapshot.Budget * 100m) + " del presupuesto";
+        public DateTime PeriodEnd => HasWork ? Work.EndDate.Date : DateTime.MinValue;
         public string Spi => !Frozen ? "Sin línea base" : HasEarnedComparison ? Ratio(Snapshot.Spi) : "No disponible";
         public string Cpi => !Frozen ? "Sin línea base" : HasCostComparison ? Ratio(Snapshot.Cpi) : "No disponible";
-        public string SpiBadge => !Frozen ? "Borrador"
-            : !HasEarnedComparison || !Snapshot.Spi.HasValue ? "Pendiente"
-            : Snapshot.Spi.Value < 0.995m ? "Atrasado"
-            : Snapshot.Spi.Value > 1.005m ? "Adelantado"
-            : "En tiempo";
-        public bool SpiAlert => HasEarnedComparison && Snapshot.Spi.HasValue && Snapshot.Spi.Value < 0.995m;
-        public bool SpiPositive => HasEarnedComparison && Snapshot.Spi.HasValue && Snapshot.Spi.Value >= 0.995m;
-        public string CpiBadge => !Frozen ? "Borrador"
-            : !HasCostComparison || !Snapshot.Cpi.HasValue ? "Pendiente"
-            : Snapshot.Cpi.Value < 0.995m ? "Gasto supera avance"
-            : Snapshot.Cpi.Value > 1.005m ? "Dentro de costo"
-            : "Conforme a costo";
-        public bool CpiAlert => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value < 0.995m;
-        public bool CpiPositive => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value >= 0.995m;
+        public string SpiBadge => !Frozen ? "Borrador" : HasEarnedComparison ? Snapshot.ScheduleLabel : "Pendiente";
+        public bool SpiAlert => HasEarnedComparison && Snapshot.Spi.HasValue && PerformanceSnapshot.IsLow(Snapshot.Spi);
+        public bool SpiPositive => HasEarnedComparison && Snapshot.Spi.HasValue && !PerformanceSnapshot.IsLow(Snapshot.Spi);
+        public string CpiBadge => !Frozen ? "Borrador" : HasCostComparison ? Snapshot.CostLabel : "Pendiente";
+        public bool CpiAlert => HasCostComparison && Snapshot.Cpi.HasValue && PerformanceSnapshot.IsLow(Snapshot.Cpi);
+        public bool CpiPositive => HasCostComparison && Snapshot.Cpi.HasValue && !PerformanceSnapshot.IsLow(Snapshot.Cpi);
         public string ScheduleVariance => HasEarnedComparison ? Mx.Money(Snapshot.Earned - Snapshot.Planned) : "No disponible";
         public string CostVariance => HasCostComparison ? Mx.Money(Snapshot.Earned - Snapshot.Spent) : "No disponible";
-        public string EstimateAtCompletion => EstimateAtCompletionValue.HasValue ? Mx.Money(EstimateAtCompletionValue.Value) : "No disponible";
-        public string EstimateToComplete => EstimateToCompleteValue.HasValue ? Mx.Money(EstimateToCompleteValue.Value) : "No disponible";
-        public string EstimatedFinish => EstimatedFinishDate.HasValue
-            ? EstimatedFinishDate.Value.ToString("dd/MM/yyyy", Mx.Culture)
-            : "No disponible";
+        public string EstimateAtCompletion => HasCostComparison && Snapshot.EstimateAtCompletion.HasValue ? Mx.Money(Snapshot.EstimateAtCompletion.Value) : "No disponible";
+        public string EstimateToComplete => HasCostComparison && Snapshot.EstimateToComplete.HasValue ? Mx.Money(Snapshot.EstimateToComplete.Value) : "No disponible";
+        public string EstimatedFinish => finish.HasValue ? Mx.Day(finish.Value) : "No disponible";
+        public string EstimatedFinishNote
+        {
+            get
+            {
+                if (!finish.HasValue) return "Requiere programa fijado y avance real.";
+                var days = (finish.Value - Work.EndDate.Date).Days;
+                var completed = Snapshot.Earned >= Snapshot.Budget ? "Terminada " : "";
+                var text = days == 0 ? "en la fecha planeada" : Mx.Quantity(Math.Abs(days)) + (Math.Abs(days) == 1 ? " día " : " días ") + (days > 0 ? "después" : "antes") + " de lo planeado";
+                return completed == "" ? char.ToUpper(text[0], Mx.Culture) + text.Substring(1) : completed + text;
+            }
+        }
+        /// <summary>Primero la conclusión; los números que la sostienen van debajo.</summary>
         public string Reading
         {
             get
             {
                 if (!HasWork) return "Selecciona una obra para consultar su Curva S.";
-                if (!HasProgram) return "Fija el programa completo para habilitar la curva planeada (PV).";
-                if (!HasProgress) return "Programa disponible (PV). Registra un avance real para comparar el valor ejecutado (EV).";
-                if (!HasExpenses) return "Programa y avance disponibles (PV y EV). Registra gastos para comparar el costo real (AC).";
-                return (Snapshot.Earned < Snapshot.Planned ? "Avance por debajo del programa" :
-                    Snapshot.Earned > Snapshot.Planned ? "Avance por encima del programa" : "Avance conforme al programa") +
-                    (Snapshot.Spent > Snapshot.Earned ? " · Gastos superiores al valor ejecutado." : " · Gastos dentro del valor ejecutado.");
+                if (!HasProgram) return HasExpenses ? "Solo hay gastos: fija el programa para comparar." : "Fija el programa para ver la Curva S.";
+                if (!HasProgress) return "Falta avance real a esta fecha para saber cómo va la obra.";
+                var difference = Snapshot.Earned - Snapshot.Planned;
+                var time = SpiAlert ? "La obra va atrasada: faltan " + Mx.Money(-difference) + " por ejecutar"
+                    : difference > 0 && !(Snapshot.Spi <= 1.005m) ? "La obra va adelantada por " + Mx.Money(difference)
+                    : "La obra va conforme al programa";
+                return !HasExpenses ? time + "." : time + (Snapshot.Spent > Snapshot.Earned ? ", y se ha gastado más de lo ejecutado." : ", y el gasto está dentro de lo ejecutado.");
             }
         }
+        /// <summary>Qué falta capturar para completar las tres curvas. Vacío si no falta nada.</summary>
         public string SeriesGuidance
         {
             get
             {
+                if (!HasSeries) return "";
+                // Lo primero que falta ya lo dice la lectura; aquí va solo lo demás.
                 var missing = new List<string>();
-                if (!HasProgram) missing.Add("PV: fija el programa completo.");
-                if (!HasProgress) missing.Add("EV: registra un avance al corte.");
-                if (!HasExpenses) missing.Add("AC: registra gastos hasta el corte.");
-                return missing.Count == 0 ? "Las tres series están disponibles al corte." : string.Join("  ·  ", missing);
+                if (!HasProgress && !HasProgram) missing.Add("registrar avance real");
+                if (!HasExpenses) missing.Add("registrar gastos");
+                return missing.Count == 0 ? "" : "Para completar la comparación también falta " + string.Join(" y ", missing) + ".";
             }
         }
+        public bool HasGuidance => SeriesGuidance != "";
         public string Percent => HasProgress && Snapshot.Percent.HasValue
             ? Snapshot.Percent.Value.ToString("0.##", Mx.Culture) + " % del presupuesto ejecutado"
             : "Avance ponderado no disponible";
@@ -121,29 +129,7 @@ namespace Trazal.Desktop
             ? value.Value.ToString("0.00", Mx.Culture)
             : "No disponible";
 
-        private decimal? EstimateAtCompletionValue => HasCostComparison && Snapshot.Cpi.HasValue && Snapshot.Cpi.Value > 0
-            ? (decimal?)(Snapshot.Budget / Snapshot.Cpi.Value)
-            : null;
-        private decimal? EstimateToCompleteValue => EstimateAtCompletionValue.HasValue
-            ? (decimal?)(EstimateAtCompletionValue.Value - Snapshot.Spent)
-            : null;
-        private DateTime? actualCompletionDate;
-        private DateTime? EstimatedFinishDate
-        {
-            get
-            {
-                if (!HasEarnedComparison) return null;
-                if (actualCompletionDate.HasValue) return actualCompletionDate.Value;
-                if (!Snapshot.Spi.HasValue || Snapshot.Spi.Value <= 0) return null;
-                // Scale inclusive calendar duration by current SPI; this is an indicative projection.
-                var durationDays = (decimal)((Work.EndDate.Date - Work.StartDate.Date).Days + 1);
-                var projectedDays = Math.Max(1m, decimal.Ceiling(durationDays / Snapshot.Spi.Value));
-                var offsetDays = projectedDays - 1m;
-                var availableDays = (DateTime.MaxValue.Date - Work.StartDate.Date).TotalDays;
-                if (offsetDays > (decimal)availableDays) return null;
-                return Work.StartDate.Date.AddDays((double)offsetDays);
-            }
-        }
+        private DateTime? finish;
 
         public ICommand Back { get; }
         public ICommand Program { get; }
@@ -152,6 +138,7 @@ namespace Trazal.Desktop
         public ICommand Expenses { get; }
         public ICommand Pdf { get; }
         public ICommand Excel { get; }
+        public ICommand WholeWork { get; }
 
         public PerformanceViewModel(ShellViewModel shell, LocalStore store) : this(shell, store, null, null) { }
 
@@ -166,8 +153,10 @@ namespace Trazal.Desktop
             Progress = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenAvanceReal(SelectedWork, Cut); }, _ => SelectedWork != null);
             CashFlow = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenFlujo(SelectedWork); }, _ => SelectedWork != null);
             Expenses = new ActionCommand(_ => { if (SelectedWork != null) shell.OpenExpenses(SelectedWork); }, _ => SelectedWork != null);
-            Pdf = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, true), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
-            Excel = new ActionCommand(async _ => await shell.ExportReport(SelectedWork, Cut.Value, false), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
+            Func<ExportKind, ICommand> export = kind => new ActionCommand(async _ => await shell.Export(kind, SelectedWork, Cut.Value), _ => Snapshot != null && SelectedWork != null && Cut.HasValue && !shell.IsBusy);
+            Pdf = export(ExportKind.Pdf);
+            Excel = export(ExportKind.Curve);
+            WholeWork = export(ExportKind.Work);
             selectedWork = work;
             Reload();
         }
@@ -195,12 +184,12 @@ namespace Trazal.Desktop
         {
             if (HasWork && Cut.HasValue)
             {
-                actualCompletionDate = Scheduling.WorkActualDatesFor(data.Concepts, data.Progress.Where(p => p.Date.Date <= Cut.Value.Date).ToList()).EndDate;
                 Snapshot = Performance.Calculate(data.Concepts, data.Plan, data.Progress, data.Expenses, Cut.Value, Work.StartDate, Work.EndDate, data.Amounts);
+                finish = Frozen ? Performance.EstimateFinish(Work, data.Concepts, data.Progress, Snapshot) : null;
             }
             else
             {
-                actualCompletionDate = null;
+                finish = null;
                 Snapshot = null;
             }
             foreach (var name in new[]
@@ -209,7 +198,7 @@ namespace Trazal.Desktop
                 "Planned", "Earned", "Spent", "PlannedDisplay", "PlannedNote", "EarnedDisplay", "EarnedNote", "SpentDisplay", "SpentNote",
                 "Spi", "Cpi", "SpiBadge", "SpiAlert", "SpiPositive", "CpiBadge", "CpiAlert", "CpiPositive",
                 "ScheduleVariance", "CostVariance",
-                "EstimateAtCompletion", "EstimateToComplete", "EstimatedFinish", "Reading", "SeriesGuidance", "Percent"
+                "EstimateAtCompletion", "EstimateToComplete", "EstimatedFinish", "EstimatedFinishNote", "PeriodEnd", "Reading", "SeriesGuidance", "HasGuidance", "Percent"
             })
                 Notify(name);
             CommandManager.InvalidateRequerySuggested();

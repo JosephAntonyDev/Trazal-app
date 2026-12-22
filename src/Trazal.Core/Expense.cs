@@ -131,6 +131,10 @@ namespace Trazal.Core
             return prefix + baseRubric;
         }
 
+        /// <summary>Categoría a partir de su clasificación y su rubro, como aparecen en los reportes. Null si no existe.</summary>
+        public static string FindCategory(string group, string rubric)
+            => Categories.Where(c => Classify(c) == group && RubricOf(c) == rubric).OrderBy(c => c == LegacyFieldOffice).FirstOrDefault();
+
         public string Rubric => RubricOf(Category);
         public string BaseRubric => BaseRubricOf(Category);
         public string BondType => BondTypeOf(Category);

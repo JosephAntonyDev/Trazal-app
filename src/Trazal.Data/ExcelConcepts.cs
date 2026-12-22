@@ -71,7 +71,9 @@ namespace Trazal.Data
             {
                 var found = Read(sheet, header);
                 if (found.Concepts.Count == 0) continue;
-                if (best == null || found.Valid.Count() > best.Valid.Count()) best = found;
+                int valid = found.Valid.Count(), before = best == null ? -1 : best.Valid.Count();
+                // A igual número de conceptos gana la lectura con menos renglones inválidos: es la que empieza donde debe.
+                if (valid > before || (valid == before && found.Concepts.Count < best.Concepts.Count)) best = found;
             }
             return best;
         }
@@ -275,11 +277,18 @@ namespace Trazal.Data
                 if (whole <= 0) continue;
                 foreach (var value in values)
                 {
-                    var days = (value.Key.Last - value.Key.First).Days + 1;
+                    DateTime first = value.Key.First, last = value.Key.Last;
+                    // Una semana o un mes puede empezar antes o acabar después del concepto; solo cuentan sus días.
+                    if (item.Start.HasValue && item.End >= item.Start && item.Start <= last && item.End >= first)
+                    {
+                        if (item.Start > first) first = item.Start.Value;
+                        if (item.End < last) last = item.End.Value;
+                    }
+                    var days = (last - first).Days + 1;
                     for (int i = 0; i < days; i++)
                     {
                         decimal previous;
-                        var date = value.Key.First.AddDays(i);
+                        var date = first.AddDays(i);
                         item.Daily.TryGetValue(date, out previous);
                         item.Daily[date] = previous + value.Value / whole / days;
                     }

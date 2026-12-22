@@ -15,12 +15,16 @@ namespace Trazal.Data
         public string Category { get; internal set; }
         public string Description { get; internal set; }
         public decimal Amount { get; internal set; }
+        /// <summary>Tasa de IVA. Solo la traen las listas que la escriben en una columna «IVA %».</summary>
+        public decimal Vat { get; internal set; }
+        /// <summary>El Excel dice la tasa, aunque sea 0; no hace falta avisar que falta el IVA.</summary>
+        public bool HasVat { get; internal set; }
 
         public Movement ToMovement(string workId)
         {
             var movement = IsIncome ? (Movement)new Income() : new Expense();
             movement.WorkId = workId; movement.Date = Date; movement.Category = Category;
-            movement.Description = Description; movement.Amount = Amount; movement.Vat = 0m;
+            movement.Description = Description; movement.Amount = Amount; movement.Vat = Vat;
             return movement;
         }
         /// <summary>Para reconocer un movimiento que ya se importó antes.</summary>
@@ -229,6 +233,9 @@ namespace Trazal.Data
                 var amount = find("IMPORTE|MONTO|SUBTOTAL|TOTAL");
                 if (date < 0 || text < 0 || (income < 0 && expense < 0 && amount < 0)) continue;
                 var kind = find("CATEGORIA|RUBRO|TIPO|CLASIFICACION");
+                int group = find("CLASIFICACION"), rubric = find("RUBRO");
+                var vat = Array.FindIndex(names, n => n == "IVA");
+                if (vat >= 0 && !sheet.Cell(row, vat).Contains("%")) vat = -1;
                 var sheetName = ExcelCatalog.Normalize(sheet.Name);
                 var allIncome = sheetName.Contains("INGRESO") || sheetName.Contains("COBRO");
                 var cash = new DetectedCash { Sheet = sheet };
@@ -238,13 +245,15 @@ namespace Trazal.Data
                     var label = ExcelReading.Clean(sheet.Cell(r, text));
                     if (label == "" || !ExcelReading.TryDate(sheet.Cell(r, date), out when)) continue;
                     var category = kind < 0 ? "" : ExcelReading.Clean(sheet.Cell(r, kind));
+                    if (group >= 0 && rubric >= 0) category = Expense.FindCategory(category, ExcelReading.Clean(sheet.Cell(r, rubric))) ?? category;
+                    var rate = vat < 0 ? 0m : ExcelReading.NumberOrNull(sheet.Cell(r, vat)) ?? 0m;
                     Action<int, bool> add = (column, isIncome) =>
                     {
                         var value = column < 0 ? null : ExcelReading.NumberOrNull(sheet.Cell(r, column));
                         if (!(value > 0) || Budget.Round(value.Value) == 0) return;
                         cash.Movements.Add(new DetectedMovement
                         {
-                            Row = r + 1, Date = when, IsIncome = isIncome, Amount = Budget.Round(value.Value),
+                            Row = r + 1, Date = when, IsIncome = isIncome, Amount = Budget.Round(value.Value), Vat = rate >= 0 && rate <= 100 ? Budget.Round(rate) : 0m, HasVat = vat >= 0,
                             Description = ExcelConcepts.Cut(label, 500), Category = ListCategory(category, label, isIncome)
                         });
                     };
@@ -258,6 +267,7 @@ namespace Trazal.Data
 
         private static string ListCategory(string category, string label, bool income)
         {
+            if (income && Income.Categories.Contains(category)) return category;
             if (income) return new Section { Income = true }.Category(category + " " + label);
             if (Expense.Categories.Contains(category)) return category;
             var place = new Section();

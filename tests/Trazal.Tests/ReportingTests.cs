@@ -149,8 +149,8 @@ namespace Trazal.Tests
                 Equal(500m,other.GetIncomes(work.Id).Single().Amount);
                 Equal(1000m,other.GetAmounts(work.Id).Single().Amount);
                 var file=Path.Combine(folder,"money.xlsx");
-                ExcelReport.Write(snap,file);
-                Equal(9,ExcelCatalog.Read(file).Count);
+                ExcelReport.WriteWork(snap,file);
+                Equal(10,ExcelCatalog.Read(file).Count);
             });
             Check("Atrasos reales sin alterar plazo, obras homónimas, cascada P&G y reportes sin cobros", () =>
             {
@@ -281,8 +281,8 @@ namespace Trazal.Tests
             });
             Check("Vista bloquea exportación sin corte y resalta Curva S",()=>{var shell=new ShellViewModel(db);shell.OpenPerformance(w);Equal(true,shell.IsPerformanceSection);Equal(false,shell.IsWorksSection);var view=(PerformanceViewModel)shell.Page;view.Cut=null;Equal(false,view.Pdf.CanExecute(null));Equal(false,view.Excel.CanExecute(null));view.Cut=cut;Equal(true,view.Pdf.CanExecute(null));Equal("0.80",view.Cpi);});
             var xlsx=Path.Combine(folder,"report.xlsx");
-            Check("Excel real contiene ocho hojas, importes y claves con ceros",()=>{ExcelReport.Write(report,xlsx);var sheets=ExcelCatalog.Read(xlsx);Equal(8,sheets.Count);Equal("0007",sheets.Single(s=>s.Name=="Presupuesto").Cell(4,0));Equal("400",sheets[0].Rows.First(r=>r[0]=="Ejecutado al corte (EV)")[1]);Equal("500",sheets[0].Rows.First(r=>r[0]=="Gastos al corte (AC)")[1]);});
-            Check("Excel trata descripciones como texto, incluso si empiezan con igual",()=>{ExcelReport.Write(WorkReport.Read(db,w.Id,DateTime.Today),xlsx);using(var zip=ZipFile.OpenRead(xlsx))using(var reader=new StreamReader(zip.GetEntry("xl/worksheets/sheet5.xml").Open())){var xml=reader.ReadToEnd();Equal(true,xml.Contains("=No es una fórmula"));Equal(false,xml.Contains("<f>"));}});
+            Check("Excel de la Curva S contiene importes al corte y claves con ceros",()=>{ExcelReport.WriteCurve(report,xlsx);var sheets=ExcelCatalog.Read(xlsx);Equal(2,sheets.Count);Equal("0007",sheets.Single(s=>s.Name=="Avance por concepto").Cell(4,0));var row=sheets[0].Rows.First(r=>r[0]==cut.ToString("MM/dd/yyyy HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture));Equal("400",row[2]);Equal("500",row[3]);});
+            Check("Excel trata descripciones como texto, incluso si empiezan con igual",()=>{ExcelReport.WriteWork(WorkReport.Read(db,w.Id,DateTime.Today),xlsx);var xml=SheetXml(xlsx,"Gastos");Equal(true,xml.Contains(">=No es una fórmula"));Equal(false,xml.Contains("<f>=")||xml.Contains("<f>No es"));});
             Check("Fallo de exportación conserva el archivo anterior",()=>{var target=Path.Combine(folder,"existing.txt");File.WriteAllText(target,"anterior");try{WorkReport.WriteAtomically(target,temp=>{File.WriteAllText(temp,"parcial");throw new IOException("Prueba");});}catch(IOException){}Equal("anterior",File.ReadAllText(target));});
             Check("PDF genera documento local sin Office",()=>{var pdf=Path.Combine(folder,"report.pdf");PdfReport.Write(report,pdf);Equal("%PDF-",System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(pdf),0,5));Equal(true,new FileInfo(pdf).Length>10000);});
             var backup=Path.Combine(folder,"valid.trazal");db.Backup(backup);var original=File.ReadAllBytes(backup);
@@ -330,7 +330,7 @@ namespace Trazal.Tests
         private static void ReportsQa(string folder,bool ui)
         {
             var db=ReportFixture(folder);var work=db.GetWorks().First();var cut=DateTime.Today.AddDays(-7);var report=WorkReport.Read(db,work.Id,cut);
-            PdfReport.Write(report,Path.Combine(folder,"reporte-prueba.pdf"));ExcelReport.Write(report,Path.Combine(folder,"reporte-prueba.xlsx"));db.Backup(Path.Combine(folder,"respaldo-prueba.trazal"));
+            PdfReport.Write(report,Path.Combine(folder,"reporte-prueba.pdf"));ExcelReport.WriteWork(report,Path.Combine(folder,"reporte-prueba.xlsx"));db.Backup(Path.Combine(folder,"respaldo-prueba.trazal"));
             if(!ui)return;
             System.Threading.Thread.CurrentThread.CurrentCulture=System.Globalization.CultureInfo.GetCultureInfo("es-MX");
             System.Windows.FrameworkElement.LanguageProperty.OverrideMetadata(typeof(System.Windows.FrameworkElement),new System.Windows.FrameworkPropertyMetadata(System.Windows.Markup.XmlLanguage.GetLanguage("es-MX")));

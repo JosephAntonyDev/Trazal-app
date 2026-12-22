@@ -21,13 +21,56 @@ namespace Trazal.Core
         public bool HasProgram { get; set; }
         public bool HasProgress { get; set; }
         public bool HasExpenses { get; set; }
-        public decimal? Spi => Planned == 0 ? (decimal?)null : Earned / Planned;
-        public decimal? Cpi => Spent == 0 ? (decimal?)null : Earned / Spent;
+        /// <summary>Sin avance registrado no hay con qué comparar: no es lo mismo que un índice de cero.</summary>
+        public decimal? Spi => Planned == 0 || !HasProgress ? (decimal?)null : Earned / Planned;
+        public decimal? Cpi => Spent == 0 || !HasProgress ? (decimal?)null : Earned / Spent;
         public decimal? Percent => Budget == 0 ? (decimal?)null : Earned / Budget * 100;
         public List<CurvePoint> Points { get; set; }
+
+        /// <summary>Costo total si el resto de la obra se ejecuta con la misma eficiencia que hasta el corte.</summary>
+        public decimal? EstimateAtCompletion => Cpi > 0 ? Budget / Cpi : null;
+        public decimal? EstimateToComplete => EstimateAtCompletion - Spent;
+        public string ScheduleLabel => Label(Spi, "Atrasado", "En tiempo", "Adelantado");
+        public string CostLabel => Label(Cpi, "Gasto supera avance", "Conforme a costo", "Dentro de costo");
+        private static string Label(decimal? index, string low, string even, string high)
+            => !index.HasValue ? "Pendiente" : IsLow(index) ? low : index > 1.005m ? high : even;
+        /// <summary>Medio punto porcentual de tolerancia: un redondeo no debe leerse como atraso.</summary>
+        public static bool IsLow(decimal? index) => index < 0.995m;
+
+        /// <summary>
+        /// Puntos que aportan algo: después del término y del último movimiento la curva ya es plana, así que un corte
+        /// muy posterior solo agrega su propio punto.
+        /// </summary>
+        public List<CurvePoint> RelevantPoints(DateTime workEnd)
+        {
+            if (Points.Count < 2) return Points;
+            var last = workEnd.Date;
+            for (int i = Points.Count - 1; i > 0; i--)
+            {
+                CurvePoint a = Points[i - 1], b = Points[i];
+                if (a.Planned == b.Planned && (!b.Earned.HasValue || a.Earned == b.Earned) && (!b.Spent.HasValue || a.Spent == b.Spent)) continue;
+                if (b.Date > last) last = b.Date;
+                break;
+            }
+            return Points.Where(p => p.Date <= last || p.Date == Cut).ToList();
+        }
     }
     public static class Performance
     {
+        /// <summary>Término proyectado al ritmo actual; si todo está ejecutado, el día en que se completó.</summary>
+        public static DateTime? EstimateFinish(Work work, IList<Concept> concepts, IList<ProgressEntry> progress, PerformanceSnapshot snapshot)
+        {
+            if (!snapshot.HasProgram || !snapshot.HasProgress) return null;
+            var done = Scheduling.WorkActualDatesFor(concepts, progress.Where(p => p.Date.Date <= snapshot.Cut).ToList()).EndDate;
+            if (done.HasValue) return done;
+            if (!(snapshot.Spi > 0)) return null;
+            // Scale inclusive calendar duration by current SPI; this is an indicative projection.
+            var duration = (decimal)((work.EndDate.Date - work.StartDate.Date).Days + 1);
+            var offset = Math.Max(1m, decimal.Ceiling(duration / snapshot.Spi.Value)) - 1m;
+            if (offset > (decimal)(DateTime.MaxValue.Date - work.StartDate.Date).TotalDays) return null;
+            return work.StartDate.Date.AddDays((double)offset);
+        }
+
         // Values are swept by event date; a work range adds a daily carry-forward point without daily money-rounding drift.
         public static PerformanceSnapshot Calculate(IList<Concept> concepts, IList<PlannedDay> plan,
             IList<ProgressEntry> progress, IList<Expense> expenses, DateTime cut, DateTime? workStart = null, DateTime? workEnd = null, IList<PlannedAmount> money = null)

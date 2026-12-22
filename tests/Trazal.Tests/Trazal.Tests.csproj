@@ -36,7 +36,7 @@
     <Compile Include="ScrollChainingTests.cs"/>
     <Compile Include="DateFormTests.cs"/>
     <Compile Include="PerformanceTests.cs"/>
-    <Compile Include="ImportTests.cs"/>
+    <Compile Include="ImportTests.cs"/><Compile Include="ExportTests.cs"/>
     <Reference Include="System.Net.Http"/>
     <Compile Include="WorkflowTests.cs" /><Compile Include="ReportingTests.cs" /><Compile Include="SyncTests.cs" />
     <Content Include="..\..\build\packages\sqlite\build\net46\x64\SQLite.Interop.dll">

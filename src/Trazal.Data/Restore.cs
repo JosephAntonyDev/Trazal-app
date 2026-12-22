@@ -49,6 +49,8 @@ namespace Trazal.Data
                 staged.ValidateRestoredData(result);
                 return result;
             }
+            catch (SQLiteException ex) when (ex.ResultCode == SQLiteErrorCode.NotADb)
+            { result.Dispose(); throw new ArgumentException("El archivo no es un respaldo de Trazal o está dañado. Elige uno que termine en .trazal.", ex); }
             catch { result.Dispose(); throw; }
         }
         private static void CheckBackupSchema(SQLiteConnection db)

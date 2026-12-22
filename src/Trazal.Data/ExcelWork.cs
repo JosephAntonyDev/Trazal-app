@@ -60,6 +60,7 @@ namespace Trazal.Data
         public string Title { get; internal set; } = "";
         public string Type { get; internal set; } = "";
         public string Scope { get; internal set; } = "";
+        public decimal? Vat { get; internal set; }
         public DateTime? Start { get; internal set; }
         public DateTime? End { get; internal set; }
         public List<string> Notes { get; } = new List<string>();
@@ -81,7 +82,7 @@ namespace Trazal.Data
     /// <summary>Archivos elegidos por el usuario y las reglas para convertirlos en una obra.</summary>
     public sealed class ExcelWork
     {
-        private sealed class Cover { public string File, Title = "", Place = ""; public DateTime? Start, End; public int Days; }
+        private sealed class Cover { public string File, Title = "", Place = "", Type = ""; public decimal? Vat; public DateTime? Start, End; public int Days; }
         private readonly List<Cover> covers = new List<Cover>();
         public List<ExcelPart> Parts { get; } = new List<ExcelPart>();
 
@@ -135,6 +136,9 @@ namespace Trazal.Data
         {
             var items = part.Catalog.Valid.Where(c => c.Daily.Count > 0).ToList();
             if (items.Count == 0) return ExcelUse.Concepts;
+            // Un libro exportado por Trazal trae las dos hojas; aquí el nombre de la hoja dice más que el del archivo.
+            if (part.Sheet.Name == "Programa") return ExcelUse.Program;
+            if (part.Sheet.Name == "Avance real") return ExcelUse.Progress;
             // El programa reparte el 100 % de cada concepto; el avance real va parcial y suele anotarse en pocos cortes.
             var complete = part.Catalog.Valid.Count(c => Math.Abs(c.DailyTotal - 1m) < 0.01m) / (decimal)part.Catalog.Valid.Count();
             var outside = items.Count(c => c.Start.HasValue && c.End.HasValue && (c.Daily.Keys.First() < c.Start || c.Daily.Keys.Last() > c.End)) / (decimal)items.Count;
@@ -185,6 +189,9 @@ namespace Trazal.Data
                     {
                         case "OBRA": case "NOMBREDELAOBRA": case "PROYECTO": if (value.Length > cover.Title.Length) cover.Title = value; break;
                         case "MUNICIPIO": case "UBICACION": cover.Place = value; break;
+                        case "ALCANCE": cover.Place = value; break;
+                        case "TIPODEOBRA": cover.Type = value; break;
+                        case "IVADELAOBRA": decimal vat; if (ExcelReading.TryNumber(value.TrimEnd('%', ' '), out vat) && vat >= 0 && vat <= 100) cover.Vat = vat; break;
                         case "LOCALIDAD": if (cover.Place == "") cover.Place = value; break;
                         case "INICIO": case "FECHADEINICIO": if (ExcelReading.TryDate(value, out date)) cover.Start = date; break;
                         case "TERMINO": case "FECHADETERMINO": case "FIN": if (ExcelReading.TryDate(value, out date)) cover.End = date; break;
@@ -206,6 +213,8 @@ namespace Trazal.Data
             var types = new[] { "CAMINO|CARRETERA|PAVIMENT|BANQUETA|CALLE", "AGUAPOTABLE|DRENAJE|ALCANTARILLAD", "ESCUELA|AULA|ESCOLAR", "ELECTRIFICA|ALUMBRADO", "EDIFICI|VIVIENDA|CASAHABITACION" };
             var type = Array.FindIndex(types, t => Regex.IsMatch(name, t));
             if (type >= 0) hints.Type = Work.Types[type];
+            hints.Type = ordered.Select(c => c.Type).FirstOrDefault(t => Work.Types.Contains(t)) ?? hints.Type;
+            hints.Vat = ordered.Select(c => c.Vat).FirstOrDefault(v => v.HasValue);
 
             var dated = ordered.FirstOrDefault(c => c.Start.HasValue && c.End.HasValue && c.End >= c.Start);
             if (dated != null)

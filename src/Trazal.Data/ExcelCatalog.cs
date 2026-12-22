@@ -21,12 +21,19 @@ namespace Trazal.Data
     public static class ExcelCatalog
     {
         private const int MaxColumns=1200;
+        /// <summary>La biblioteca informa en inglés; aquí se dice qué pasa con el archivo y qué hacer.</summary>
+        private static IExcelDataReader Open(Stream stream)
+        {
+            try { return ExcelReaderFactory.CreateReader(stream); }
+            catch(ExcelDataReader.Exceptions.InvalidPasswordException ex) { throw new ArgumentException("El archivo tiene contraseña. Ábrelo en Excel, quítasela y vuelve a intentarlo.",ex); }
+            catch(ExcelDataReader.Exceptions.ExcelReaderException ex) { throw new ArgumentException("El archivo está dañado o no es de Excel. Ábrelo en Excel y guárdalo como .xlsx.",ex); }
+        }
         public static List<CatalogSheet> Read(string path)
         {
             if(new FileInfo(path).Length>20*1024*1024) throw new ArgumentException("El archivo supera 20 MB. Separa el catálogo en un archivo más pequeño.");
             var result=new List<CatalogSheet>(); var cells=0;
             using(var stream=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite))
-            using(var reader=ExcelReaderFactory.CreateReader(stream))
+            using(var reader=Open(stream))
             {
                 do
                 {
