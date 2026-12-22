@@ -87,8 +87,16 @@ namespace Trazal.Desktop
         private readonly bool hasFlexibleColumn;
         private bool compact;
 
-        public TimelineColumns(DataGrid grid, double width, string headerFormat)
+        /// <param name="rowHeight">Alto fijo: al deslizar, WPF descarta las celdas que salen de la vista y una fila con alto automático se encogería.</param>
+        /// <param name="frozen">Columnas que permanecen visibles al deslizar el calendario, si dejan libre al menos media tabla.</param>
+        public TimelineColumns(DataGrid grid, double width, string headerFormat, double rowHeight, int frozen)
         {
+            grid.RowHeight = rowHeight;
+            grid.SizeChanged += (_, __) =>
+            {
+                var room = grid.Columns.Take(frozen).Sum(column => column.ActualWidth) <= grid.ActualWidth / 2;
+                grid.FrozenColumnCount = room ? frozen : 0;
+            };
             this.grid = grid;
             this.width = width;
             this.headerFormat = headerFormat;
@@ -115,6 +123,15 @@ namespace Trazal.Desktop
                 else grid.Columns.Add(new TimelineColumn(days[i].Date, headerFormat, width));
             }
         }
+
+        /// <summary>Desliza la tabla hasta que el día quede junto a las columnas fijas.</summary>
+        public void ScrollTo(DateTime date)
+        {
+            var target = grid.Columns.OfType<TimelineColumn>().FirstOrDefault(column => column.Date == date.Date);
+            var viewer = grid.Template?.FindName("DG_ScrollViewer", grid) as ScrollViewer;
+            if (target == null || viewer == null) return;
+            viewer.ScrollToHorizontalOffset(grid.Columns.Skip(grid.FrozenColumnCount).TakeWhile(column => column != target).Sum(column => column.ActualWidth));
+        }
     }
 
     internal sealed class TimelineColumn : DataGridColumn
@@ -129,8 +146,11 @@ namespace Trazal.Desktop
             CanUserReorder = false;
             IsReadOnly = true;
             HeaderStyle = Application.Current?.TryFindResource("TimelineColumnHeader") as Style;
+            CellStyle = Application.Current?.TryFindResource("TimelineDayCell") as Style;
             SetDate(date, headerFormat);
         }
+
+        public DateTime Date => date;
 
         public void SetDate(DateTime value, string headerFormat)
         {
@@ -159,8 +179,8 @@ namespace Trazal.Desktop
 
         public TimelineCell()
         {
-            Height = 22;
-            Margin = new Thickness(2, 1, 2, 1);
+            Height = 28;
+            Margin = new Thickness(2, 0, 2, 0);
             ToolTip = "";
             DataContextChanged += (_, __) => InvalidateVisual();
         }
@@ -189,7 +209,7 @@ namespace Trazal.Desktop
             var text = row.TimelineText(date);
             if (string.IsNullOrEmpty(text) || ActualWidth < 6) return;
             var face = new Typeface(System.Windows.Documents.TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-            var formatted = new FormattedText(text, Mx.Culture, FlowDirection.LeftToRight, face, 10.5, TextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip)
+            var formatted = new FormattedText(text, Mx.Culture, FlowDirection.LeftToRight, face, 13, TextBrush, VisualTreeHelper.GetDpi(this).PixelsPerDip)
             { MaxTextWidth = ActualWidth - 2, MaxLineCount = 1, Trimming = TextTrimming.CharacterEllipsis, TextAlignment = TextAlignment.Center };
             dc.DrawText(formatted, new Point(1, Math.Max(0, (ActualHeight - formatted.Height) / 2)));
         }

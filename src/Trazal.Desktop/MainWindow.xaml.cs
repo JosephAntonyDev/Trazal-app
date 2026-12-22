@@ -10,6 +10,7 @@ namespace Trazal.Desktop
     public partial class MainWindow : Window
     {
         private IInputElement previousFocus;
+        private System.Type currentPage;
         static MainWindow()
         {
             ScrollChaining.Register();
@@ -56,6 +57,13 @@ namespace Trazal.Desktop
         }
         private void OnChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(ShellViewModel.Page))
+            {
+                // Otra sección empieza desde arriba; al guardar en la misma se conserva la posición.
+                var next = ((ShellViewModel)sender).Page?.GetType();
+                if (next != currentPage) PageViewport.ScrollToTop();
+                currentPage = next;
+            }
             if (e.PropertyName != "DialogOpen") return;
             if (((ShellViewModel)sender).DialogOpen)
             {

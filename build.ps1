@@ -93,7 +93,12 @@ if ($Installer) {
     $options = @('/Qp', "/DAppFiles=$appOutput", "/DAppVersion=$version", "/DOutputFolder=$artifacts")
     # Inno Setup firma con la misma herramienta el instalador y el desinstalador ($q = comillas, $f = archivo).
     if ($signtool) { $options += '/DSign', ('/Strazal=$q' + $signtool + '$q ' + ($signArguments -join ' ') + ' $f') }
-    & $iscc @options (Join-Path $root 'installer\Trazal.iss')
+    # El antivirus puede bloquear un instante el .exe recién escrito ("EndUpdateResource failed"): se reintenta, sin excluir carpetas.
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        & $iscc @options (Join-Path $root 'installer\Trazal.iss')
+        if ($LASTEXITCODE -eq 0) { break }
+        if ($attempt -lt 5) { Write-Host "Reintentando el instalador ($attempt de 4)..."; Start-Sleep -Seconds 2 }
+    }
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el instalador.' }
     $setup = Join-Path $artifacts "Trazal-$version-Instalador.exe"
     $hash = (Get-FileHash $setup -Algorithm SHA256).Hash

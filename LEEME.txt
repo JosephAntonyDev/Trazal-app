@@ -1,4 +1,4 @@
-TRAZAL — VISTA PREVIA 0.8.0
+TRAZAL — VISTA PREVIA 0.8.1
 
 Si usaste el instalador, abre Trazal desde el menú Inicio o el escritorio. Para quitarlo, usa Configuración o Panel de control > Programas: tus obras se conservan.
 Si recibiste el ZIP portable, extrae la carpeta completa y abre Trazal.exe. Conserva las DLL y las carpetas x86/x64 junto al ejecutable.

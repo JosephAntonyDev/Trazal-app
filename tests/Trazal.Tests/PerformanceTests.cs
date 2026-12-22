@@ -28,6 +28,16 @@ namespace Trazal.Tests
             return total;
         }
 
+        private static IEnumerable<T> Visuals<T>(DependencyObject root) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T match) yield return match;
+                foreach (var inner in Visuals<T>(child)) yield return inner;
+            }
+        }
+
         /// <summary>Atiende la interfaz hasta que se cumpla la condición, como lo haría la ventana abierta.</summary>
         private static void PumpUntil(Func<bool> done)
         {
@@ -80,6 +90,42 @@ namespace Trazal.Tests
                     budget.SelectedWorkOption = budget.WorkOptions.First(o => o.WorkId == work.Id);
                     budget.ShowTimeline = true; few("Presupuesto con calendario");
                     budget.Search = "C-1"; few("Presupuesto filtrado");
+                }
+                finally { window.DataContext = null; window.Close(); }
+            });
+
+            Check("Deslizar los calendarios no cambia el alto de las filas ni oculta el concepto", () =>
+            {
+                var store = new LocalStore(Path.Combine(folder, "performance-scroll.db"));
+                var work = YearLongWork(store, 6);
+                var concepts = store.GetConcepts(work.Id);
+                concepts[0].Description = string.Join(" ", Enumerable.Repeat("Concreto hidráulico sin incluir cimbra, colado en seco", 4));
+                store.SaveConcept(concepts[0]);
+                var shell = new ShellViewModel(store);
+                var window = new MainWindow { DataContext = shell };
+                var root = (UIElement)window.Content;
+                try
+                {
+                    Action<string, double> steady = (name, width) =>
+                    {
+                        LayoutRoot(root, width, 720);
+                        var grid = Visuals<DataGrid>(root).First(g => g.Columns.Count > 300 && g.ActualHeight > 0);
+                        var viewer = Visuals<ScrollViewer>(grid).First();
+                        Func<string> heights = () => string.Join(",", Visuals<DataGridRow>(grid).Where(r => r.ActualHeight > 0).Select(r => r.ActualHeight).Distinct());
+                        var before = heights();
+                        Equal(false, before.Contains(","));
+                        foreach (var offset in new[] { 400d, 3000d, 0d })
+                        {
+                            viewer.ScrollToHorizontalOffset(offset);
+                            LayoutRoot(root, width, 720);
+                            Equal(offset, viewer.HorizontalOffset);
+                            Equal(before, heights());
+                        }
+                        Equal(width > 1000, grid.FrozenColumnCount > 0);
+                    };
+                    shell.OpenProgram(work); steady("Programa", 1280);
+                    shell.ShowBudget.Execute(null);
+                    ((BudgetViewModel)shell.Page).ShowTimeline = true; steady("Presupuesto", 1280); steady("Presupuesto angosto", 700);
                 }
                 finally { window.DataContext = null; window.Close(); }
             });

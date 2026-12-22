@@ -50,8 +50,6 @@
                 <Path Style="{StaticResource IconPath}" Data="{StaticResource IconPlus}" Width="14" Height="14" Margin="7,0,0,0" />
               </StackPanel>
             </Button>
-            <Button Content="Editar concepto" Command="{Binding EditConcept}"
-                    Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Editar concepto"/>
             <Button Content="Fechas del proyecto" Command="{Binding EditWork}"
                     Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}" MinHeight="40" Padding="14,8" Margin="0,2,10,2" AutomationProperties.Name="Editar fechas del proyecto"/>
             <Button Content="Importar Excel" Command="{Binding ImportCommand}"
@@ -75,6 +73,7 @@
             </Button>
           </WrapPanel>
         </vm:AdaptiveBar>
+        <TextBlock Text="{Binding Totals}" Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" Margin="0,8,0,0"/>
         <TextBlock Text="{Binding ActionGuidance}" Foreground="{DynamicResource Danger}" FontSize="15" Margin="0,8,0,0"
                    Visibility="{Binding HasActionGuidance, Converter={StaticResource BoolVisibility}}"/>
       </StackPanel>
@@ -86,45 +85,74 @@
           <Border Background="{DynamicResource Tint}" Padding="16,10">
             <vm:AdaptiveBar MinimumPrimaryWidth="220" Gap="10" RowGap="4">
               <TextBlock Text="Conceptos y calendario de la obra" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
-              <TextBlock Text="Selecciona una fila para ver el detalle debajo" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center"/>
+              <WrapPanel VerticalAlignment="Center" Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}">
+                <Border Background="#FFFFC107" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
+                <TextBlock Text="Cantidad del día" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap" Margin="0,0,16,0"/>
+                <Border Background="#FFB5E0F7" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
+                <TextBlock Text="Solo importe" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap"/>
+              </WrapPanel>
             </vm:AdaptiveBar>
           </Border>
           <Grid>
             <DataGrid x:Name="PlanGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
-                      Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}"
                       AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
-                      EnableColumnVirtualization="True" MaxHeight="310" MinHeight="110"
+                      EnableColumnVirtualization="True" MaxHeight="464" MinHeight="110"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       AutomationProperties.Name="Programa por concepto y calendario diario">
               <DataGrid.Style>
                 <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
                   <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsPlan}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     <DataTrigger Binding="{Binding Empty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     <DataTrigger Binding="{Binding TimelineUnavailable}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                   </Style.Triggers>
                 </Style>
               </DataGrid.Style>
               <DataGrid.Columns>
-                <DataGridTemplateColumn Header="Concepto" Width="*" MinWidth="170">
+                <DataGridTemplateColumn Header="Concepto" Width="*" MinWidth="280" CellStyle="{StaticResource FrozenEdgeCell}">
                   <DataGridTemplateColumn.CellTemplate>
                     <DataTemplate>
-                      <StackPanel Margin="0,3">
+                      <StackPanel ToolTip="{Binding Description}">
                         <TextBlock Text="{Binding Code}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Description}" Style="{StaticResource GridTextWrap}" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Description}" Style="{StaticResource GridTextWrap}"/>
                       </StackPanel>
                     </DataTemplate>
                   </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="Período" Binding="{Binding PlannedPeriod}" Width="166" MinWidth="162" ElementStyle="{StaticResource GridTextEllipsis}"/>
-                <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="92" MinWidth="84" ElementStyle="{StaticResource GridTextWrap}"/>
-                <DataGridTextColumn Header="Contratado" Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="112" MinWidth="108" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
-                <DataGridTextColumn Header="Distribuido" Binding="{Binding Scheduled,StringFormat={}{0:#,##0.####}}" Width="112" MinWidth="108" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
-                <DataGridTextColumn Header="Estado" Binding="{Binding Coverage}" Width="110" MinWidth="104" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                <DataGridTemplateColumn Header="Período" Width="180" MinWidth="180">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel>
+                        <TextBlock Text="{Binding PlannedPeriod}" Style="{StaticResource GridTextEllipsis}"/>
+                        <TextBlock Text="{Binding Duration}" Style="{StaticResource GridTextEllipsis}" FontSize="14" Foreground="{DynamicResource Muted}" Margin="0,2,0,0"/>
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="Contratado" Binding="{Binding QuantityDisplay,Mode=OneWay}" Width="140" MinWidth="140" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
+                <DataGridTemplateColumn Header="Distribuido" Width="128" MinWidth="128" HeaderStyle="{StaticResource RightColumnHeader}">
+                  <DataGridTemplateColumn.CellTemplate>
+                    <DataTemplate>
+                      <StackPanel>
+                        <TextBlock Text="{Binding Scheduled,StringFormat={}{0:#,##0.####}}" Style="{StaticResource GridNumberStrong}"/>
+                        <TextBlock Text="{Binding Coverage}" FontSize="14" Margin="0,2,0,0">
+                          <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource GridNumber}">
+                              <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
+                              <Style.Triggers>
+                                <DataTrigger Binding="{Binding Complete}" Value="True"><Setter Property="Foreground" Value="{DynamicResource Success}"/></DataTrigger>
+                              </Style.Triggers>
+                            </Style>
+                          </TextBlock.Style>
+                        </TextBlock>
+                      </StackPanel>
+                    </DataTemplate>
+                  </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
               </DataGrid.Columns>
             </DataGrid>
 
             <DataGrid x:Name="ProgressGrid" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected}"
-                      Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}"
                       AutoGenerateColumns="False" CanUserAddRows="False" IsReadOnly="True"
                       EnableColumnVirtualization="True" MaxHeight="440" MinHeight="110"
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
@@ -132,19 +160,20 @@
               <DataGrid.Style>
                 <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
                   <Style.Triggers>
+                    <DataTrigger Binding="{Binding IsProgress}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     <DataTrigger Binding="{Binding Empty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                     <DataTrigger Binding="{Binding TimelineUnavailable}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                   </Style.Triggers>
                 </Style>
               </DataGrid.Style>
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="92" MinWidth="86" ElementStyle="{StaticResource GridTextEllipsis}"/>
-                <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="175" ElementStyle="{StaticResource GridTextWrap}"/>
-                <DataGridTextColumn Header="Plan" Binding="{Binding PlannedPercent,StringFormat={}{0:0.##} %}" Width="80" MinWidth="76" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
-                <DataGridTextColumn Header="Real" Binding="{Binding Percent,StringFormat={}{0:0.##} %}" Width="80" MinWidth="76" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+                <DataGridTextColumn Header="Clave" Binding="{Binding Code}" Width="96" MinWidth="96" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                <DataGridTextColumn Header="Concepto" Binding="{Binding Description}" Width="*" MinWidth="200" CellStyle="{StaticResource FrozenEdgeCell}" ElementStyle="{StaticResource GridTextWrap}"/>
+                <DataGridTextColumn Header="Plan" Binding="{Binding PlannedPercent,StringFormat={}{0:0.##} %}" Width="96" MinWidth="96" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberMuted}"/>
+                <DataGridTextColumn Header="Real" Binding="{Binding Percent,StringFormat={}{0:0.##} %}" Width="96" MinWidth="96" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
                 <DataGridTextColumn Header="Acumulado" Binding="{Binding Actual,StringFormat={}{0:#,##0.####}}" Width="102" MinWidth="94" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumber}"/>
                 <DataGridTextColumn Header="Unidad" Binding="{Binding Unit}" Width="86" MinWidth="78" ElementStyle="{StaticResource GridTextWrap}"/>
-                <DataGridTextColumn Header="Al corte" Binding="{Binding State}" Width="155" MinWidth="140" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                <DataGridTextColumn Header="Al corte" Binding="{Binding State}" Width="184" MinWidth="184" ElementStyle="{StaticResource GridTextEllipsis}"/>
               </DataGrid.Columns>
             </DataGrid>
 
@@ -163,100 +192,157 @@
         </StackPanel>
       </Border>
 
-      <TextBlock Text="{Binding Detail}" FontWeight="SemiBold" FontSize="16" Margin="0,14,0,8" TextWrapping="Wrap"/>
-      <vm:SplitPanel PrimaryRatio="0.48" Breakpoint="805" Gap="14" StretchHeight="True"
-                     Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}">
+      <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,12,0,0" Visibility="{Binding HasSelection, Converter={StaticResource BoolVisibility}}">
+        <StackPanel>
+          <vm:AdaptiveBar MinimumPrimaryWidth="320" Gap="16" RowGap="8">
+            <StackPanel>
+              <TextBlock Text="{Binding Selected.Code}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+              <TextBlock Text="{Binding Selected.Description}" ToolTip="{Binding Selected.Description}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="72" Margin="0,2,0,0"/>
+            </StackPanel>
+            <WrapPanel VerticalAlignment="Top" Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}">
+              <Button Content="Ver sus fechas" Click="ShowDates_Click" MinHeight="40" Padding="14,8" Margin="0,2,10,2" ToolTip="Desliza el calendario hasta el primer día programado de este concepto."/>
+              <Button Command="{Binding EditConcept}" MinHeight="40" Padding="14,8" Margin="0,2,0,2" AutomationProperties.Name="Editar concepto">
+                <StackPanel Orientation="Horizontal">
+                  <Path Style="{StaticResource IconPath}" Data="{StaticResource IconEdit}" Width="15" Height="15" Margin="0,0,8,0"/>
+                  <TextBlock Text="Editar concepto" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </WrapPanel>
+          </vm:AdaptiveBar>
+          <WrapPanel Margin="0,12,0,-8">
+              <StackPanel Margin="0,0,32,8">
+                <TextBlock Text="Período" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding Selected.PlannedPeriod,Mode=OneWay}" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,2,0,0"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,32,8">
+                <TextBlock Text="Duración" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding Selected.Duration,Mode=OneWay}" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,2,0,0"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,32,8">
+                <TextBlock Text="Contratado" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding Selected.QuantityDisplay,Mode=OneWay}" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,2,0,0"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,32,8">
+                <TextBlock Text="Precio unitario" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding Selected.UnitPriceDisplay,Mode=OneWay}" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,2,0,0"/>
+              </StackPanel>
+              <StackPanel Margin="0,0,0,8">
+                <TextBlock Text="Importe sin IVA" Foreground="{DynamicResource Muted}" FontSize="14" TextWrapping="NoWrap"/>
+                <TextBlock Text="{Binding Selected.AmountDisplay,Mode=OneWay}" FontWeight="SemiBold" TextWrapping="NoWrap" Margin="0,2,0,0"/>
+              </StackPanel>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <vm:SplitPanel PrimaryRatio="0.5" Breakpoint="805" Gap="12" StretchHeight="True" Margin="0,12,0,0">
+        <vm:SplitPanel.Style>
+          <Style TargetType="vm:SplitPanel">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+              <MultiDataTrigger>
+                <MultiDataTrigger.Conditions>
+                  <Condition Binding="{Binding IsPlan}" Value="True"/>
+                  <Condition Binding="{Binding HasSelection}" Value="True"/>
+                </MultiDataTrigger.Conditions>
+                <Setter Property="Visibility" Value="Visible"/>
+              </MultiDataTrigger>
+            </Style.Triggers>
+          </Style>
+        </vm:SplitPanel.Style>
         <Border Style="{StaticResource Card}" Padding="16,14">
           <StackPanel>
-            <TextBlock Text="Cantidad de trabajo" FontSize="17" FontWeight="SemiBold"/>
-            <TextBlock Text="¿Cuántas unidades se harán cada día?" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
-            <TextBlock Text="{Binding SelectedSubdetail}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
-            <WrapPanel Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-              <Button Content="Repartir cantidad" Command="{Binding Distribute}" MinHeight="34" Padding="10,5" FontSize="15"/>
-              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Repartir cantidad">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Elige inicio y término. Se reparte toda la cantidad contratada entre los días naturales del intervalo, incluidos fines de semana. Sustituye las cantidades anteriores."/></Button.ToolTip>
+            <WrapPanel>
+              <TextBlock Text="Cantidad de trabajo" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de cantidad de trabajo">
+                <Button.ToolTip><TextBlock MaxWidth="340" TextWrapping="Wrap" Text="Cuántas unidades se harán cada día.&#10;&#10;Repartir: divide toda la cantidad contratada entre los días naturales de un intervalo, incluidos fines de semana. Sustituye las cantidades anteriores.&#10;&#10;Agregar día: asigna una cantidad a una fecha libre.&#10;&#10;Ajustar: cambia la cantidad de un día; escribe cero para quitarlo."/></Button.ToolTip>
               </Button>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-              <Button Content="Agregar día" Command="{Binding Day}" MinHeight="34" Padding="10,5" FontSize="15"/>
-              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Agregar día">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Asigna una cantidad a una fecha libre. Para corregir una fecha existente usa Ajustar en la tabla. Al editar, escribe cero para quitar el día."/></Button.ToolTip>
-              </Button>
-            </StackPanel>
             </WrapPanel>
-          <Grid Visibility="{Binding IsPlan, Converter={StaticResource BoolVisibility}}">
-            <DataGrid ItemsSource="{Binding Days}"
-                      MaxHeight="230" MinHeight="56" ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                      AutomationProperties.Name="Distribución diaria del concepto">
-              <DataGrid.Style>
-                <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
-                  <Style.Triggers>
-                    <DataTrigger Binding="{Binding DaysEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                  </Style.Triggers>
-                </Style>
-              </DataGrid.Style>
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yy}}" Width="98" MinWidth="94" ElementStyle="{StaticResource GridTextEllipsis}"/>
-                <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="*" MinWidth="78" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
-                <DataGridTemplateColumn Width="90" MinWidth="86">
-                  <DataGridTemplateColumn.CellTemplate>
-                    <DataTemplate>
-                      <Button Content="Ajustar" Command="{Binding DataContext.EditDay,RelativeSource={RelativeSource AncestorType=DataGrid}}"
-                              CommandParameter="{Binding}" ToolTip="Cambia la cantidad de este día o escribe cero para quitarlo." Style="{StaticResource GridActionButton}"/>
-                    </DataTemplate>
-                  </DataGridTemplateColumn.CellTemplate>
-                </DataGridTemplateColumn>
-              </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Text="Sin cantidades asignadas. Reparte el total o agrega un día."
-                       Visibility="{Binding DaysEmpty, Converter={StaticResource BoolVisibility}}"
-                       Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" Margin="16,24"/>
-          </Grid>
-
+            <TextBlock Text="{Binding SelectedSubdetail}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+            <WrapPanel>
+              <Button Content="Repartir" Command="{Binding Distribute}" MinHeight="36" Padding="12,6" FontSize="15" Margin="0,0,8,8" ToolTip="Reparte toda la cantidad entre dos fechas." ToolTipService.ShowOnDisabled="True"/>
+              <Button Content="Agregar día" Command="{Binding Day}" MinHeight="36" Padding="12,6" FontSize="15" Margin="0,0,8,8" ToolTip="Asigna una cantidad a una fecha libre." ToolTipService.ShowOnDisabled="True"/>
+            </WrapPanel>
+            <Grid Margin="0,4,0,0">
+              <DataGrid ItemsSource="{Binding Days}" MaxHeight="276" MinHeight="56" MinRowHeight="44" ColumnHeaderHeight="42"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Distribución diaria del concepto">
+                <DataGrid.Style>
+                  <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding DaysEmpty}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DataGrid.Style>
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:ddd dd/MM/yyyy}}" Width="152" MinWidth="148" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                  <DataGridTextColumn Header="Cantidad" Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="*" MinWidth="100" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+                  <DataGridTemplateColumn Width="104" MinWidth="100">
+                    <DataGridTemplateColumn.CellStyle>
+                      <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}"><Setter Property="Padding" Value="8,2"/></Style>
+                    </DataGridTemplateColumn.CellStyle>
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <Button Content="Ajustar" Command="{Binding DataContext.EditDay,RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                CommandParameter="{Binding}" ToolTip="Cambia la cantidad de este día o escribe cero para quitarlo." Style="{StaticResource GridActionButton}"/>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="Sin cantidades asignadas. Reparte el total o agrega un día."
+                         Visibility="{Binding DaysEmpty, Converter={StaticResource BoolVisibility}}"
+                         Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" TextAlignment="Center" Margin="16,24"/>
+            </Grid>
           </StackPanel>
         </Border>
         <Border Style="{StaticResource Card}" Padding="16,14">
           <StackPanel>
-            <TextBlock Text="Importe sin IVA" FontSize="17" FontWeight="SemiBold"/>
-            <TextBlock Text="Por defecto sigue las cantidades. Puedes programar el dinero por separado sin registrar cobros." Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,8"/>
-            <TextBlock Text="{Binding AmountSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,10"/>
-            <WrapPanel Visibility="{Binding Editable, Converter={StaticResource BoolVisibility}}">
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-              <Button Content="Repartir importe" Command="{Binding SpreadMoney}" MinHeight="34" Padding="10,5" FontSize="15"/>
-              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Repartir importe">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Reparte el importe contratado sin IVA entre dos fechas. Los centavos restantes se asignan a los últimos días. Sustituye el reparto monetario anterior."/></Button.ToolTip>
+            <WrapPanel>
+              <TextBlock Text="Importe sin IVA" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de importe sin IVA">
+                <Button.ToolTip><TextBlock MaxWidth="340" TextWrapping="Wrap" Text="Cuánto dinero corresponde a cada día, sin IVA. Normalmente sigue a las cantidades; no registra cobros.&#10;&#10;Repartir: divide el importe entre dos fechas. Los centavos restantes van a los últimos días.&#10;&#10;100 % en un día: concentra el importe en una fecha; el trabajo puede seguir repartido.&#10;&#10;Asignar por fecha: escribe el importe de un día. La primera vez inicia un reparto independiente desde cero.&#10;&#10;Usar cantidades: descarta el reparto independiente y vuelve a calcular el dinero según las cantidades."/></Button.ToolTip>
               </Button>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-              <Button Content="100 % en un día" Command="{Binding SingleMoney}" MinHeight="34" Padding="10,5" FontSize="15"/>
-              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de 100 % en un día">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Concentra el importe completo del concepto en una fecha. El trabajo puede seguir distribuido en varios días. Este cambio solo afecta el programa financiero."/></Button.ToolTip>
-              </Button>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-              <Button Content="Asignar por fecha" Command="{Binding EditMoney}" MinHeight="34" Padding="10,5" FontSize="15"/>
-              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Asignar por fecha">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Escribe el importe de un día. La primera asignación manual inicia un reparto independiente desde cero. Para ajustar un día vuelve a elegir su fecha. Escribe cero para quitarlo."/></Button.ToolTip>
-              </Button>
-            </StackPanel>
-            <StackPanel Orientation="Horizontal" Margin="0,0,12,6">
-              <Button Content="Usar cantidades" Command="{Binding ResetMoney}" MinHeight="34" Padding="10,5" FontSize="15"/>
-              <Button Style="{StaticResource FieldHelp}" Click="Help_Click" AutomationProperties.Name="Ayuda de Usar cantidades">
-                <Button.ToolTip><TextBlock MaxWidth="320" TextWrapping="Wrap" Text="Descarta los importes independientes y vuelve a calcular el dinero de cada día en proporción a las cantidades programadas."/></Button.ToolTip>
-              </Button>
-            </StackPanel>
             </WrapPanel>
-            <DataGrid ItemsSource="{Binding AmountDays}" IsReadOnly="True" CanUserAddRows="False" MaxHeight="230" AutomationProperties.Name="Importes por fecha">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="*"/>
-                <DataGridTextColumn Header="Importe" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="*" ElementStyle="{StaticResource GridNumberStrong}"/>
-              </DataGrid.Columns>
-            </DataGrid>
+            <TextBlock Text="{Binding AmountSummary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+            <WrapPanel>
+              <Button Content="Repartir" Command="{Binding SpreadMoney}" MinHeight="36" Padding="12,6" FontSize="15" Margin="0,0,8,8" ToolTip="Reparte el importe entre dos fechas." ToolTipService.ShowOnDisabled="True"/>
+              <Button Content="100 % en un día" Command="{Binding SingleMoney}" MinHeight="36" Padding="12,6" FontSize="15" Margin="0,0,8,8" ToolTip="Concentra el importe completo en una fecha." ToolTipService.ShowOnDisabled="True"/>
+              <Button Content="Asignar por fecha" Command="{Binding EditMoney}" MinHeight="36" Padding="12,6" FontSize="15" Margin="0,0,8,8" ToolTip="Escribe el importe de un día." ToolTipService.ShowOnDisabled="True"/>
+              <Button Content="Usar cantidades" Command="{Binding ResetMoney}" MinHeight="36" Padding="12,6" FontSize="15" Margin="0,0,8,8" ToolTip="Vuelve a calcular el dinero según las cantidades." ToolTipService.ShowOnDisabled="True"/>
+            </WrapPanel>
+            <Grid Margin="0,4,0,0">
+              <DataGrid ItemsSource="{Binding AmountDays}" MaxHeight="276" MinHeight="56" MinRowHeight="44" ColumnHeaderHeight="42"
+                        ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Importes por fecha">
+                <DataGrid.Style>
+                  <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding AmountDays.Count}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </DataGrid.Style>
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:ddd dd/MM/yyyy}}" Width="152" MinWidth="148" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                  <DataGridTextColumn Header="Importe" Binding="{Binding Amount,StringFormat={}{0:C2}}" Width="*" MinWidth="120" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Text="Sin importes programados. Se calculan al repartir la cantidad.">
+                <TextBlock.Style>
+                  <Style TargetType="TextBlock">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+                    <Setter Property="FontSize" Value="15"/>
+                    <Setter Property="TextWrapping" Value="Wrap"/>
+                    <Setter Property="TextAlignment" Value="Center"/>
+                    <Setter Property="Margin" Value="16,24"/>
+                    <Style.Triggers>
+                      <DataTrigger Binding="{Binding AmountDays.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                    </Style.Triggers>
+                  </Style>
+                </TextBlock.Style>
+              </TextBlock>
+            </Grid>
           </StackPanel>
         </Border>
       </vm:SplitPanel>
-      <Border Style="{StaticResource Card}" Padding="14" Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}">
+      <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,12,0,0" Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}">
         <StackPanel>
           <TextBlock Text="{Binding SelectedSubdetail}" Foreground="{DynamicResource Muted}" Margin="0,0,0,8"/>
           <Grid Visibility="{Binding IsProgress, Converter={StaticResource BoolVisibility}}">
@@ -271,8 +357,8 @@
                 </Style>
               </DataGrid.Style>
               <DataGrid.Columns>
-                <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="102" MinWidth="98" ElementStyle="{StaticResource GridTextEllipsis}"/>
-                <DataGridTextColumn Header="Acum." Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="82" MinWidth="74" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
+                <DataGridTextColumn Header="Fecha" Binding="{Binding Date,StringFormat={}{0:dd/MM/yyyy}}" Width="120" MinWidth="116" ElementStyle="{StaticResource GridTextEllipsis}"/>
+                <DataGridTextColumn Header="Acum." Binding="{Binding Quantity,StringFormat={}{0:#,##0.####}}" Width="110" MinWidth="100" HeaderStyle="{StaticResource RightColumnHeader}" ElementStyle="{StaticResource GridNumberStrong}"/>
                 <DataGridTextColumn Header="Nota" Binding="{Binding Note}" Width="*" MinWidth="90" ElementStyle="{StaticResource GridTextWrap}"/>
               </DataGrid.Columns>
             </DataGrid>
@@ -316,10 +402,6 @@
         <TextBlock Text="Sin cambios desde que se fijó el programa." Visibility="{Binding ChangesEmpty, Converter={StaticResource BoolVisibility}}"
                    Foreground="{DynamicResource Muted}" FontSize="15" TextWrapping="Wrap" Margin="0,4,0,4"/>
       </StackPanel>
-    </Border>
-
-    <Border Style="{StaticResource Card}" Background="{DynamicResource Tint}" Padding="16,12">
-      <TextBlock Text="{Binding Totals}" FontWeight="SemiBold" FontSize="14"/>
     </Border>
   </StackPanel>
 </UserControl>

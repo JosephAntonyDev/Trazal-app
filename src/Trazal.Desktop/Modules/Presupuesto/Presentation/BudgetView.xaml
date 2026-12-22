@@ -117,11 +117,11 @@
               <DataGridTextColumn Header="Obra" Binding="{Binding WorkTitle}" Width="140" MinWidth="128" ElementStyle="{StaticResource GridTextEllipsis}"/>
               <DataGridTextColumn Header="Clave"
                                   Binding="{Binding Code}"
-                                  Width="90" MinWidth="84"
+                                  Width="128" MinWidth="128"
                                   ElementStyle="{StaticResource GridTextEllipsis}" />
               <DataGridTextColumn Header="Concepto"
                                   Binding="{Binding Description}"
-                                  Width="*" MinWidth="175"
+                                  Width="*" MinWidth="175" CellStyle="{StaticResource FrozenEdgeCell}"
                                   ElementStyle="{StaticResource GridTextWrap}" />
               <DataGridTextColumn Header="Cantidad"
                                   Binding="{Binding Quantity}"
@@ -144,9 +144,9 @@
                                   ElementStyle="{StaticResource GridNumberStrong}" />
               <DataGridTextColumn Header="Período planeado"
                                   Binding="{Binding PlannedPeriod, Mode=OneWay}"
-                                  Width="198" MinWidth="190"
+                                  Width="216" MinWidth="216"
                                   ElementStyle="{StaticResource GridTextEllipsis}" />
-              <DataGridTemplateColumn Width="84" MinWidth="80">
+              <DataGridTemplateColumn Width="96" MinWidth="96">
                 <DataGridTemplateColumn.CellTemplate>
                   <DataTemplate>
                     <Button Content="Editar"

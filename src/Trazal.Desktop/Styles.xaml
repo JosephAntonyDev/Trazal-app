@@ -813,8 +813,9 @@
   <Style x:Key="GridTextWrap" TargetType="TextBlock">
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-    <Setter Property="MaxHeight" Value="44" />
-    <Setter Property="LineHeight" Value="21" />
+    <!-- Dos renglones. 20 da píxeles enteros con la escala de Windows al 125, 150 y 175 %; con 21, WPF recortaba el segundo. -->
+    <Setter Property="MaxHeight" Value="42" />
+    <Setter Property="LineHeight" Value="20" />
     <Setter Property="LineStackingStrategy" Value="BlockLineHeight" />
     <Setter Property="VerticalAlignment" Value="Center" />
   </Style>
@@ -839,7 +840,8 @@
     <Setter Property="CanUserAddRows" Value="False" />
     <Setter Property="CanUserDeleteRows" Value="False" />
     <Setter Property="EnableRowVirtualization" Value="True" />
-    <Setter Property="EnableColumnVirtualization" Value="True" />
+    <!-- Solo los calendarios la activan: con alto automático, las filas cambiarían de tamaño al deslizar. -->
+    <Setter Property="EnableColumnVirtualization" Value="False" />
     <Setter Property="SelectionMode" Value="Single" />
   </Style>
   <Style TargetType="DataGridColumnHeader">
@@ -864,7 +866,7 @@
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="DataGridCell">
-          <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+          <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
             <ContentPresenter VerticalAlignment="Center" />
           </Border>
         </ControlTemplate>
@@ -874,6 +876,22 @@
       <Trigger Property="IsSelected" Value="True">
         <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
         <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+      </Trigger>
+    </Style.Triggers>
+  </Style>
+  <Style x:Key="TimelineDayCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <!-- Última columna fija: una línea la separa de lo que se desliza. -->
+  <Style x:Key="FrozenEdgeCell" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+    <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+    <Setter Property="BorderThickness" Value="0,0,1,0" />
+  </Style>
+  <!-- El color de selección cubre la fila completa, sin rayas entre celdas. -->
+  <Style TargetType="DataGridRow">
+    <Style.Triggers>
+      <Trigger Property="IsSelected" Value="True">
+        <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
       </Trigger>
     </Style.Triggers>
   </Style>

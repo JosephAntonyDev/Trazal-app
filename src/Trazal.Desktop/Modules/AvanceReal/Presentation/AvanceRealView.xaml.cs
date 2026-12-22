@@ -8,7 +8,7 @@ namespace Trazal.Desktop.Modules.AvanceReal.Presentation
         public AvanceRealView()
         {
             InitializeComponent();
-            var days = new TimelineColumns(TimelineGrid, 76, "dd-MMM-yy");
+            var days = new TimelineColumns(TimelineGrid, 80, "dd-MMM-yy", 80, 1);
             // El calendario se arma al abrir su pestaña; la vista inicial no lo necesita.
             ViewModelWatcher.Watch<AvanceRealViewModel>(this,
                 view => { if (view.IsCalendarTab) days.Show(view.TimelineDays); },
