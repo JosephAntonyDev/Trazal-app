@@ -120,7 +120,8 @@ namespace Trazal.Desktop
         public string Section { get; set; } = "TRAZAL / MI OBRA";
         public string Title { get; set; }
         public string Help { get; set; }
-        public string SummaryText { get; set; } = "";
+        private string summaryText = "";
+        public string SummaryText { get => summaryText; set { if (Set(ref summaryText, value ?? "")) Notify(nameof(HasSummaryText)); } }
         public bool HasSummaryText => !string.IsNullOrEmpty(SummaryText);
         public bool ShowRequiredLegend { get; set; } = true;
         public string SaveLabel { get; set; } = "Guardar";

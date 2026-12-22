@@ -1,4 +1,4 @@
-TRAZAL — VISTA PREVIA 0.9.0
+TRAZAL — VISTA PREVIA 0.9.1
 
 Si usaste el instalador, abre Trazal desde el menú Inicio o el escritorio. Para quitarlo, usa Configuración o Panel de control > Programas: tus obras se conservan.
 Si recibiste el ZIP portable, extrae la carpeta completa y abre Trazal.exe. Conserva las DLL y las carpetas x86/x64 junto al ejecutable.
@@ -77,3 +77,8 @@ Exportar obra completa: dentro de la obra o en Curva S. Guarda en un solo Excel 
 resumen, presupuesto, programa, avances, Curva S con gráfica, cobros y gastos.
 Ese archivo se puede volver a importar en Mis obras > Importar desde Excel.
 Exportar Excel en Presupuesto guarda solo los conceptos con sus importes.
+
+NOVEDADES 0.9.1
+Avance real: dice cómo va la obra contra su programa y qué conceptos van atrasados.
+Filtra por estado, busca por clave o concepto y consulta el calendario y el historial.
+Al capturar, muestra en cuánto quedará el concepto antes de guardar.

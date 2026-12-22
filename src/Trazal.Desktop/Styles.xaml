@@ -16,6 +16,8 @@
   <SolidColorBrush x:Key="SeriesPlanned" Color="#2A78D6" />
   <SolidColorBrush x:Key="SeriesEarned" Color="#19A974" />
   <SolidColorBrush x:Key="SeriesSpent" Color="#D2430C" />
+  <SolidColorBrush x:Key="DayPlanned" Color="#CFE1F7" />
+  <SolidColorBrush x:Key="DayEmpty" Color="#F5F6EF" />
   <SolidColorBrush x:Key="InkOnYellow" Color="#282820" />
   <BooleanToVisibilityConverter x:Key="BoolVisibility" />
   <Geometry x:Key="IconBuilding">M 3,21 L 21,21 M 5,21 L 5,7 L 13,3 L 13,21 M 13,10 L 19,10 L 19,21 M 8,10 L 10,10 M 8,14 L 10,14 M 15.5,14 L 16.5,14</Geometry>
@@ -881,6 +883,12 @@
     <Setter Property="Padding" Value="4,8" />
     <Setter Property="FontSize" Value="14" />
     <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <!-- Día de la fecha de corte: se distingue de los demás al deslizar el calendario. -->
+  <Style x:Key="TimelineCutHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource TimelineColumnHeader}">
+    <Setter Property="Background" Value="{DynamicResource AccentSoft}" />
+    <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+    <Setter Property="ToolTip" Value="Fecha de corte" />
   </Style>
   <Style TargetType="DataGridCell">
     <Setter Property="Padding" Value="12,8" />

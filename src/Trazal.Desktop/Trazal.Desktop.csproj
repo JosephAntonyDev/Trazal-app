@@ -60,6 +60,7 @@
     <Page Include="Modules\AvanceReal\Presentation\AvanceRealView.xaml"/>
     <Compile Include="Modules\AvanceReal\Presentation\AvanceRealView.xaml.cs"/>
     <Compile Include="Modules\AvanceReal\Presentation\AvanceRealViewModel.cs"/>
+    <Compile Include="Modules\AvanceReal\Presentation\AvanceConceptRow.cs"/>
     <Compile Include="Modules\AvanceReal\Presentation\AvanceRealCommands.cs"/>
 	<Page Include="Modules\FlujoEfectivo\Presentation\FlujoView.xaml"/>
 	<Compile Include="Modules\FlujoEfectivo\Presentation\FlujoView.xaml.cs"/>
@@ -92,6 +93,7 @@
     <Compile Include="ProgramEditCommands.cs" />
     <Compile Include="PerformanceViewModel.cs" />
     <Compile Include="CurveChart.cs" />
+    <Compile Include="PlanBar.cs" />
     <Compile Include="PdfReport.cs" />
     <Compile Include="ReportCommands.cs" />
     <Compile Include="SyncViewModel.cs" />

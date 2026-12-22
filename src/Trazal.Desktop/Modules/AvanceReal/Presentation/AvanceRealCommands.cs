@@ -51,7 +51,7 @@ namespace Trazal.Desktop
                 return;
             }
 
-            var data = store.ReadWorkData(work.Id, WorkParts.Concepts | WorkParts.Progress);
+            var data = store.ReadWorkData(work.Id, WorkParts.Concepts | WorkParts.Plan | WorkParts.Amounts | WorkParts.Progress);
             var concepts = data.Concepts;
             if (concepts.Count == 0)
             {
@@ -113,7 +113,6 @@ namespace Trazal.Desktop
             {
                 Section = "TRAZAL / AVANCE REAL",
                 Title = lockConcept ? "Registrar avance" : "Capturar avance",
-                SummaryText = lockConcept ? (targetConcept.Code + " · " + targetConcept.Description) : "",
                 Help = "La cantidad se captura acumulada hasta la fecha de medición (nunca futura). Si la obra presenta atraso o inicio anticipado, puedes registrar fechas fuera del plazo planeado sin alterar la línea base."
             };
 
@@ -223,7 +222,28 @@ namespace Trazal.Desktop
             dateField.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateLabels(); };
             updateLabels();
 
-            Func<ProgressEntry> read = () =>
+            // Antes de guardar se ve en cuánto quedaría el concepto y qué pedía el programa ese día.
+            var amounts = Scheduling.EffectiveAmounts(concepts, data.Plan, data.Amounts).ToLookup(day => day.ConceptId);
+            var plan = data.Plan.ToLookup(day => day.ConceptId);
+            Func<ProgressEntry> read = null;
+            Action updateSummary = () =>
+            {
+                var c = getSelectedConcept();
+                ProgressEntry result = null;
+                try { result = read(); } catch (ArgumentException) { /* El formulario ya explica qué falta. */ }
+                var date = result?.Date ?? dateField.DateValue ?? suggestedDate;
+                var row = new AvanceConceptRow
+                {
+                    Concept = c, Work = work, Frozen = true, Plan = plan[c.Id].ToList(), Amounts = amounts[c.Id].ToList(),
+                    History = history[c.Id].Concat(result == null ? new ProgressEntry[0] : new[] { result }).OrderBy(entry => entry.Date).ToList()
+                };
+                row.ApplyCut(date.Date);
+                e.SummaryText = (lockConcept ? c.Code + " · " + c.Description + "\n" : "")
+                    + (result == null ? "Al " + Mx.Day(date) + " lleva " : "Quedará en ") + row.PercentDisplay + " (" + row.QuantityDisplay + "), "
+                    + row.ExecutedAmountDisplay + " ejecutados. El programa marca " + Mx.Percent(row.PlannedPercent) + (result == null ? "." : " ese día.");
+            };
+
+            read = () =>
             {
                 var c = getSelectedConcept();
                 var date = ReadDate(e, "date");
@@ -270,6 +290,10 @@ namespace Trazal.Desktop
                 Scheduling.ValidateProgress(c, p, history[c.Id]);
                 return p;
             };
+
+            foreach (var field in e.Fields.Where(field => field.Key != "note"))
+                field.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Field.Value)) updateSummary(); };
+            updateSummary();
 
             e.Configure(
                 () => read(),

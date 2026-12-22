@@ -138,6 +138,12 @@ namespace Trazal.Desktop
             }
         }
 
+        /// <summary>Resalta el encabezado de un día, por ejemplo la fecha de corte.</summary>
+        public void Mark(DateTime? date)
+        {
+            foreach (var column in grid.Columns.OfType<TimelineColumn>()) column.Marked = column.Date == date?.Date;
+        }
+
         /// <summary>Desliza la tabla hasta que el día quede junto a las columnas fijas.</summary>
         public void ScrollTo(DateTime date)
         {
@@ -166,6 +172,18 @@ namespace Trazal.Desktop
 
         public DateTime Date => date;
 
+        private bool marked;
+        public bool Marked
+        {
+            get => marked;
+            set
+            {
+                if (marked == value) return;
+                marked = value;
+                HeaderStyle = Application.Current?.TryFindResource(value ? "TimelineCutHeader" : "TimelineColumnHeader") as Style;
+            }
+        }
+
         public void SetDate(DateTime value, string headerFormat)
         {
             if (date == value) return;
@@ -186,9 +204,11 @@ namespace Trazal.Desktop
     internal sealed class TimelineCell : FrameworkElement
     {
         private static readonly Brush Yellow = Frozen(255, 193, 7);
-        private static readonly Brush Red = Frozen(220, 53, 69);
         private static readonly Brush Blue = Frozen(181, 224, 247);
         private static readonly Brush TextBrush = Frozen(40, 40, 32);
+        // Solo sirve para redibujar el día al cambiar entre claro y oscuro.
+        private static readonly DependencyProperty ThemeProperty = DependencyProperty.Register("Theme", typeof(Brush), typeof(TimelineCell),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
         private DateTime date;
 
         public TimelineCell()
@@ -196,6 +216,7 @@ namespace Trazal.Desktop
             Height = 28;
             Margin = new Thickness(2, 0, 2, 0);
             ToolTip = "";
+            SetResourceReference(ThemeProperty, "Ink");
             DataContextChanged += (_, __) => InvalidateVisual();
         }
 
@@ -234,13 +255,16 @@ namespace Trazal.Desktop
         {
             switch (state)
             {
-                case TimelineCellState.NoProgress:
+                case TimelineCellState.NoProgress: return Themed("DayEmpty");
+                case TimelineCellState.PlannedDay: return Themed("DayPlanned");
+                case TimelineCellState.ProgressRecorded: return Themed("SeriesEarned");
                 case TimelineCellState.PlannedQuantity: return Yellow;
-                case TimelineCellState.ProgressRecorded: return Red;
                 case TimelineCellState.PlannedAmount: return Blue;
                 default: return Brushes.Transparent;
             }
         }
+
+        private static Brush Themed(string key) => Application.Current?.TryFindResource(key) as Brush ?? Brushes.Transparent;
 
         private static Brush Frozen(byte red, byte green, byte blue)
         {

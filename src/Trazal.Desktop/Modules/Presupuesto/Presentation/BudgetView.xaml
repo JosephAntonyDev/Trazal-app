@@ -98,9 +98,9 @@
             <WrapPanel VerticalAlignment="Center">
               <CheckBox IsChecked="{Binding ShowTimeline}" Content="Mostrar calendario diario de avances" FontSize="14" VerticalAlignment="Center" Margin="0,2,16,2"/>
               <WrapPanel VerticalAlignment="Center" Visibility="{Binding ShowTimeline, Converter={StaticResource BoolVisibility}}">
-                <Border Background="#FFFFC107" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
+                <Border Background="{DynamicResource DayEmpty}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
                 <TextBlock Text="Sin avance" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap" Margin="0,0,16,0"/>
-                <Border Background="#FFDC3545" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
+                <Border Background="{DynamicResource SeriesEarned}" CornerRadius="3" Width="16" Height="16" Margin="0,2,7,2" VerticalAlignment="Center"/>
                 <TextBlock Text="Avance registrado" Foreground="{DynamicResource Muted}" FontSize="14" VerticalAlignment="Center" TextWrapping="NoWrap"/>
               </WrapPanel>
             </WrapPanel>

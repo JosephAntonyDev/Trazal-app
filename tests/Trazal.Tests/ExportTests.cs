@@ -158,6 +158,45 @@ namespace Trazal.Tests
                 capture(DateTime.Today.AddDays(-5), "120"); Equal((DateTime?)DateTime.Today, page.CutDate);
                 page.CutDate = DateTime.Today.AddDays(-4); capture(DateTime.Today.AddDays(-1), "150"); Equal((DateTime?)DateTime.Today.AddDays(-1), page.CutDate);
             });
+            Check("Avance real dice qué va atrasado, filtra y no ofrece capturar lo terminado", () =>
+            {
+                var shell = new ShellViewModel(db); shell.OpenAvanceReal(work, DateTime.Today);
+                var page = (AvanceRealViewModel)shell.Page;
+                Func<string, AvanceConceptRow> row = code => page.ConceptRows.Single(r => r.Code == code);
+                Equal(ConceptStatus.Done, row("0007").Status); Equal(ConceptStatus.Late, row("T-02").Status); Equal(ConceptStatus.Late, row("T-03").Status);
+                Equal(true, row("T-03").StatusNote.StartsWith("Debía iniciar")); Equal(true, page.Reading.StartsWith("La obra va atrasada"));
+                // Los mismos totales que la Curva S.
+                var snapshot = WorkReport.Read(db, work.Id, DateTime.Today).Performance;
+                Equal(snapshot.Earned, page.ConceptRows.Sum(r => r.ExecutedAmount)); Equal(snapshot.Planned, page.ConceptRows.Sum(r => r.PlannedAmount));
+                Equal("Todos (3)|Atrasados (2)|En tiempo (0)|Adelantados (0)|Por iniciar (0)|Terminados (1)", string.Join("|", page.Filters.Select(f => f.Label)));
+                page.Filters.Single(f => f.Status == ConceptStatus.Late).Select.Execute(null); Equal(2, page.VisibleRows.Count);
+                page.Search = "BASE HIDRAULICA"; Equal("T-03", page.VisibleRows.Single().Code); Equal(0, page.VisibleHistory.Count);
+                page.Search = "nada"; Equal(true, page.ShowNoMatches); page.ClearFilters.Execute(null); Equal(3, page.VisibleRows.Count); Equal(false, page.ShowNoMatches);
+                // Con un corte anterior el concepto aparece en proceso, pero ya se midió completo.
+                page.CutDate = work.StartDate.AddDays(3);
+                Equal(true, row("0007").Status != ConceptStatus.Done); Equal(false, row("0007").CanCapture); Equal(false, row("0007").Capture.CanExecute(null));
+                Equal(null, row("0007").ActualDates.EndDate); Equal(true, page.HistoryEntries.Any(h => h.AfterCut) && page.HistoryEntries.Any(h => !h.AfterCut));
+                page.CutDate = work.StartDate.AddDays(-1); Equal(true, page.ConceptRows.All(r => r.Status == ConceptStatus.Pending)); Equal(true, page.Reading.Contains("aún no debía comenzar"));
+            });
+            Check("El calendario de avance muestra el porcentaje medido y los días programados", () =>
+            {
+                var shell = new ShellViewModel(db); shell.OpenAvanceReal(work, DateTime.Today);
+                var row = ((AvanceRealViewModel)shell.Page).ConceptRows.Single(r => r.Code == "0007");
+                Equal(TimelineCellState.ProgressRecorded, row.TimelineState(work.StartDate.AddDays(2))); Equal("33.3 %", row.TimelineText(work.StartDate.AddDays(2)));
+                Equal(TimelineCellState.PlannedDay, row.TimelineState(work.StartDate)); Equal(TimelineCellState.NoProgress, row.TimelineState(work.EndDate));
+                Equal(true, row.TimelineDescription(work.StartDate.AddDays(2)).Contains("Primer tramo"));
+                Equal(99.9m, AvanceConceptRow.Share(9999.9m, 10000m)); Equal(0.1m, AvanceConceptRow.Share(0.01m, 10000m)); Equal(100m, AvanceConceptRow.Share(5m, 5m)); Equal(0m, AvanceConceptRow.Share(1m, 0m));
+            });
+            Check("La captura anticipa en cuánto quedará el concepto", () =>
+            {
+                var shell = new ShellViewModel(db); shell.OpenAvanceReal(work, DateTime.Today);
+                shell.CaptureAvance((AvanceRealViewModel)shell.Page, db.GetConcepts(work.Id).Single(c => c.Code == "T-02"));
+                var form = shell.Dialog; Equal(true, form.SummaryText.StartsWith("Al ") && form.SummaryText.Contains(" lleva "));
+                form.Fields.Single(f => f.Key == "quantity").Value = "170"; Equal(true, form.SummaryText.StartsWith("Quedará en 50 %"));
+                form.Fields.Single(f => f.Key == "quantity").Value = "9999"; Equal(false, form.SummaryText.StartsWith("Quedará"));
+                form.Fields.Single(f => f.Key == "mode").Value = "Completar al 100 %"; Equal(true, form.SummaryText.StartsWith("Quedará en 100 %"));
+                Equal(true, form.Save.CanExecute(null)); form.Cancel.Execute(null);
+            });
             Check("Los nombres de archivo se entienden y siempre son válidos", () =>
             {
                 var day = new DateTime(2026, 12, 22);

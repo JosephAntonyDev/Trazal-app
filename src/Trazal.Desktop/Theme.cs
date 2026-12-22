@@ -35,6 +35,9 @@ namespace Trazal.Desktop
             // Curvas: se distinguen entre sí en ambos temas, también con daltonismo.
             Set("SeriesPlanned", dark ? "#4A90E2" : "#2A78D6");
             Set("SeriesEarned", dark ? "#25B583" : "#19A974");
+            // Días de los calendarios: programado sin medir y sin nada que mostrar.
+            Set("DayPlanned", dark ? "#2C4B6E" : "#CFE1F7");
+            Set("DayEmpty", dark ? "#262C23" : "#F5F6EF");
             Set("SeriesSpent", dark ? "#DD5220" : "#D2430C");
         }
         private static void Set(string key, string hex)
