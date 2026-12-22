@@ -63,6 +63,15 @@ namespace Trazal.Data
         [DataMember(Name="amount",Order=4)] public string Amount {get;set;}
         [DataMember(Name="vat",Order=5)] public string Vat {get;set;}
     }
+    [DataContract] public sealed class SyncProgramChange
+    {
+        [DataMember(Name="id",Order=0)] public string Id {get;set;}
+        [DataMember(Name="at",Order=1)] public string At {get;set;}
+        [DataMember(Name="author",Order=2)] public string Author {get;set;}
+        [DataMember(Name="action",Order=3)] public string Action {get;set;}
+        [DataMember(Name="detail",Order=4)] public string Detail {get;set;}
+        [DataMember(Name="reason",Order=5)] public string Reason {get;set;}
+    }
     [DataContract] public sealed class SyncDocument
     {
         public const int MaxBytes=512*1024;
@@ -76,9 +85,13 @@ namespace Trazal.Data
 
         [DataMember(Name="incomes",Order=7,EmitDefaultValue=false)] public List<SyncExpense> Incomes {get;set;}
         [DataMember(Name="moneyPlan",Order=8,EmitDefaultValue=false)] public List<SyncAmount> MoneyPlan {get;set;}
+        // v4: historial de cambios al programa fijado. Solo crece.
+        [DataMember(Name="programChanges",Order=9,EmitDefaultValue=false)] public List<SyncProgramChange> ProgramChanges {get;set;}
 
         internal List<PlannedAmount> ToAmounts() => (MoneyPlan ?? new List<SyncAmount>()).Select(a =>
             new PlannedAmount { ConceptId=a.ConceptId, Date=Day(a.Date), Amount=Number(a.Amount) }).ToList();
+        internal List<ProgramChange> ToProgramChanges() => (ProgramChanges ?? new List<SyncProgramChange>()).Select(c =>
+            new ProgramChange { Id=c.Id, WorkId=Work.Id, At=UtcTimestamp(c.At), Author=c.Author, Action=c.Action, Detail=c.Detail ?? "", Reason=c.Reason ?? "" }).ToList();
         internal List<Income> ToIncomes() => (Incomes ?? new List<SyncExpense>()).Select(e =>
             new Income { Id=e.Id, WorkId=Work.Id, Date=Day(e.Date), Category=e.Category, Description=e.Description, Amount=Number(e.Amount), Vat=Number(e.Vat) }).ToList();
 
@@ -100,7 +113,7 @@ namespace Trazal.Data
         {
             DateTime d;
             if (string.IsNullOrEmpty(value) || !Regex.IsMatch(value, @"^\d{4}-\d\d-\d\dT.*(?:Z|\+00:00)$") || !DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out d))
-                throw new ArgumentException("Fecha de creación inválida en la obra remota.");
+                throw new ArgumentException("Fecha y hora inválidas en la obra remota.");
             return d;
         }
         internal static string Numeric(decimal value)=>value.ToString("G29",CultureInfo.InvariantCulture);
@@ -194,11 +207,15 @@ namespace Trazal.Data
 
         public void Validate(bool allowLegacyV1)
         {
-            if ((SchemaVersion != 3 && SchemaVersion != 2 && !(allowLegacyV1 && SchemaVersion == 1)) || Work == null || Concepts == null || Plan == null || Progress == null || Expenses == null)
+            if ((SchemaVersion != 4 && SchemaVersion != 3 && SchemaVersion != 2 && !(allowLegacyV1 && SchemaVersion == 1)) || Work == null || Concepts == null || Plan == null || Progress == null || Expenses == null)
                 throw new ArgumentException("Documento remoto incompleto o versión incompatible.");
-            if (SchemaVersion == 3 ? Incomes == null || MoneyPlan == null :
+            if (SchemaVersion >= 3 ? Incomes == null || MoneyPlan == null :
                 Incomes != null || MoneyPlan != null || Expenses.Any(e => !Expense.IsLegacy(e.Category)))
                 throw new ArgumentException("Versión financiera incompatible.");
+            if ((SchemaVersion == 4) != (ProgramChanges != null) || (ProgramChanges?.Count > 0 && !Frozen))
+                throw new ArgumentException("Historial del programa incompatible.");
+            if (ProgramChanges?.Count > ProgramChange.MaxPerWork)
+                throw new ArgumentException("El historial del programa excede el límite de sincronización.");
             if (Incomes?.Count > 5000 || MoneyPlan?.Count > 10000 || Concepts.Count > 2000 || Plan.Count > 10000 || Progress.Count > 5000 || Expenses.Count > 5000)
                 throw new ArgumentException("La obra excede los límites del piloto de sincronización.");
 
@@ -221,6 +238,10 @@ namespace Trazal.Data
                 if (!ids.Add(c.Id) || !codes.Add(c.Code.Trim()))
                     throw new ArgumentException("Concepto duplicado.");
             }
+            var changes = ToProgramChanges();
+            foreach (var change in changes) { ValidateId(change.Id); change.Validate(); }
+            if (changes.Select(c => c.Id).Distinct().Count() != changes.Count)
+                throw new ArgumentException("Cambios del programa duplicados.");
             var money = ToAmounts();
             var incomes = ToIncomes();
             if (incomes.Select(i => i.Id).Distinct().Count() != incomes.Count)
@@ -265,6 +286,7 @@ namespace Trazal.Data
             Concepts=Concepts.OrderBy(c=>c.Id,StringComparer.Ordinal).ToList();Plan=Plan.OrderBy(p=>p.ConceptId,StringComparer.Ordinal).ThenBy(p=>p.Date,StringComparer.Ordinal).ToList();Progress=Progress.OrderBy(p=>p.Id,StringComparer.Ordinal).ToList();Expenses=Expenses.OrderBy(e=>e.Id,StringComparer.Ordinal).ToList();
             Incomes = Incomes?.OrderBy(i => i.Id, StringComparer.Ordinal).ToList();
             MoneyPlan = MoneyPlan?.OrderBy(a => a.ConceptId, StringComparer.Ordinal).ThenBy(a => a.Date, StringComparer.Ordinal).ToList();
+            ProgramChanges = ProgramChanges?.OrderBy(c => c.At, StringComparer.Ordinal).ThenBy(c => c.Id, StringComparer.Ordinal).ToList();
             return SyncJson.Write(this);
         }
     }

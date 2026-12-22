@@ -208,11 +208,17 @@ PRAGMA user_version=4;",legacyId,cid,d1,d2));
                     var first=new SyncEngine(a,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult();Equal(1,first.Uploaded);
                     var second=new SyncEngine(b,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult();Equal(1,second.Downloaded);
                     var wa=a.GetWorks().Single();Equal(a.CaptureSyncDocument(wa.Id).ToJson(),b.CaptureSyncDocument(wa.Id).ToJson());
+                    // Editar el programa fijado desde A llega a B con su historial
+                    var editedConcept=a.GetConcepts(wa.Id).Single();editedConcept.UnitPrice+=1m;
+                    a.SaveConcept(editedConcept,new ProgramEdit{Author="Equipo A",Reason="Ajuste E2E"});
+                    var edited=new SyncEngine(a,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult();Equal(1,edited.Uploaded);Equal(0,edited.Conflicts);
+                    Equal(1,new SyncEngine(b,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult().Downloaded);
+                    Equal("Equipo A",b.GetProgramChanges(wa.Id).Single().Author);Equal(a.CaptureSyncDocument(wa.Id).ToJson(),b.CaptureSyncDocument(wa.Id).ToJson());
                     var wb=b.GetWorks().Single();wb.Title="Edición HTTP desde B";b.SaveWork(wb);Equal(1,new SyncEngine(b,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult().Uploaded);
                     Equal(1,new SyncEngine(a,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult().Downloaded);Equal(wb.Title,a.GetWorks().Single().Title);
                     wa=a.GetWorks().Single();wa.Title="Conflicto local A";a.SaveWork(wa);wb.Title="Cambio ganador B";b.SaveWork(wb);new SyncEngine(b,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult();Equal(1,new SyncEngine(a,remote).RunAsync(CancellationToken.None).GetAwaiter().GetResult().Conflicts);Equal(wa.Title,a.GetWorks().Single().Title);
                 }
-                Console.WriteLine("OK HTTP: SQLite A -> Worker handler -> PostgreSQL -> SQLite B; actualización y conflicto verificados.");return 0;
+                Console.WriteLine("OK HTTP: SQLite A -> Worker handler -> PostgreSQL -> SQLite B; actualización, programa fijado editado y conflicto verificados.");return 0;
             }
             catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
         }

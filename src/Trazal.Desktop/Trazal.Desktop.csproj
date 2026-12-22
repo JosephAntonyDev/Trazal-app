@@ -75,6 +75,7 @@
     <Compile Include="ImportViewModel.cs" />
     <Compile Include="ProgramViewModel.cs" />
     <Compile Include="PlanningCommands.cs" />
+    <Compile Include="ProgramEditCommands.cs" />
     <Compile Include="PerformanceViewModel.cs" />
     <Compile Include="CurveChart.cs" />
     <Compile Include="PdfReport.cs" />

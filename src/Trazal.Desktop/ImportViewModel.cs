@@ -357,8 +357,18 @@ namespace Trazal.Desktop
         private void Save()
         {
             if(!Import.CanExecute(null))return;
-            try{store.ImportConcepts(work.Id,Rows.Where(r=>r.Include).Select(r=>r.Concept).ToList());shell.OpenWork(work);shell.SetStatus("Catálogo importado. Revisa el presupuesto y prepara el programa de obra.");}
-            catch(Exception ex){Error=ex.Message;}
+            var selected = Rows.Where(r => r.Include).Select(r => r.Concept).ToList();
+            Action<ProgramEdit> commit = edit =>
+            {
+                try
+                {
+                    store.ImportConcepts(work.Id, selected, edit);
+                    shell.OpenWork(work);
+                    shell.SetStatus("Catálogo importado. Revisa el presupuesto y prepara el programa de obra." + (edit == null ? "" : " El cambio quedó en el historial."));
+                }
+                catch (Exception ex) { Error = ex.Message; }
+            };
+            if (store.IsFrozen(work.Id)) shell.ConfirmProgramEdit(work, commit); else commit(null);
         }
     }
 }

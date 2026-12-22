@@ -253,7 +253,7 @@ namespace Trazal.Desktop
         public string Total => Totals.Total.HasValue ? ShellViewModel.Money(Totals.Total.Value) : "IVA pendiente";
         public string TaxLabel => Work.Vat.HasValue ? "IVA · " + Work.Vat.Value.ToString("0.##") + " %" : "IVA";
         public string PeriodDisplay => Work.StartDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX")) + " – " + Work.EndDate.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("es-MX"));
-        public string BaselineBadge => Frozen ? "🔒 Programa fijado · editable" : "Borrador · catálogo editable";
+        public string BaselineBadge => Frozen ? "🔒 Programa fijado · editar pide confirmación" : "Borrador · catálogo editable";
         public string ConceptCountDisplay => Concepts.Count + (Concepts.Count == 1 ? " concepto registrado" : " conceptos registrados");
         public bool Empty => Concepts.Count == 0;
         public ICommand Expenses { get; }
@@ -451,7 +451,23 @@ namespace Trazal.Desktop
                 w.Validate();
                 return w;
             };
-            e.Configure(() => read(), () => { var w = read(); store.SaveWork(w); Dialog = null; if (afterSave != null) afterSave(w); else OpenWork(w); Status = existing == null ? "Obra creada y guardada en este equipo." : "Datos de la obra guardados y programa actualizado."; }, () => Dialog = null, existing != null);
+            e.Configure(() => read(), () =>
+            {
+                var w = read();
+                Action<ProgramEdit> commit = edit =>
+                {
+                    store.SaveWork(w, edit);
+                    Dialog = null;
+                    if (afterSave != null) afterSave(w); else OpenWork(w);
+                    Status = existing == null ? "Obra creada y guardada en este equipo."
+                        : edit == null ? "Datos de la obra guardados y programa actualizado."
+                        : "Fechas de la obra y programa fijado actualizados. El cambio quedó en el historial.";
+                };
+                // El título, el alcance y el IVA no forman parte del programa; las fechas sí.
+                if (existing != null && (existing.StartDate.Date != w.StartDate.Date || existing.EndDate.Date != w.EndDate.Date))
+                    ConfirmProgramEdit(existing, commit);
+                else commit(null);
+            }, () => Dialog = null, existing != null);
             if (existing != null)
             {
                 e.SecondaryActionLabel = "Eliminar proyecto";
@@ -459,7 +475,7 @@ namespace Trazal.Desktop
             }
             Dialog = e;
         }
-        public void DeleteConcept(Work work, Concept concept, Action<Work> afterDelete = null)
+        public void DeleteConcept(Work work, Concept concept, Action<Work> afterDelete = null, ProgramEdit edit = null)
         {
             if (work == null || concept == null) return;
             var e = new Editor
@@ -472,10 +488,14 @@ namespace Trazal.Desktop
             };
             e.Configure(() => { }, () =>
             {
-                store.DeleteConcept(work.Id, concept.Id);
-                Dialog = null;
-                afterDelete?.Invoke(work);
-                Status = "Concepto eliminado. Presupuesto y programa actualizados.";
+                Action<ProgramEdit> commit = confirmed =>
+                {
+                    store.DeleteConcept(work.Id, concept.Id, confirmed);
+                    Dialog = null;
+                    afterDelete?.Invoke(work);
+                    Status = "Concepto eliminado. Presupuesto y programa actualizados." + (confirmed == null ? "" : " El cambio quedó en el historial.");
+                };
+                if (edit == null) ConfirmProgramEdit(work, commit); else commit(edit);
             }, () => Dialog = null, false);
             Dialog = e;
         }
@@ -490,6 +510,14 @@ namespace Trazal.Desktop
             });
 
         internal void OpenConceptModal(Work initialWork, Concept existing, bool allowWorkSwitch, Action<Work> afterSave)
+        {
+            // Con la obra ya definida se pregunta antes de abrir; si se elige dentro del formulario, al guardar.
+            if (initialWork != null && !allowWorkSwitch)
+                ConfirmProgramEdit(initialWork, edit => OpenConceptModal(initialWork, existing, false, afterSave, edit));
+            else OpenConceptModal(initialWork, existing, allowWorkSwitch, afterSave, null);
+        }
+
+        private void OpenConceptModal(Work initialWork, Concept existing, bool allowWorkSwitch, Action<Work> afterSave, ProgramEdit edit)
         {
             var works = store.GetWorks();
             if (initialWork == null && works.Count == 0)
@@ -617,15 +645,20 @@ namespace Trazal.Desktop
             {
                 var saved = read();
                 var w = getWork();
-                store.SaveConcept(saved);
-                Dialog = null;
-                afterSave?.Invoke(w);
-                Status = existing == null ? "Concepto guardado. Presupuesto actualizado." : "Concepto actualizado y programa reacomodado.";
+                Action<ProgramEdit> commit = confirmed =>
+                {
+                    store.SaveConcept(saved, confirmed);
+                    Dialog = null;
+                    afterSave?.Invoke(w);
+                    Status = (existing == null ? "Concepto guardado. Presupuesto actualizado." : "Concepto actualizado y programa reacomodado.")
+                        + (confirmed == null ? "" : " El cambio quedó en el historial.");
+                };
+                if (edit == null) ConfirmProgramEdit(w, commit); else commit(edit);
             }, () => Dialog = null, existing != null);
             if (existing != null)
             {
                 e.SecondaryActionLabel = "Eliminar concepto";
-                e.SecondaryAction = new ActionCommand(_ => DeleteConcept(targetWork, existing, afterSave));
+                e.SecondaryAction = new ActionCommand(_ => DeleteConcept(targetWork, existing, afterSave, edit));
             }
             Dialog = e;
         }

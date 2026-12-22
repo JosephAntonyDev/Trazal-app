@@ -21,6 +21,7 @@
     </ProjectReference>
     <Compile Include="LocalStore.cs" />
     <Compile Include="ProgramStore.cs" />
+    <Compile Include="ProgramHistory.cs" />
     <Compile Include="ExcelCatalog.cs" />
     <Compile Include="Restore.cs" />
     <Compile Include="LocalWorkCopy.cs" />

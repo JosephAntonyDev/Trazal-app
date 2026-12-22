@@ -20,8 +20,8 @@ namespace Trazal.Data
             using (var db = Open())
             {
                 var version = Convert.ToInt32(Scalar(db, "PRAGMA user_version"));
-                if (version > 6) throw new InvalidOperationException("Estos datos requieren una versión más reciente de Trazal.");
-                if (migrationBackup && version > 0 && version < 6) Backup(FilePath + ".v" + version + "-" + Guid.NewGuid().ToString("N") + ".trazal");
+                if (version > 7) throw new InvalidOperationException("Estos datos requieren una versión más reciente de Trazal.");
+                if (migrationBackup && version > 0 && version < 7) Backup(FilePath + ".v" + version + "-" + Guid.NewGuid().ToString("N") + ".trazal");
                 using (var tx = db.BeginTransaction())
                 {
                     Execute(db, @"CREATE TABLE IF NOT EXISTS works(id TEXT PRIMARY KEY,title TEXT NOT NULL,type TEXT NOT NULL,scope TEXT NOT NULL,vat TEXT,created TEXT NOT NULL,start_date TEXT NOT NULL DEFAULT '',end_date TEXT NOT NULL DEFAULT '');
@@ -38,8 +38,9 @@ CREATE TABLE IF NOT EXISTS planned_days(concept_id TEXT NOT NULL REFERENCES conc
 CREATE TABLE IF NOT EXISTS baselines(work_id TEXT PRIMARY KEY REFERENCES works(id),approved TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL REFERENCES concepts(id),date TEXT NOT NULL,quantity TEXT NOT NULL,note TEXT NOT NULL,UNIQUE(concept_id,date));", tx);
                     Execute(db, SyncSchema, tx);
+                    Execute(db, ProgramHistorySchema, tx);
                     MigrateV5(db, tx, version);
-                    Execute(db, "PRAGMA user_version=6;", tx);
+                    Execute(db, "PRAGMA user_version=7;", tx);
                     tx.Commit();
                 }
             }
@@ -182,11 +183,13 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             }
             return items;
         }
-        public void SaveWork(Work w)
+        public void SaveWork(Work w, ProgramEdit edit = null)
         {
             w.Validate();
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
+                var before = ReadWork(db, tx, w.Id);
+                var adjusted = new List<string>();
                 Execute(db, "INSERT OR IGNORE INTO works(id,title,type,scope,vat,created,start_date,end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7)", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), UtcText(w.CreatedAt), DayText(w.StartDate), DayText(w.EndDate));
                 Execute(db, "UPDATE works SET title=@p1,type=@p2,scope=@p3,vat=@p4,start_date=@p5,end_date=@p6 WHERE id=@p0", tx, w.Id, w.Title.Trim(), w.Type, (w.Scope ?? "").Trim(), Number(w.Vat), DayText(w.StartDate), DayText(w.EndDate));
                 foreach (var c in ReadCatalog(db, tx, w.Id))
@@ -205,8 +208,13 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                         Rules.ValidateConceptRange(w, c);
                         Execute(db, "UPDATE concepts SET planned_start_date=@p2,planned_end_date=@p3 WHERE id=@p0 AND work_id=@p1", tx, c.Id, w.Id, DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
                         ReconcileConceptSchedule(db, tx, c, previous);
+                        adjusted.Add(c.Code);
                     }
                 }
+                if (before != null && (before.StartDate.Date != w.StartDate.Date || before.EndDate.Date != w.EndDate.Date))
+                    RecordProgramChange(db, tx, w.Id, edit, "Fechas de la obra",
+                        ShortDay(before.StartDate) + " – " + ShortDay(before.EndDate) + " → " + ShortDay(w.StartDate) + " – " + ShortDay(w.EndDate)
+                        + (adjusted.Count == 0 ? "" : ". Conceptos reacomodados: " + string.Join(", ", adjusted)));
                 tx.Commit();
             }
         }
@@ -226,7 +234,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                     throw new InvalidOperationException("La obra ya no está disponible.");
                 if (HasCloudRecord(db, tx, workId))
                     throw new InvalidOperationException("No se puede eliminar una obra sincronizada o pendiente de sincronización. La API actual no permite borrar su copia remota.");
-                Execute(db, "DELETE FROM planned_amounts WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM incomes WHERE work_id=@p0;DELETE FROM financial_works WHERE work_id=@p0;DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM works WHERE id=@p0;", tx, workId);
+                Execute(db, "DELETE FROM planned_amounts WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM incomes WHERE work_id=@p0;DELETE FROM financial_works WHERE work_id=@p0;DELETE FROM progress WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM planned_days WHERE concept_id IN (SELECT id FROM concepts WHERE work_id=@p0);DELETE FROM baselines WHERE work_id=@p0;DELETE FROM program_changes WHERE work_id=@p0;DELETE FROM expenses WHERE work_id=@p0;DELETE FROM concepts WHERE work_id=@p0;DELETE FROM works WHERE id=@p0;", tx, workId);
                 tx.Commit();
             }
         }
@@ -328,7 +336,7 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             }
         }
 
-        public void SaveConcept(Concept c)
+        public void SaveConcept(Concept c, ProgramEdit edit = null)
         {
             c.Validate();
             using (var db = Open()) using (var tx = db.BeginTransaction())
@@ -346,8 +354,14 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
                 {
                     var rows = Execute(db, "UPDATE concepts SET code=@p2,description=@p3,unit=@p4,quantity=@p5,price=@p6,planned_start_date=@p7,planned_end_date=@p8 WHERE id=@p0 AND work_id=@p1", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
                     if (rows == 0) Execute(db, "INSERT INTO concepts(id,work_id,code,description,unit,quantity,price,planned_start_date,planned_end_date) VALUES(@p0,@p1,@p2,@p3,@p4,@p5,@p6,@p7,@p8)", tx, c.Id, c.WorkId, c.Code.Trim(), c.Description.Trim(), c.Unit.Trim(), Number(c.Quantity), Number(c.UnitPrice), DayText(c.PlannedStartDate), DayText(c.PlannedEndDate));
-                    if (oldConcept != null)
+                    if (oldConcept == null)
+                        RecordProgramChange(db, tx, c.WorkId, edit, "Concepto agregado", DescribeConcept(c));
+                    else
+                    {
                         ReconcileConceptSchedule(db, tx, c, oldConcept);
+                        var detail = DescribeConceptChange(oldConcept, c);
+                        if (detail != "") RecordProgramChange(db, tx, c.WorkId, edit, "Concepto editado", detail);
+                    }
                     tx.Commit();
                 }
                 catch (SQLiteException e) when (e.ResultCode == SQLiteErrorCode.Constraint)
@@ -355,13 +369,19 @@ CREATE TABLE IF NOT EXISTS progress(id TEXT PRIMARY KEY,concept_id TEXT NOT NULL
             }
         }
 
-        public void DeleteConcept(string workId, string conceptId)
+        public void DeleteConcept(string workId, string conceptId, ProgramEdit edit = null)
         {
             using (var db = Open()) using (var tx = db.BeginTransaction())
             {
                 var owner = Scalar(db, "SELECT work_id FROM concepts WHERE id=@p0", tx, conceptId);
                 if (owner == null || Convert.ToString(owner) != workId)
                     throw new ArgumentException("El concepto no está disponible en esta obra.");
+                var catalog = ReadCatalog(db, tx, workId);
+                if (catalog.Count == 1 && IsFrozen(db, tx, workId))
+                    throw new ArgumentException("Un programa fijado necesita al menos un concepto. Agrega otro antes de eliminar este.");
+                var cuts = ReadProgress(db, tx, workId).Count(p => p.ConceptId == conceptId);
+                RecordProgramChange(db, tx, workId, edit, "Concepto eliminado", DescribeConcept(catalog.Single(c => c.Id == conceptId))
+                    + (cuts == 0 ? "" : ". Se eliminaron también " + cuts + (cuts == 1 ? " avance real registrado" : " avances reales registrados")));
                 Execute(db, "DELETE FROM planned_amounts WHERE concept_id=@p0;DELETE FROM planned_days WHERE concept_id=@p0;DELETE FROM progress WHERE concept_id=@p0;DELETE FROM concepts WHERE id=@p0 AND work_id=@p1;", tx, conceptId, workId);
                 tx.Commit();
             }

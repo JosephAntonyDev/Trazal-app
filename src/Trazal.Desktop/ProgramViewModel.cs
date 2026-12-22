@@ -116,6 +116,7 @@ namespace Trazal.Desktop
                 {
                     Notify(nameof(Editable));
                     Notify(nameof(CanFreeze));
+                    Notify(nameof(ShowChanges));
                     Notify(nameof(State));
                     Notify(nameof(CompactStatus));
                     Notify(nameof(ActionGuidance));
@@ -125,8 +126,11 @@ namespace Trazal.Desktop
         }
         public bool Editable => IsPlan;
         public bool CanFreeze => !Frozen && IsPlan;
+        public List<ProgramChange> Changes { get; private set; } = new List<ProgramChange>();
+        public bool ShowChanges => Frozen && IsPlan;
+        public bool ChangesEmpty => Changes.Count == 0;
         public string Title => IsProgress ? "Avance real" : "Programa de obra";
-        public string State => Frozen ? "Programa fijado · editable para ajustes" : "Borrador · completa la distribución de cada concepto";
+        public string State => Frozen ? "Programa fijado · editar pide confirmación" : "Borrador · completa la distribución de cada concepto";
         public string CompactStatus => (Frozen ? "🔒 Programa fijado · " : "Borrador · ") +
             (Rows == null ? "" : Rows.Count(row => row.Complete) + " de " + Rows.Count + (Rows.Count == 1 ? " concepto completo" : " conceptos completos"));
         public DateTime? Cut
@@ -303,6 +307,7 @@ namespace Trazal.Desktop
             money = store.GetAmounts(Work.Id);
             plan = store.GetPlan(Work.Id);
             progress = store.GetProgress(Work.Id);
+            Changes = store.GetProgramChanges(Work.Id);
         }
 
         private void RebuildTimelineDays()
@@ -361,6 +366,8 @@ namespace Trazal.Desktop
             }).ToList();
             Selected = Rows.FirstOrDefault(row => row.Concept.Id == selectedId) ?? Rows.FirstOrDefault();
             Notify(nameof(Rows));
+            Notify(nameof(Changes));
+            Notify(nameof(ChangesEmpty));
             Notify(nameof(Empty));
             Notify(nameof(TimelineUnavailable));
             Notify(nameof(Summary));

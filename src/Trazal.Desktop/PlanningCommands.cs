@@ -18,7 +18,8 @@ namespace Trazal.Desktop
         }
         private void ReloadProgram(ProgramViewModel view,string message,DateTime? cut=null)
         {Dialog=null;OpenProgram(view.Work,view.IsProgress,view.Selected?.Concept.Id,cut??view.Cut);Status=message;}
-        public void DistributePlan(ProgramViewModel view)
+        public void DistributePlan(ProgramViewModel view) => ConfirmProgramEdit(view.Work, edit => DistributePlan(view, edit));
+        private void DistributePlan(ProgramViewModel view, ProgramEdit edit)
         {
             var c = view.Selected.Concept;
             var e = new Editor
@@ -26,26 +27,27 @@ namespace Trazal.Desktop
                 Section = "TRAZAL / PROGRAMA DE OBRA",
                 Title = "Repartir cantidad de trabajo",
                 SummaryText = c.Code + " · " + c.Quantity.ToString("0.####") + " " + c.Unit + " contratados",
-                Help = "Reparte la cantidad contratada en días naturales, incluidos fines de semana. Reemplaza el borrador de este concepto. Después puedes ajustar cantidades por día. Si elegiste importes independientes, se conservarán."
+                Help = "Reparte la cantidad contratada en días naturales, incluidos fines de semana. Reemplaza la distribución actual de este concepto. Después puedes ajustar cantidades por día. Si elegiste importes independientes, se conservarán."
             };
             e.Add("start", "Inicio *", (view.Days.FirstOrDefault()?.Date ?? c.PlannedStartDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
             e.Add("end", "Término *", (view.Days.LastOrDefault()?.Date ?? c.PlannedEndDate).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 help: "Rango del concepto: " + c.PlannedStartDate.ToString("dd/MM/yyyy") + " – " + c.PlannedEndDate.ToString("dd/MM/yyyy") + ".");
             foreach (var field in e.Fields) { field.DateMinimum = c.PlannedStartDate; field.DateMaximum = c.PlannedEndDate; }
             Func<System.Collections.Generic.List<PlannedDay>> read = () => Scheduling.Distribute(c, ReadDate(e, "start"), ReadDate(e, "end"));
-            e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read()); ReloadProgram(view, "Distribución guardada como borrador."); }, () => Dialog = null, false);
+            e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read(), edit); ReloadProgram(view, edit == null ? "Distribución guardada como borrador." : "Programa fijado actualizado. El cambio quedó en el historial."); }, () => Dialog = null, false);
             Dialog = e;
         }
-        private void SaveMoney(ProgramViewModel view, System.Collections.Generic.List<PlannedAmount> days)
+        private void SaveMoney(ProgramViewModel view, System.Collections.Generic.List<PlannedAmount> days, ProgramEdit edit)
         {
-            store.SaveAmounts(view.Work.Id, view.Selected.Concept.Id, days);
-            ReloadProgram(view, "Reparto monetario actualizado. Las cantidades se conservan.");
+            store.SaveAmounts(view.Work.Id, view.Selected.Concept.Id, days, edit);
+            ReloadProgram(view, "Reparto monetario actualizado. Las cantidades se conservan." + (edit == null ? "" : " El cambio quedó en el historial."));
         }
 
         private const string SyncPhysicalYes = "Programar también el 100 % de la cantidad física en esa fecha";
         private const string SyncPhysicalNo = "Conservar las cantidades físicas por separado";
 
-        public void DistributeMoney(ProgramViewModel view, bool single)
+        public void DistributeMoney(ProgramViewModel view, bool single) => ConfirmProgramEdit(view.Work, edit => DistributeMoney(view, single, edit));
+        private void DistributeMoney(ProgramViewModel view, bool single, ProgramEdit edit)
         {
             var c = view.Selected.Concept;
             var e = new Editor
@@ -89,14 +91,15 @@ namespace Trazal.Desktop
                     store.SavePlan(view.Work.Id, c.Id, new System.Collections.Generic.List<PlannedDay>
                     {
                         new PlannedDay { ConceptId = c.Id, Date = singleDate, Quantity = c.Quantity }
-                    });
+                    }, edit);
                 }
-                SaveMoney(view, moneyDays);
+                SaveMoney(view, moneyDays, edit);
             }, () => Dialog = null, false);
             Dialog = e;
         }
 
-        public void EditMoney(ProgramViewModel view)
+        public void EditMoney(ProgramViewModel view) => ConfirmProgramEdit(view.Work, edit => EditMoney(view, edit));
+        private void EditMoney(ProgramViewModel view, ProgramEdit edit)
         {
             var c = view.Selected.Concept;
             var e = new Editor
@@ -122,18 +125,20 @@ namespace Trazal.Desktop
                 field.Help = list.Count == 0 ? "Se calculará por cantidad." : "Pendiente " + Money(c.Amount - list.Sum(a => a.Amount));
                 return list;
             };
-            e.Configure(() => read(), () => SaveMoney(view, read()), () => Dialog = null, current.Count > 0);
+            e.Configure(() => read(), () => SaveMoney(view, read(), edit), () => Dialog = null, current.Count > 0);
             Dialog = e;
         }
 
-        public void ResetMoney(ProgramViewModel view)
+        public void ResetMoney(ProgramViewModel view) => ConfirmProgramEdit(view.Work, edit => ResetMoney(view, edit));
+        private void ResetMoney(ProgramViewModel view, ProgramEdit edit)
         {
             var e = new Editor { Title = "Volver al cálculo por cantidad", Help = "Al guardar se quitan los importes independientes de este concepto." };
-            e.Configure(() => { }, () => SaveMoney(view, new System.Collections.Generic.List<PlannedAmount>()), () => Dialog = null, false);
+            e.Configure(() => { }, () => SaveMoney(view, new System.Collections.Generic.List<PlannedAmount>(), edit), () => Dialog = null, false);
             Dialog = e;
         }
 
-        public void EditPlanDay(ProgramViewModel view, PlannedDay existing)
+        public void EditPlanDay(ProgramViewModel view, PlannedDay existing) => ConfirmProgramEdit(view.Work, edit => EditPlanDay(view, existing, edit));
+        private void EditPlanDay(ProgramViewModel view, PlannedDay existing, ProgramEdit edit)
         {
             var c = view.Selected.Concept;
             var otherScheduled = view.Days.Where(d => existing == null || d.Date != existing.Date).Sum(d => d.Quantity);
@@ -177,7 +182,7 @@ namespace Trazal.Desktop
                 Scheduling.ValidateDays(c, days, false);
                 return days;
             };
-            e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read()); ReloadProgram(view, "Día actualizado en el borrador."); }, () => Dialog = null, existing != null);
+            e.Configure(() => read(), () => { store.SavePlan(view.Work.Id, c.Id, read(), edit); ReloadProgram(view, edit == null ? "Día actualizado en el borrador." : "Día actualizado en el programa fijado. El cambio quedó en el historial."); }, () => Dialog = null, existing != null);
             Dialog = e;
         }
         public void ApproveProgram(ProgramViewModel view)
@@ -188,7 +193,7 @@ namespace Trazal.Desktop
                 Title = "Fijar programa",
                 SaveLabel = "Fijar línea base",
                 SummaryText = "Se protegerán el catálogo, los precios, las cantidades y los importes programados por fecha.",
-                Help = "Los avances y gastos seguirán abiertos. Las penalizaciones se gestionan externamente; las fechas sirven como recordatorio."
+                Help = "Después, cada cambio al programa pedirá confirmación y quedará en el historial. Los avances y gastos seguirán abiertos. Las penalizaciones se gestionan externamente; las fechas sirven como recordatorio."
             };
             e.Add("confirm", "Confirmación *", choices: new[] { "Revisé el presupuesto y el programa; fijar línea base" }, placeholder: "Confirma que terminaste la revisión");
             e.Configure(() => { if (e.Value("confirm") == "") throw new ArgumentException("Selecciona la confirmación para fijar la línea base."); }, () => { store.FreezeProgram(view.Work.Id); ReloadProgram(view, "Programa fijado. Ya puedes registrar avances reales."); }, () => Dialog = null, false);

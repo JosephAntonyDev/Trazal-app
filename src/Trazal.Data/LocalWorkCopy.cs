@@ -68,6 +68,7 @@ namespace Trazal.Data
                         Execute(db, "INSERT INTO financial_works SELECT work_id FROM local_copy.financial_works WHERE work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO incomes SELECT id,work_id,date,category,description,amount,vat FROM local_copy.incomes WHERE work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO planned_amounts SELECT a.concept_id,a.date,a.amount FROM local_copy.planned_amounts a JOIN local_copy.concepts c ON c.id=a.concept_id WHERE c.work_id=@p0", tx, id);
+                        Execute(db, "INSERT INTO program_changes SELECT id,work_id,at,author,action,detail,reason FROM local_copy.program_changes WHERE work_id=@p0", tx, id);
                         Execute(db, "INSERT INTO expenses(id,work_id,date,category,description,amount,vat) SELECT id,work_id,date,category,description,amount,vat FROM local_copy.expenses WHERE work_id=@p0", tx, id);
                         result.Copied++;
                     }

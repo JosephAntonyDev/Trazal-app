@@ -49,7 +49,7 @@ namespace Trazal.Data
         {
             if (Convert.ToString(Scalar(db, "PRAGMA integrity_check")) != "ok") throw new ArgumentException("El respaldo está dañado.");
             var version = Convert.ToInt32(Scalar(db, "PRAGMA user_version"));
-            if (version < 1 || version > 6) throw new ArgumentException("Versión de respaldo no compatible. Usa una versión de Trazal que lo admita.");
+            if (version < 1 || version > 7) throw new ArgumentException("Versión de respaldo no compatible. Usa una versión de Trazal que lo admita.");
             if (Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM sqlite_master WHERE type IN ('trigger','view')")) != 0) throw new ArgumentException("El archivo contiene una estructura no reconocida.");
             var queries = new[] { "SELECT id,title,type,scope,vat,created FROM works LIMIT 0", "SELECT id,work_id,code,description,unit,quantity,price FROM concepts LIMIT 0", "SELECT key,value FROM settings LIMIT 0" };
             foreach (var query in queries) Execute(db, query);
@@ -59,6 +59,7 @@ namespace Trazal.Data
                 Execute(db, "SELECT id,work_id,date,category,description,amount,vat FROM incomes LIMIT 0");
                 Execute(db, "SELECT concept_id,date,amount FROM planned_amounts LIMIT 0");
             }
+            if (version >= 7) Execute(db, "SELECT id,work_id,at,author,action,detail,reason FROM program_changes LIMIT 0");
             if (version >= 2) Execute(db, "SELECT id,work_id,date,category,description,amount,vat FROM expenses LIMIT 0");
             if (version >= 3)
             {
@@ -85,6 +86,8 @@ namespace Trazal.Data
                 if(Convert.ToInt32(Scalar(db,"SELECT COUNT(*) FROM baselines b LEFT JOIN works w ON b.work_id=w.id WHERE w.id IS NULL"))!=0)
                     throw new ArgumentException("Hay líneas base sin obra en el respaldo.");
             }
+            if (version >= 7 && Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM program_changes p LEFT JOIN works w ON p.work_id=w.id WHERE w.id IS NULL")) != 0)
+                throw new ArgumentException("Hay historial del programa sin obra en el respaldo.");
             if (version >= 6)
             {
                 if (Convert.ToInt32(Scalar(db, "SELECT COUNT(*) FROM incomes i LEFT JOIN works w ON i.work_id=w.id WHERE w.id IS NULL")) != 0
@@ -111,6 +114,10 @@ namespace Trazal.Data
                 var amounts = GetAmounts(work.Id).ToLookup(a => a.ConceptId);
                 var incomes = GetIncomes(work.Id);
                 foreach (var income in incomes) income.Validate();
+                var changes = GetProgramChanges(work.Id);
+                foreach (var change in changes) change.Validate();
+                // Un programa fijado y editado puede respaldarse con la redistribución a medias; sin ediciones debe estar completo.
+                var complete = IsFrozen(work.Id) && changes.Count == 0;
                 result.IncomeCount += incomes.Count;
                 work.Validate(); var concepts = GetConcepts(work.Id); var days = GetPlan(work.Id); var history = GetProgress(work.Id);
                 if (concepts.GroupBy(c => c.Code, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1)) throw new ArgumentException("Claves duplicadas en el respaldo.");
@@ -118,8 +125,8 @@ namespace Trazal.Data
                 {
                     c.Validate();
                     Rules.ValidateConceptRange(work, c);
-                    Scheduling.ValidateAmounts(c, amounts[c.Id].ToList(), IsFrozen(work.Id));
-                    Scheduling.ValidateDays(c, days.Where(p => p.ConceptId == c.Id).ToList(), IsFrozen(work.Id));
+                    Scheduling.ValidateAmounts(c, amounts[c.Id].ToList(), complete);
+                    Scheduling.ValidateDays(c, days.Where(p => p.ConceptId == c.Id).ToList(), complete);
                     var entries = history.Where(p => p.ConceptId == c.Id).OrderBy(p => p.Date).ToList();
                     if (entries.Count > 0 && !IsFrozen(work.Id)) throw new ArgumentException("Hay avances sin programa fijado.");
                     ProgressEntry previous=null;

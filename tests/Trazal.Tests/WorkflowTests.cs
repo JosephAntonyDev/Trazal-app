@@ -147,9 +147,15 @@ namespace Trazal.Tests
             Check("No permite fijar programa incompleto",()=>{Reject(()=>db.FreezeProgram(w.Id));db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=40}});Reject(()=>db.FreezeProgram(w.Id));Equal(false,db.IsFrozen(w.Id));});
             Check("Rechaza cantidades excesivas y fechas duplicadas sin perder borrador",()=>{Reject(()=>db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=101}}));Reject(()=>db.SavePlan(w.Id,a.Id,new[]{new PlannedDay{ConceptId=a.Id,Date=start,Quantity=20},new PlannedDay{ConceptId=a.Id,Date=start,Quantity=20}}));Equal(40m,db.GetPlan(w.Id).Sum(d=>d.Quantity));});
             Check("El avance requiere programa fijado",()=>Reject(()=>db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start,Quantity=10})));
-            Check("Fijar programa persiste tras reabrir y mantiene edición habilitada",()=>{
+            Check("Fijar persiste tras reabrir y ningún cambio se guarda sin confirmación",()=>{
                 db.SavePlan(w.Id,a.Id,Scheduling.Distribute(a,start,end));db.SavePlan(w.Id,b.Id,Scheduling.Distribute(b,start,end));db.FreezeProgram(w.Id);
-                var reopened=new LocalStore(db.FilePath);Equal(true,reopened.IsFrozen(w.Id));Reject(()=>reopened.FreezeProgram(w.Id));Equal(100m,reopened.GetConcepts(w.Id).Single(c=>c.Id==a.Id).UnitPrice);Equal(103m,reopened.GetPlan(w.Id).Sum(d=>d.Quantity));
+                var reopened=new LocalStore(db.FilePath);Equal(true,reopened.IsFrozen(w.Id));Reject(()=>reopened.FreezeProgram(w.Id));
+                a.UnitPrice=999;Reject(()=>reopened.SaveConcept(a));a.UnitPrice=100;
+                Reject(()=>reopened.ImportConcepts(w.Id,new[]{Item(w.Id)}));Reject(()=>reopened.SavePlan(w.Id,a.Id,new PlannedDay[0]));Reject(()=>reopened.DeleteConcept(w.Id,b.Id));
+                var shifted=reopened.GetWorks().Single(x=>x.Id==w.Id);shifted.EndDate=shifted.EndDate.AddDays(1);Reject(()=>reopened.SaveWork(shifted));
+                Reject(()=>reopened.DeleteConcept(w.Id,b.Id,new ProgramEdit()));
+                Equal(2,reopened.GetConcepts(w.Id).Count);Equal(0,reopened.GetProgramChanges(w.Id).Count);
+                Equal(100m,reopened.GetConcepts(w.Id).Single(c=>c.Id==a.Id).UnitPrice);Equal(103m,reopened.GetPlan(w.Id).Sum(d=>d.Quantity));
             });
             Check("Cortes acumulados no se suman y respetan fecha de consulta",()=>{
                 db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start,Quantity=20});db.AddProgress(w.Id,new ProgressEntry{ConceptId=a.Id,Date=start.AddDays(5),Quantity=60});
@@ -263,8 +269,10 @@ namespace Trazal.Tests
                 Reject(()=>v2db.SaveConcept(cOut));
                 var vc=Item(vw.Id,10,50);vc.PlannedStartDate=s0.AddDays(2);vc.PlannedEndDate=e0.AddDays(-1);
                 v2db.SaveConcept(vc);
-                // No permite encoger la obra fuera de sus conceptos
-                vw.StartDate=s0.AddDays(3);Reject(()=>v2db.SaveWork(vw));vw.StartDate=s0;
+                // En borrador, encoger la obra reacomoda sus conceptos sin pedir confirmación ni crear historial
+                vw.StartDate=s0.AddDays(3);v2db.SaveWork(vw);Equal(vw.StartDate,v2db.GetConcepts(vw.Id).Single().PlannedStartDate);
+                Equal(0,v2db.GetProgramChanges(vw.Id).Count);
+                vw.StartDate=s0;v2db.SaveWork(vw);v2db.SaveConcept(vc);
                 // No permite programar días fuera del rango planeado del concepto
                 Reject(()=>Scheduling.Distribute(vc,s0,e0.AddDays(-1)));
                 Reject(()=>v2db.SavePlan(vw.Id,vc.Id,new[]{new PlannedDay{ConceptId=vc.Id,Date=s0,Quantity=10}}));
@@ -325,16 +333,24 @@ namespace Trazal.Tests
                 edb.FreezeProgram(ew.Id);
                 edb.AddProgress(ew.Id,new ProgressEntry{ConceptId=ec1.Id,Date=s0.AddDays(1),Quantity=40});
 
-                // Bloquea reducir cantidad por debajo del avance registrado
+                var confirmed=new ProgramEdit{Author="Ana Prueba (ana@example.com)",Reason="Volumen autorizado"};
+
+                // Bloquea reducir cantidad por debajo del avance registrado, aun con confirmación
                 ec1.Quantity=30;
-                Reject(()=>edb.SaveConcept(ec1));
+                Reject(()=>edb.SaveConcept(ec1,confirmed));
+                Equal(0,edb.GetProgramChanges(ew.Id).Count);
 
                 // Editar cantidad, precio y fechas tras fijar reacomoda plan físico y monetario
                 ec1.Quantity=120;
                 ec1.UnitPrice=60;
                 ec1.PlannedStartDate=s0.AddDays(2);
                 ec1.PlannedEndDate=e0.AddDays(-2);
-                edb.SaveConcept(ec1);
+                edb.SaveConcept(ec1,confirmed);
+                var logged=edb.GetProgramChanges(ew.Id).Single();
+                Equal("Ana Prueba (ana@example.com)",logged.Author);Equal("Volumen autorizado",logged.Reason);Equal("Concepto editado",logged.Action);
+                Equal(true,logged.Detail.Contains("cantidad 100 → 120") && logged.Detail.Contains("precio $50.00 → $60.00") && logged.Detail.Contains("inicio "));
+                Equal(true,Math.Abs((DateTime.UtcNow-logged.At).TotalMinutes)<1 && Math.Abs((DateTime.Now-logged.LocalTime).TotalMinutes)<1);
+                edb.SaveConcept(ec1);Equal(1,edb.GetProgramChanges(ew.Id).Count); // Guardar sin cambios no ensucia el historial
                 var c1Days=edb.GetPlan(ew.Id).Where(d=>d.ConceptId==ec1.Id).ToList();
                 var c1Amts=edb.GetAmounts(ew.Id).Where(amt=>amt.ConceptId==ec1.Id).ToList();
                 Equal(120m,c1Days.Sum(d=>d.Quantity));
@@ -345,7 +361,10 @@ namespace Trazal.Tests
                 // Reacomodar fechas del proyecto recorta conceptos y recalcula su programa
                 ew.StartDate=s0.AddDays(4);
                 ew.EndDate=e0.AddDays(-4);
-                edb.SaveWork(ew);
+                Reject(()=>edb.SaveWork(ew));
+                edb.SaveWork(ew,confirmed);
+                Equal("Fechas de la obra",edb.GetProgramChanges(ew.Id).First().Action);
+                ew.Title="Obra editable · título nuevo";edb.SaveWork(ew);Equal(2,edb.GetProgramChanges(ew.Id).Count);
                 var updatedC1=edb.GetConcepts(ew.Id).Single(c=>c.Id==ec1.Id);
                 Equal(ew.StartDate,updatedC1.PlannedStartDate);
                 Equal(ew.EndDate,updatedC1.PlannedEndDate);
@@ -362,9 +381,74 @@ namespace Trazal.Tests
                 Equal(true,pvm.EditWork.CanExecute(null));
 
                 // Eliminar concepto limpia catálogo, plan y avances
-                edb.DeleteConcept(ew.Id,ec2.Id);
+                edb.DeleteConcept(ew.Id,ec2.Id,confirmed);
+                Equal("Concepto eliminado",edb.GetProgramChanges(ew.Id).First().Action);
+                Reject(()=>edb.DeleteConcept(ew.Id,ec1.Id,confirmed)); // Un programa fijado no puede quedar vacío
                 Equal(1,edb.GetConcepts(ew.Id).Count);
                 Equal(0,edb.GetPlan(ew.Id).Count(d=>d.ConceptId==ec2.Id));
+            });
+            Check("Historial del programa viaja al sincronizar, respaldar y copiar la obra",()=>{
+                var source=new LocalStore(Path.Combine(folder,"history.db"));var day=DateTime.Today.AddDays(-3);
+                var hw=new Work{Title="Obra con historial",Type=Work.Types[0],StartDate=day,EndDate=DateTime.Today};source.SaveWork(hw);
+                var hc=Item(hw.Id,8,10);hc.PlannedStartDate=day;hc.PlannedEndDate=DateTime.Today;source.SaveConcept(hc);
+                source.SavePlan(hw.Id,hc.Id,Scheduling.Distribute(hc,day,DateTime.Today));source.FreezeProgram(hw.Id);
+                Equal(2,source.CaptureSyncDocument(hw.Id).SchemaVersion);
+                var who=new ProgramEdit{Author="Joseph Prueba",Reason="Ajuste de obra"};
+                source.SavePlan(hw.Id,hc.Id,new[]{new PlannedDay{ConceptId=hc.Id,Date=day,Quantity=8}},who);
+                var doc=source.CaptureSyncDocument(hw.Id);doc.Validate();Equal(4,doc.SchemaVersion);Equal("Joseph Prueba",doc.ProgramChanges.Single().Author);
+                var other=new LocalStore(Path.Combine(folder,"history-remote.db"));Equal(true,other.ApplySyncDocument(doc,"1",null));
+                Equal(doc.ToJson(),other.CaptureSyncDocument(hw.Id).ToJson());
+                // Una redistribución a medias no se sincroniza, pero sí se puede respaldar y recuperar.
+                source.SavePlan(hw.Id,hc.Id,new[]{new PlannedDay{ConceptId=hc.Id,Date=day,Quantity=5}},who);
+                Reject(()=>source.CaptureSyncDocument(hw.Id).Validate());
+                var file=Path.Combine(folder,"history.trazal");source.Backup(file);
+                using(var preview=other.PrepareRestore(file))other.Restore(preview);
+                Equal(2,other.GetProgramChanges(hw.Id).Count);
+                var target=new LocalStore(Path.Combine(folder,"history-account.db"));
+                using(var copy=target.PrepareLocalWorkCopy(source.FilePath))target.CopyLocalWorks(copy,new[]{hw.Id},"uid");
+                Equal("Ajuste de obra",target.GetProgramChanges(hw.Id).First().Reason);
+                target.DeleteWork(hw.Id);Equal(0,target.GetProgramChanges(hw.Id).Count);
+            });
+            Check("Editar un programa fijado pregunta antes, distingue el avance real y registra al usuario",()=>{
+                var cdb=new LocalStore(Path.Combine(folder,"confirm.db"));var day=DateTime.Today.AddDays(-3);
+                var cw=new Work{Title="Obra confirmada",Type=Work.Types[0],StartDate=day,EndDate=DateTime.Today};cdb.SaveWork(cw);
+                var cc=Item(cw.Id,8,10);cc.PlannedStartDate=day;cc.PlannedEndDate=DateTime.Today;cdb.SaveConcept(cc);
+                cdb.SavePlan(cw.Id,cc.Id,Scheduling.Distribute(cc,day,DateTime.Today));
+                var cs=new ShellViewModel(cdb);
+                cs.EditConcept(cw,cc);Equal("Editar concepto",cs.Dialog.Title);cs.Dialog.Cancel.Execute(null); // Borrador: sin pregunta
+                cdb.FreezeProgram(cw.Id);
+                const string question="¿Seguro que deseas editar el programa fijado?";
+                cs.OpenProgram(cw);var pv=(ProgramViewModel)cs.Page;pv.Selected=pv.Rows.Single();
+                foreach(var command in new[]{pv.AddConcept,pv.EditConcept,pv.Distribute,pv.Day,pv.SpreadMoney,pv.SingleMoney,pv.EditMoney})
+                {command.Execute(null);Equal(question,cs.Dialog.Title);Equal(true,cs.Dialog.SummaryText.Contains("no el avance real"));cs.Dialog.Cancel.Execute(null);Equal(false,cs.DialogOpen);}
+
+                // Sin perfil se exige el nombre
+                pv.EditConcept.Execute(null);Equal(false,cs.Dialog.Save.CanExecute(null));
+                cs.Dialog.Fields.Single(x=>x.Key=="author").Value="Residente de obra";cs.Dialog.Save.Execute(null);
+                Equal("Editar concepto",cs.Dialog.Title);cs.Dialog.Cancel.Execute(null);
+                Equal(0,cdb.GetProgramChanges(cw.Id).Count); // Confirmar sin guardar no registra nada
+
+                // Con perfil se toma nombre y correo
+                cdb.SaveProfile(new Profile{FirstName="Joseph",LastName="Prueba",Email="joseph@example.com"});
+                cs=new ShellViewModel(cdb);cs.OpenProgram(cw);pv=(ProgramViewModel)cs.Page;pv.Selected=pv.Rows.Single();
+                pv.EditConcept.Execute(null);Equal(false,cs.Dialog.Fields.Any(x=>x.Key=="author"));
+                cs.Dialog.Fields.Single(x=>x.Key=="reason").Value="Cambio de alcance";cs.Dialog.Save.Execute(null);
+                cs.Dialog.Fields.Single(x=>x.Key=="quantity").Value="12";cs.Dialog.Save.Execute(null);
+                Equal(false,cs.DialogOpen);
+                var entry=((ProgramViewModel)cs.Page).Changes.Single();
+                Equal("Joseph Prueba (joseph@example.com)",entry.Author);Equal("Cambio de alcance",entry.Reason);Equal(true,entry.Detail.Contains("cantidad 8 → 12"));
+
+                // Fechas de la obra: pregunta al guardar y cancelar conserva lo escrito
+                cs.EditWork(cdb.GetWorks().Single());var form=cs.Dialog;
+                form.Fields.Single(x=>x.Key=="end").Value=DateTime.Today.AddDays(5).ToString("yyyy-MM-dd");form.Save.Execute(null);
+                Equal(question,cs.Dialog.Title);cs.Dialog.Cancel.Execute(null);Equal(true,ReferenceEquals(form,cs.Dialog));
+                form.Save.Execute(null);cs.Dialog.Save.Execute(null);Equal(false,cs.DialogOpen);
+                Equal(DateTime.Today.AddDays(5),cdb.GetWorks().Single().EndDate);Equal(2,cdb.GetProgramChanges(cw.Id).Count);
+
+                // Un error después de confirmar se muestra en el formulario original
+                cs.EditConcept(cdb.GetWorks().Single(),cdb.GetConcepts(cw.Id).Single());cs.Dialog.Save.Execute(null);
+                cs.Dialog.SecondaryAction.Execute(null);cs.Dialog.Save.Execute(null);
+                Equal(true,cs.Dialog.HasError);Equal(1,cdb.GetConcepts(cw.Id).Count);
             });
         }
         private static void CreateXlsx(string path)
