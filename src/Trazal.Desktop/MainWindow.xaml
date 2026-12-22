@@ -1085,7 +1085,7 @@
                   <TextBlock Text="Restaurar respaldo" VerticalAlignment="Center" Margin="0,-1,0,0" />
                 </StackPanel>
               </Button>
-              <TextBlock Text="VISTA PREVIA · 0.6" FontSize="14" Foreground="{DynamicResource Muted}" Margin="8,10,0,0" />
+              <TextBlock Text="VISTA PREVIA · 0.7" FontSize="14" Foreground="{DynamicResource Muted}" Margin="8,10,0,0" />
             </StackPanel>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>

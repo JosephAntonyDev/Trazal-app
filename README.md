@@ -20,7 +20,9 @@ En **Mi cuenta** están inicio de sesión, registro, recuperación y Google. Con
 
 ## Abrir la vista previa
 
-Ejecuta `artifacts/Trazal-0.6.5-preview/Trazal.exe` después de compilar. Para compartir con el equipo, extrae **todo** `artifacts/Trazal-0.6.5-preview.zip`; conserva las DLL y subcarpetas x86/x64. No es un instalador y no incorpora .NET Framework.
+Para compartir Trazal, genera el **instalador** con `.\build.ps1 -Test -Installer` y envía `artifacts/Trazal-<versión>-Instalador.exe`. Instala sin permisos de administrador, actualiza versiones anteriores y conserva las obras al desinstalar. Consulta [Instalador y firma digital](docs/INSTALADOR-Y-FIRMA.md) para las advertencias de Windows.
+
+También existe el paquete portable (`.\build.ps1 -Package`): extrae **todo** el ZIP y conserva las DLL y subcarpetas x86/x64. Ninguno incorpora .NET Framework.
 
 Requiere **.NET Framework 4.8**. El destino previsto es Windows 7 **SP1**, tanto x86 como x64 mediante AnyCPU y los binarios SQLite correspondientes. La compilación y las pruebas realizadas en el equipo de desarrollo **no certifican Windows 7**: hay que comprobar runtime, DLL nativa y renderizado en el equipo real. RAM de diseño: 4 GB; arquitectura del ingeniero, SP1 y rendimiento pendientes de confirmar. [Requisitos de Microsoft](https://learn.microsoft.com/en-us/dotnet/framework/get-started/system-requirements).
 
@@ -56,7 +58,7 @@ Los selectores de fecha comparten un calendario de 332 px, días de 40 px, naveg
 - Tema claro/oscuro/sistema persistido, ayudas «?», navegación con teclado y diálogo que bloquea la vista de fondo.
 - Guardado local transaccional y respaldo SQLite consistente, verificado con `integrity_check`, fuera del hilo de interfaz.
 
-Siguen pendientes licencias, actualizaciones, instalador y la validación de Firebase con un proyecto real. Curva S, PDF/Excel y restauración ya están implementados. La vista previa no carga automáticamente los datos del navegador.
+Siguen pendientes licencias, actualizaciones automáticas, firma digital del instalador y la validación de Firebase con un proyecto real. Curva S, PDF/Excel y restauración ya están implementados. La vista previa no carga automáticamente los datos del navegador.
 
 ## Desarrollo
 
@@ -141,7 +143,7 @@ Cada proyecto/UID abre un SQLite independiente, conservando el espacio local ori
 2. Contrastar cifras con el ingeniero y el Excel autorizado; acordar redondeo, indirectos/utilidad y criterio contable de gastos.
 3. Correcciones de avances con historial; ampliar formatos de importación y evaluar importación del programa original.
 4. Configurar el origen publicado en el escritorio y validar Firebase Auth y lectura/escritura real mediante Worker/Hyperdrive/Neon; medir CPU/costos. Añadir resolución de conflictos y traslado explícito del espacio local a una cuenta.
-5. Generar instalador, actualizaciones y licenciamiento; medir grandes catálogos antes de producción.
+5. Firmar el instalador, agregar actualizaciones automáticas y licenciamiento; medir grandes catálogos antes de producción.
 
 Los archivos del cliente quedan fuera del repositorio. Este código se mantiene en un repositorio local independiente; no se publica automáticamente en el repo público del mockup. Dependencias y términos: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

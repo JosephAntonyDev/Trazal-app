@@ -12,7 +12,7 @@ Actualizado el 16/11/2026. Escritorio 0.6.5, API publicada 0.6.0. La [guía cent
    .\build.ps1 -Test -Package
    ```
 
-4. Abrir `artifacts/Trazal-0.6.5-preview/Trazal.exe`. Compartir el ZIP completo, no únicamente el EXE. Este paquete es portable, no un instalador ni una distribución de .NET Framework.
+4. Instalar con `artifacts/Trazal-<versión>-Instalador.exe` (`.\build.ps1 -Installer`) o abrir el paquete portable de `artifacts/`. Ninguno incluye .NET Framework.
 
 ## Configurar una instalación
 

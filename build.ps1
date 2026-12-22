@@ -1,4 +1,6 @@
-﻿param([ValidateSet('Debug','Release')][string]$Configuration = 'Release', [switch]$Test, [switch]$Package)
+﻿param([ValidateSet('Debug','Release')][string]$Configuration = 'Release', [switch]$Test, [switch]$Package, [switch]$Installer,
+    # Huella del certificado de firma instalado en este equipo (Cert:\CurrentUser\My). Sin ella, el paquete sale sin firma.
+    [string]$CertificateThumbprint = '')
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
@@ -34,6 +36,12 @@ foreach ($dep in $dependencies) {
         Set-Content -LiteralPath $stamp -Value $dep.Sha
     }
 }
+$signtool = $null
+if ($CertificateThumbprint) {
+    $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue | Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1 -ExpandProperty FullName
+    if (!$signtool) { throw 'Para firmar falta signtool.exe: instala el SDK de Windows.' }
+}
+$signArguments = @('sign', '/sha1', $CertificateThumbprint, '/fd', 'SHA256', '/tr', 'http://timestamp.digicert.com', '/td', 'SHA256')
 $appOutput = Join-Path $root "build\output\$Configuration\app"
 $testOutput = Join-Path $root "build\output\$Configuration\tests"
 & $msbuild (Join-Path $root 'src\Trazal.Desktop\Trazal.Desktop.csproj') /nologo /verbosity:minimal "/p:Configuration=$Configuration" "/p:OutDir=$appOutput\"
@@ -47,8 +55,14 @@ if ($Test) {
 }
 $authConfig = Join-Path $root 'authsettings.json'
 if (Test-Path -LiteralPath $authConfig) { Copy-Item -LiteralPath $authConfig -Destination (Join-Path $appOutput 'authsettings.json') -Force }
+if ($signtool) {
+    $own = Get-ChildItem $appOutput -File | Where-Object { $_.Name -match '^Trazal.*\.(exe|dll)$' } | Select-Object -ExpandProperty FullName
+    & $signtool @signArguments $own
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo firmar Trazal.' }
+}
+$version = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $appOutput 'Trazal.exe')).ProductVersion -replace '-.*$'
 if ($Package) {
-    $output = Join-Path $root 'artifacts\Trazal-0.6.5-preview'
+    $output = Join-Path $root "artifacts\Trazal-$version-preview"
     New-Item -ItemType Directory -Force $output | Out-Null
     Copy-Item (Join-Path $appOutput '*') $output -Recurse -Force
     Copy-Item (Join-Path $root 'LEEME.txt') $output -Force
@@ -58,6 +72,33 @@ if ($Package) {
     Copy-Item (Join-Path $root 'THIRD-PARTY-NOTICES.md') $output -Force
     Copy-Item (Join-Path $root 'ExcelDataReader-LICENSE.txt') $output -Force
     Copy-Item (Join-Path $root 'REPORTING-LICENSES.txt') $output -Force
-    Compress-Archive (Join-Path $output '*') (Join-Path $root 'artifacts\Trazal-0.6.5-preview.zip') -Force
+    Compress-Archive (Join-Path $output '*') (Join-Path $root "artifacts\Trazal-$version-preview.zip") -Force
     Write-Host "Paquete portable: $output"
+}
+if ($Installer) {
+    # Inno Setup se guarda dentro del proyecto; no se instala en el equipo.
+    $innoSha = '9C73C3BAE7ED48D44112A0F48E66742C00090BDB5BEF71D9D3C056C66E97B732'
+    $inno = Join-Path $packages 'innosetup'
+    $iscc = Join-Path $inno 'ISCC.exe'
+    if (!(Test-Path $iscc)) {
+        $download = Join-Path $packages 'innosetup-descarga'
+        New-Item -ItemType Directory -Force $download | Out-Null
+        $innoSetup = Join-Path $download 'innosetup-6.7.3.exe'
+        if (!(Test-Path $innoSetup)) { Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_3/innosetup-6.7.3.exe' -OutFile $innoSetup -UseBasicParsing }
+        if ((Get-FileHash $innoSetup -Algorithm SHA256).Hash -ne $innoSha) { throw 'Integridad incorrecta: Inno Setup. No se creará el instalador.' }
+        $process = Start-Process $innoSetup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', '/PORTABLE=1', "/DIR=`"$inno`"" -PassThru -Wait
+        if ($process.ExitCode -ne 0 -or !(Test-Path $iscc)) { throw 'No se pudo preparar Inno Setup.' }
+    }
+    $artifacts = Join-Path $root 'artifacts'
+    $options = @('/Qp', "/DAppFiles=$appOutput", "/DAppVersion=$version", "/DOutputFolder=$artifacts")
+    # Inno Setup firma con la misma herramienta el instalador y el desinstalador ($q = comillas, $f = archivo).
+    if ($signtool) { $options += '/DSign', ('/Strazal=$q' + $signtool + '$q ' + ($signArguments -join ' ') + ' $f') }
+    & $iscc @options (Join-Path $root 'installer\Trazal.iss')
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo crear el instalador.' }
+    $setup = Join-Path $artifacts "Trazal-$version-Instalador.exe"
+    $hash = (Get-FileHash $setup -Algorithm SHA256).Hash
+    Set-Content -LiteralPath "$setup.sha256" -Value "$hash  Trazal-$version-Instalador.exe" -Encoding Ascii
+    Write-Host "Instalador: $setup"
+    Write-Host "SHA-256: $hash"
+    if (!$signtool) { Write-Warning 'Instalador sin firma digital: Windows mostrará una advertencia al abrirlo. Consulta docs\INSTALADOR-Y-FIRMA.md.' }
 }

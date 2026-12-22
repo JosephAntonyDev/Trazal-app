@@ -9,6 +9,7 @@
     <ProjectGuid>{D51722F8-99A1-4B64-9339-AB08D7B87E03}</ProjectGuid>
     <ProjectTypeGuids>{60dc8134-eba5-43b8-bcc9-bb4bc16c2548};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}</ProjectTypeGuids>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Trazal.ico</ApplicationIcon>
     <StartupObject>Trazal.Desktop.App</StartupObject>
   </PropertyGroup>
   <ItemGroup>

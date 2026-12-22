@@ -15,5 +15,8 @@
     <NoStdLib>true</NoStdLib>
     <TargetFrameworkRootPath>$(MSBuildThisFileDirectory)build\packages\net48\build\</TargetFrameworkRootPath>
   </PropertyGroup>
-  <ItemGroup><Reference Include="mscorlib" /></ItemGroup>
+  <ItemGroup>
+    <Reference Include="mscorlib" />
+    <Compile Include="$(MSBuildThisFileDirectory)src\SharedAssemblyInfo.cs"><Link>SharedAssemblyInfo.cs</Link></Compile>
+  </ItemGroup>
 </Project>
